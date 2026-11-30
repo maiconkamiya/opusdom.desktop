@@ -23,7 +23,7 @@ public sealed class MigracaoDosCadastrosTestes
     }
 
     [Fact]
-    public void Migracao_2_a_partir_de_um_banco_da_A0_aplica_so_o_passo_novo_e_preserva_os_dados()
+    public void Migracao_2_a_partir_de_um_banco_da_A0_aplica_os_passos_novos_e_preserva_os_dados()
     {
         using var pasta = new PastaTemporaria();
         var daA0 = new BancoLocal(pasta.Caminho, [Migracoes.Todas[0]]);
@@ -43,12 +43,12 @@ public sealed class MigracaoDosCadastrosTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(2, atual.VersaoDoEsquema());
+        Assert.Equal(3, atual.VersaoDoEsquema());
         Assert.Equal("http://192.168.0.10:8000", atual.LerConfiguracao("servidor_url"));
         Assert.Equal(1, Contar(atual, "sessao"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
         Assert.Equal(0, Contar(atual, "clientes"));
-        Assert.Equal(2, Contar(atual, "esquema_versao"));
+        Assert.Equal(3, Contar(atual, "esquema_versao"));
     }
 
     [Fact]

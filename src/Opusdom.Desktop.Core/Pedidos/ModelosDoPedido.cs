@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Opusdom.Desktop.Core.Pedidos;
+
+/// <summary>
+/// As situações de um pedido neste computador. A coluna é texto livre no banco: o código nunca quebra com um valor que não conhece (as fases
+/// seguintes acrescentam situações, como "enviando" e "enviado"), e o pedido de situação desconhecida é tratado como somente leitura.
+/// </summary>
+public static class SituacaoDoPedido
+{
+    /// <summary>Em montagem: editável e salvo sozinho.</summary>
+    public const string Rascunho = "rascunho";
+
+    /// <summary>Pronto para enviar: somente leitura, mas pode ser reaberto enquanto não foi enviado.</summary>
+    public const string Fechado = "fechado";
+
+    /// <summary>O texto da situação para o usuário.</summary>
+    /// <param name="situacao">O valor gravado no banco.</param>
+    /// <returns>"Rascunho", "Fechado" ou, para um valor desconhecido, o próprio valor com a primeira letra maiúscula.</returns>
+    public static string Texto(string situacao) => situacao switch
+    {
+        Rascunho => "Rascunho",
+        Fechado => "Fechado",
+        { Length: > 0 } outra => char.ToUpperInvariant(outra[0]) + outra[1..],
+        _ => string.Empty,
+    };
+}
+
+/// <summary>Um item do pedido: o produto, com o nome e a unidade do momento, a quantidade, o preço unitário e o desconto do item.</summary>
+/// <param name="ProdutoId">O id do produto no servidor.</param>
+/// <param name="Descricao">O nome do produto quando o item foi incluído (o pedido continua legível se o cadastro mudar).</param>
+/// <param name="UnidadeDeMedida">A unidade de medida (UN, KG...).</param>
+/// <param name="Quantidade">A quantidade, até 4 casas.</param>
+/// <param name="PrecoUnitario">O preço unitário, até 4 casas.</param>
+/// <param name="Desconto">O desconto do item em reais, até 2 casas.</param>
+public sealed record ItemDoPedidoLocal(long ProdutoId, string Descricao, string? UnidadeDeMedida, decimal Quantidade, decimal PrecoUnitario, decimal Desconto = 0m);
+
+/// <summary>Um pedido de venda montado neste computador. Imutável: quem edita cria uma cópia com <c>with</c>.</summary>
+/// <param name="Id">O UUID gerado neste computador. Nasce na criação, nunca muda e será a <c>referencia_externa</c> do envio.</param>
+/// <param name="NumeroLocal">O número mostrado na lista ("Pedido 12"); 0 enquanto o pedido ainda não foi gravado.</param>
+/// <param name="Situacao">A situação (<see cref="SituacaoDoPedido"/>).</param>
+/// <param name="Orcamento"><c>true</c> para orçamento (vai ao servidor com <c>rascunho: true</c>).</param>
+/// <param name="EmpresaId">A empresa.</param>
+/// <param name="ClienteId">O cliente.</param>
+/// <param name="RegiaoId">A região.</param>
+/// <param name="TipoCobrancaId">O tipo de cobrança; <c>null</c> deixa o servidor usar o do cliente.</param>
+/// <param name="PlanoPagamentoId">O plano de pagamento; <c>null</c> deixa o servidor usar o do cliente.</param>
+/// <param name="ClienteEnderecoId">O endereço de entrega (um dos do cliente).</param>
+/// <param name="DataPrevista">A data prevista, se houver.</param>
+/// <param name="Observacao">A observação, se houver.</param>
+/// <param name="Frete">O frete em reais.</param>
+/// <param name="Desconto">O desconto do pedido em reais.</param>
+/// <param name="CriadoEm">Quando o pedido foi criado (UTC).</param>
+/// <param name="AtualizadoEm">Quando foi salvo pela última vez (UTC).</param>
+/// <param name="FechadoEm">Quando o vendedor fechou o pedido (UTC); <c>null</c> em rascunho. Vira o <c>criado_offline_em</c> do envio.</param>
+/// <param name="Itens">Os itens, na ordem em que aparecem.</param>
+public sealed record PedidoLocal(
+    Guid Id,
+    int NumeroLocal,
+    string Situacao,
+    bool Orcamento,
+    long? EmpresaId,
+    long? ClienteId,
+    long? RegiaoId,
+    long? TipoCobrancaId,
+    long? PlanoPagamentoId,
+    long? ClienteEnderecoId,
+    DateOnly? DataPrevista,
+    string? Observacao,
+    decimal Frete,
+    decimal Desconto,
+    DateTimeOffset CriadoEm,
+    DateTimeOffset AtualizadoEm,
+    DateTimeOffset? FechadoEm,
+    IReadOnlyList<ItemDoPedidoLocal> Itens)
+{
+    /// <summary>Dois pedidos são iguais quando todos os campos são iguais e os itens são iguais, na mesma ordem (a lista não é comparada por referência).</summary>
+    /// <param name="other">O outro pedido.</param>
+    /// <returns><c>true</c> se são iguais.</returns>
+    public bool Equals(PedidoLocal? other) =>
+        other is not null
+        && Id == other.Id
+        && NumeroLocal == other.NumeroLocal
+        && Situacao == other.Situacao
+        && Orcamento == other.Orcamento
+        && EmpresaId == other.EmpresaId
+        && ClienteId == other.ClienteId
+        && RegiaoId == other.RegiaoId
+        && TipoCobrancaId == other.TipoCobrancaId
+        && PlanoPagamentoId == other.PlanoPagamentoId
+        && ClienteEnderecoId == other.ClienteEnderecoId
+        && DataPrevista == other.DataPrevista
+        && Observacao == other.Observacao
+        && Frete == other.Frete
+        && Desconto == other.Desconto
+        && CriadoEm == other.CriadoEm
+        && AtualizadoEm == other.AtualizadoEm
+        && FechadoEm == other.FechadoEm
+        && Itens.SequenceEqual(other.Itens);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var codigo = new HashCode();
+        codigo.Add(Id);
+        codigo.Add(NumeroLocal);
+        codigo.Add(Situacao);
+        codigo.Add(ClienteId);
+        codigo.Add(AtualizadoEm);
+        codigo.Add(Itens.Count);
+
+        return codigo.ToHashCode();
+    }
+
+    /// <summary>O pedido está em rascunho (a única situação editável).</summary>
+    public bool EstaEmRascunho => Situacao == SituacaoDoPedido.Rascunho;
+
+    /// <summary>O pedido está fechado, pronto para enviar.</summary>
+    public bool EstaFechado => Situacao == SituacaoDoPedido.Fechado;
+
+    /// <summary>
+    /// Nada foi preenchido além de um padrão (a empresa única e a região do cliente não contam): um rascunho assim não vale a pena guardar.
+    /// </summary>
+    public bool EstaVazio =>
+        ClienteId is null
+        && Itens.Count == 0
+        && string.IsNullOrWhiteSpace(Observacao)
+        && DataPrevista is null
+        && Frete == 0m
+        && Desconto == 0m
+        && !Orcamento;
+}
+
+/// <summary>Uma linha da lista de pedidos.</summary>
+/// <param name="Id">O UUID do pedido.</param>
+/// <param name="NumeroLocal">O número local ("Pedido 12").</param>
+/// <param name="Situacao">A situação (<see cref="SituacaoDoPedido"/>).</param>
+/// <param name="Orcamento"><c>true</c> para orçamento.</param>
+/// <param name="ClienteNome">O nome do cliente, ou <c>null</c> se ainda não foi escolhido (ou se saiu dos cadastros).</param>
+/// <param name="EmpresaNome">O nome da empresa, ou <c>null</c>.</param>
+/// <param name="QuantidadeDeItens">Quantos itens o pedido tem.</param>
+/// <param name="TotalEstimado">O total estimado (sem imposto).</param>
+/// <param name="AtualizadoEm">Quando foi salvo pela última vez (UTC).</param>
+/// <param name="FechadoEm">Quando foi fechado (UTC), se foi.</param>
+public sealed record ResumoDoPedido(
+    Guid Id,
+    int NumeroLocal,
+    string Situacao,
+    bool Orcamento,
+    string? ClienteNome,
+    string? EmpresaNome,
+    int QuantidadeDeItens,
+    decimal TotalEstimado,
+    DateTimeOffset AtualizadoEm,
+    DateTimeOffset? FechadoEm);
+
+/// <summary>Um problema que impede fechar o pedido: o campo (<c>Cabecalho.Cliente</c>, <c>Itens[2].PrecoUnitario</c>) e o texto em português.</summary>
+/// <param name="Campo">O campo, no formato <c>Cabecalho.X</c>, <c>Itens</c> ou <c>Itens[i].X</c> (o índice começa em 0).</param>
+/// <param name="Mensagem">O que está errado e o que fazer.</param>
+public sealed record ProblemaDoPedido(string Campo, string Mensagem)
+{
+    /// <summary>O índice do item a que o problema se refere, ou <c>null</c> se é do cabeçalho ou do pedido todo.</summary>
+    public int? IndiceDoItem
+    {
+        get
+        {
+            if (!Campo.StartsWith("Itens[", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var fim = Campo.IndexOf(']', StringComparison.Ordinal);
+
+            return fim > 6 && int.TryParse(Campo.AsSpan(6, fim - 6), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var indice) ? indice : null;
+        }
+    }
+
+    /// <summary>O texto da lista de problemas: a mensagem, com "Item 3:" na frente quando o problema é de um item.</summary>
+    public string Descricao => IndiceDoItem is { } indice ? $"Item {indice + 1}: {Mensagem}" : Mensagem;
+
+    /// <summary>A parte do campo depois do índice (<c>PrecoUnitario</c>), ou o campo todo se não é de item.</summary>
+    public string Propriedade => Campo.Contains("].", StringComparison.Ordinal) ? Campo[(Campo.IndexOf("].", StringComparison.Ordinal) + 2)..] : Campo;
+}
+
+/// <summary>O resultado de tentar fechar um pedido.</summary>
+/// <param name="Fechado"><c>true</c> se o pedido foi fechado.</param>
+/// <param name="Problemas">O que impediu o fechamento (vazio quando fechou).</param>
+/// <param name="Pedido">O pedido como ficou depois da tentativa; <c>null</c> se ele não existe mais.</param>
+public sealed record ResultadoDoFechamento(bool Fechado, IReadOnlyList<ProblemaDoPedido> Problemas, PedidoLocal? Pedido)
+{
+    /// <summary>Os problemas reunidos num texto, um por linha (para mensagens e testes).</summary>
+    public string TextoDosProblemas => string.Join(Environment.NewLine, Problemas.Select(problema => problema.Descricao));
+}
+
+/// <summary>Os totais estimados de um pedido (sem imposto: o valor final é calculado pelo servidor ao enviar).</summary>
+/// <param name="Subtotal">A soma dos totais dos itens.</param>
+/// <param name="Frete">O frete.</param>
+/// <param name="Desconto">O desconto do pedido.</param>
+/// <param name="Total">O total estimado: subtotal mais frete menos desconto.</param>
+public sealed record TotaisDoPedido(decimal Subtotal, decimal Frete, decimal Desconto, decimal Total);

@@ -135,5 +135,46 @@ public static class Migracoes
             CREATE INDEX IF NOT EXISTS ix_precos_empresa_regiao_produto ON precos (empresa_id, regiao_id, produto_id);
             CREATE INDEX IF NOT EXISTS ix_precos_produto ON precos (produto_id);
             """),
+        new(
+            3,
+            "pedido de venda offline (A2): pedidos e itens montados neste computador",
+            """
+            CREATE TABLE IF NOT EXISTS pedidos_locais (
+                id TEXT NOT NULL PRIMARY KEY,
+                numero_local INTEGER NOT NULL,
+                situacao TEXT NOT NULL,
+                orcamento INTEGER NOT NULL DEFAULT 0,
+                empresa_id INTEGER NULL,
+                cliente_id INTEGER NULL,
+                regiao_id INTEGER NULL,
+                tipo_cobranca_id INTEGER NULL,
+                plano_pagamento_id INTEGER NULL,
+                cliente_endereco_id INTEGER NULL,
+                data_prevista TEXT NULL,
+                observacao TEXT NULL,
+                frete TEXT NOT NULL DEFAULT '0',
+                desconto TEXT NOT NULL DEFAULT '0',
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL,
+                fechado_em TEXT NULL
+            );
+            CREATE TABLE IF NOT EXISTS pedido_itens_locais (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pedido_id TEXT NOT NULL REFERENCES pedidos_locais (id) ON DELETE CASCADE,
+                ordem INTEGER NOT NULL,
+                produto_id INTEGER NOT NULL,
+                descricao TEXT NOT NULL,
+                unidade_medida TEXT NULL,
+                quantidade TEXT NOT NULL,
+                preco_unitario TEXT NOT NULL,
+                desconto TEXT NOT NULL DEFAULT '0'
+            );
+
+            CREATE UNIQUE INDEX IF NOT EXISTS ux_pedidos_locais_numero ON pedidos_locais (numero_local);
+            CREATE INDEX IF NOT EXISTS ix_pedidos_locais_situacao ON pedidos_locais (situacao);
+            CREATE INDEX IF NOT EXISTS ix_pedidos_locais_cliente ON pedidos_locais (cliente_id);
+            CREATE INDEX IF NOT EXISTS ix_pedidos_locais_atualizado ON pedidos_locais (atualizado_em);
+            CREATE INDEX IF NOT EXISTS ix_pedido_itens_locais_pedido ON pedido_itens_locais (pedido_id, ordem);
+            """),
     ];
 }

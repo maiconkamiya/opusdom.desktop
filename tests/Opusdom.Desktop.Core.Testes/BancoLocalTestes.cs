@@ -12,11 +12,11 @@ namespace Opusdom.Desktop.Core.Testes;
 
 public sealed class BancoLocalTestes
 {
-    /// <summary>As tabelas do app depois de todas as migrações (A0: configuracao e sessao; A1: os cadastros offline).</summary>
+    /// <summary>As tabelas do app depois de todas as migrações (A0: configuracao e sessao; A1: os cadastros offline; A2: os pedidos).</summary>
     internal static readonly string[] TabelasDoApp =
     [
-        "cliente_enderecos", "clientes", "configuracao", "empresas", "esquema_versao", "planos_pagamento", "precos", "produtos", "regioes",
-        "sessao", "sincronizacao_entidade", "tipo_cobranca_empresas", "tipo_cobranca_planos", "tipos_cobranca",
+        "cliente_enderecos", "clientes", "configuracao", "empresas", "esquema_versao", "pedido_itens_locais", "pedidos_locais", "planos_pagamento",
+        "precos", "produtos", "regioes", "sessao", "sincronizacao_entidade", "tipo_cobranca_empresas", "tipo_cobranca_planos", "tipos_cobranca",
     ];
 
     private static string[] Tabelas(BancoLocal banco)
@@ -54,7 +54,7 @@ public sealed class BancoLocalTestes
         Assert.True(File.Exists(banco.CaminhoDoArquivo));
         Assert.Equal(TabelasDoApp, Tabelas(banco));
         Assert.Equal(Migracoes.Todas.Count, banco.VersaoDoEsquema());
-        Assert.Equal(2, Migracoes.Todas.Count);
+        Assert.Equal(3, Migracoes.Todas.Count);
         Assert.Equal(Migracoes.Todas.Count, banco.VersaoConhecida);
     }
 
