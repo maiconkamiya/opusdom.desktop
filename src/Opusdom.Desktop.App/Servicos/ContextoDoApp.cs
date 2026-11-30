@@ -6,6 +6,7 @@ using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
 using Opusdom.Desktop.Core.Dados;
+using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Seguranca;
 using Opusdom.Desktop.Core.Sessao;
 
@@ -17,7 +18,7 @@ public sealed class ContextoDoApp : IDisposable
     private readonly ClienteApi _api;
     private readonly NotificadorDeRedeDoSistema _rede;
 
-    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, NotificadorDeRedeDoSistema rede)
+    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, NotificadorDeRedeDoSistema rede)
     {
         Banco = banco;
         Servidor = servidor;
@@ -25,6 +26,7 @@ public sealed class ContextoDoApp : IDisposable
         Sessao = sessao;
         Monitor = monitor;
         Cadastros = cadastros;
+        Pedidos = pedidos;
         _rede = rede;
     }
 
@@ -42,6 +44,9 @@ public sealed class ContextoDoApp : IDisposable
 
     /// <summary>Os cadastros locais: consulta, preço e sincronização.</summary>
     public CadastrosLocais Cadastros { get; }
+
+    /// <summary>Os pedidos de venda deste computador.</summary>
+    public PedidosLocais Pedidos { get; }
 
     /// <summary>Abre o banco, restaura a sessão gravada e liga tudo.</summary>
     /// <param name="pasta">A pasta de dados; <c>null</c> usa <c>%LOCALAPPDATA%\OpusDomDesktop</c>.</param>
@@ -66,7 +71,9 @@ public sealed class ContextoDoApp : IDisposable
 
         var cadastros = new CadastrosLocais(banco, api, sessao, monitor, new AgendadorComTemporizador());
 
-        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, rede);
+        var pedidos = new PedidosLocais(banco, cadastros.Catalogo, cadastros.Precos);
+
+        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, rede);
     }
 
     /// <inheritdoc />

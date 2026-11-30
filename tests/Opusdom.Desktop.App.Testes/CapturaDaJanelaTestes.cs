@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 
+using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Testes;
 
 using Xunit;
@@ -124,5 +125,82 @@ public sealed class CapturaDaJanelaTestes
             janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a1-produtos.png"), PngBitmapEncoderOptions.Default);
             janela.Close();
         });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_lista_de_pedidos()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+            GravarPedidosDeDemonstracao(ambiente);
+            inicial.IrParaPedidos();
+            janela.Width = 1100;
+            janela.Height = 720;
+            await inicial.Pedidos.BuscarAgoraAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal(4, inicial.Pedidos.Resultados.Count);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a2-pedidos.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_editor_de_pedido()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+            var pedido = PedidosTestes.GravarPedidoValido(ambiente, original => original with
+            {
+                Observacao = "Entregar no período da manhã.",
+                Frete = 35m,
+                Desconto = 50m,
+                DataPrevista = new DateOnly(2026, 12, 4),
+                Itens =
+                [
+                    new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                    new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+                    new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
+                ],
+            });
+            inicial.IrParaPedidos();
+            janela.Width = 1200;
+            janela.Height = 1260;
+            var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+            Assert.Empty(editor.Problemas);
+            Assert.Equal("Mínimo R$ 80,00", editor.Itens[0].MinimoTexto);
+            AuxiliarDeInterface.Assentar();
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a2-editor.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    /// <summary>Quatro pedidos fictícios da "Loja Demonstração": dois rascunhos, um orçamento e um fechado, em dias diferentes.</summary>
+    private static void GravarPedidosDeDemonstracao(AmbienteDeApp ambiente)
+    {
+        var repositorio = ambiente.Pedidos.Repositorio;
+        ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromDays(-3));
+        var fechado = PedidosTestes.GravarPedidoValido(ambiente, pedido => pedido with { Itens = [new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m), new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m)], Frete = 35m });
+        Assert.True(repositorio.Fechar(fechado.Id).Fechado);
+
+        ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromDays(1));
+        PedidosTestes.GravarPedidoValido(ambiente, pedido => pedido with { ClienteId = 4, ClienteEnderecoId = 104, RegiaoId = 3, Itens = [new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 6m, 95m, 0m)] });
+
+        ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromDays(1));
+        PedidosTestes.GravarPedidoValido(ambiente, pedido => pedido with { Orcamento = true, ClienteId = 5, ClienteEnderecoId = null, RegiaoId = 2, Itens = [new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 40m, 29.9m, 0m)] });
+
+        ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromDays(1));
+        PedidosTestes.GravarPedidoValido(ambiente, pedido => pedido with { ClienteId = 2, ClienteEnderecoId = 103, RegiaoId = 1, TipoCobrancaId = 1, PlanoPagamentoId = 1, Itens = [new ItemDoPedidoLocal(4, "Feijão Carioca 1 kg", "UN", 30m, 9.5m, 0m)] });
     }
 }

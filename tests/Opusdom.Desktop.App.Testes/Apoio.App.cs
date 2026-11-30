@@ -10,6 +10,7 @@ using Opusdom.Desktop.App.Views;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
+using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Testes;
 
 namespace Opusdom.Desktop.App.Testes;
@@ -73,6 +74,9 @@ internal sealed class AmbienteDeApp : IDisposable
     /// <summary>Os cadastros locais: nascem em <see cref="Abrir"/>.</summary>
     public CadastrosLocais Cadastros { get; private set; } = null!;
 
+    /// <summary>Os pedidos locais: nascem em <see cref="Abrir"/>.</summary>
+    public PedidosLocais Pedidos { get; private set; } = null!;
+
     public AgendadorFalso Agendador { get; } = new();
 
     public NotificadorDeRedeFalso Rede { get; } = new();
@@ -88,7 +92,8 @@ internal sealed class AmbienteDeApp : IDisposable
         Nucleo.Sessao.Restaurar();
         Monitor = new MonitorDeConexao(Nucleo.Api, Agendador, Rede, Nucleo.Relogio);
         Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
-        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
+        Pedidos = new PedidosLocais(Nucleo.Banco, Cadastros.Catalogo, Cadastros.Precos, Nucleo.Relogio);
+        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
         var janela = new JanelaPrincipal(_viewModel);
         janela.Show();
         Dispatcher.UIThread.RunJobs();

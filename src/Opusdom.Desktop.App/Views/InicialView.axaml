@@ -2,10 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
              xmlns:v="using:Opusdom.Desktop.App.Views"
+             xmlns:pd="using:Opusdom.Desktop.App.Pedidos"
              x:Class="Opusdom.Desktop.App.Views.InicialView"
              x:DataType="vm:InicialViewModel">
 
   <UserControl.DataTemplates>
+    <DataTemplate DataType="pd:PedidosViewModel">
+      <pd:PedidosView />
+    </DataTemplate>
     <DataTemplate DataType="vm:ClientesViewModel">
       <v:ClientesView />
     </DataTemplate>
@@ -93,6 +97,12 @@
     <!-- Navegacao lateral estreita: so as secoes que existem. -->
     <Border DockPanel.Dock="Left" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,1,0" Padding="8,12">
       <StackPanel Spacing="6">
+        <Button Name="BotaoNavegacaoPedidos" Classes="nav" Classes.ativo="{Binding NaSecaoPedidos}" Command="{Binding IrParaPedidosCommand}">
+          <StackPanel Spacing="4">
+            <Path Classes="icone" Data="{StaticResource Icone.Pedidos}" HorizontalAlignment="Center" />
+            <TextBlock Text="Pedidos" FontSize="12" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <Button Name="BotaoNavegacaoClientes" Classes="nav" Classes.ativo="{Binding NaSecaoClientes}" Command="{Binding IrParaClientesCommand}">
           <StackPanel Spacing="4">
             <Path Classes="icone" Data="{StaticResource Icone.Clientes}" HorizontalAlignment="Center" />

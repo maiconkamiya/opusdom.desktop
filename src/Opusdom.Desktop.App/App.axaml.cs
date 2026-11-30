@@ -27,11 +27,16 @@ public sealed class App : Application
             try
             {
                 var contexto = ContextoDoApp.Criar();
-                desktop.Exit += (_, _) => contexto.Dispose();
 
                 JanelaPrincipal? janela = null;
                 var dialogos = new ServicoDeDialogos(() => janela);
-                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
+                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Pedidos, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
+                // Primeiro as telas (o editor grava o que falta), depois os serviços e o banco.
+                desktop.Exit += (_, _) =>
+                {
+                    viewModel.Dispose();
+                    contexto.Dispose();
+                };
                 janela = new JanelaPrincipal(viewModel);
                 desktop.MainWindow = janela;
                 janela.Opened += async (_, _) => await viewModel.IniciarAsync();

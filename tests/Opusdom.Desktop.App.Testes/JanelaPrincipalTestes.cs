@@ -81,10 +81,11 @@ public sealed class JanelaPrincipalTestes
             Assert.Equal("Loja Demonstração", janela.Achar<TextBlock>("NomeDaEmpresa").Text);
             Assert.Equal("Ana Souza", janela.Achar<TextBlock>("NomeDoUsuario").Text);
             Assert.Equal("Conectado", janela.Achar<TextBlock>("TextoDaConexao").Text);
+            Assert.True(janela.Achar<Button>("BotaoNavegacaoPedidos").IsEffectivelyVisible);
             Assert.True(janela.Achar<Button>("BotaoNavegacaoClientes").IsEffectivelyVisible);
             Assert.True(janela.Achar<Button>("BotaoNavegacaoProdutos").IsEffectivelyVisible);
             Assert.True(janela.Achar<Button>("BotaoSincronizarAgora").IsEffectivelyVisible);
-            Assert.False(janela.Existe<Button>("BotaoNavegacaoPedidos"));
+            Assert.True(Assert.IsType<InicialViewModel>(janela.ViewModelDaJanela.Tela).NaSecaoPedidos);
             Assert.True(janela.Achar<Button>("BotaoSair").IsEffectivelyVisible);
             Assert.False(janela.Achar<Border>("FaixaSemConexao").IsEffectivelyVisible);
             Assert.False(janela.Achar<Border>("FaixaDeSessaoVencida").IsEffectivelyVisible);
