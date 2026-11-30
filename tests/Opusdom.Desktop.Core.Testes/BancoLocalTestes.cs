@@ -12,6 +12,13 @@ namespace Opusdom.Desktop.Core.Testes;
 
 public sealed class BancoLocalTestes
 {
+    /// <summary>As tabelas do app depois de todas as migrações (A0: configuracao e sessao; A1: os cadastros offline).</summary>
+    internal static readonly string[] TabelasDoApp =
+    [
+        "cliente_enderecos", "clientes", "configuracao", "empresas", "esquema_versao", "planos_pagamento", "precos", "produtos", "regioes",
+        "sessao", "sincronizacao_entidade", "tipo_cobranca_empresas", "tipo_cobranca_planos", "tipos_cobranca",
+    ];
+
     private static string[] Tabelas(BancoLocal banco)
     {
         using var conexao = banco.CriarConexao();
@@ -37,7 +44,7 @@ public sealed class BancoLocalTestes
     }
 
     [Fact]
-    public void Cria_o_esquema_do_zero_com_configuracao_sessao_e_a_versao()
+    public void Cria_o_esquema_do_zero_com_configuracao_sessao_cadastros_e_a_versao()
     {
         using var pasta = new PastaTemporaria();
         var banco = new BancoLocal(Path.Combine(pasta.Caminho, "ainda", "nao", "existe"));
@@ -45,8 +52,9 @@ public sealed class BancoLocalTestes
         banco.Abrir();
 
         Assert.True(File.Exists(banco.CaminhoDoArquivo));
-        Assert.Equal(["configuracao", "esquema_versao", "sessao"], Tabelas(banco));
-        Assert.Equal(1, banco.VersaoDoEsquema());
+        Assert.Equal(TabelasDoApp, Tabelas(banco));
+        Assert.Equal(Migracoes.Todas.Count, banco.VersaoDoEsquema());
+        Assert.Equal(2, Migracoes.Todas.Count);
         Assert.Equal(Migracoes.Todas.Count, banco.VersaoConhecida);
     }
 
@@ -62,11 +70,11 @@ public sealed class BancoLocalTestes
         new BancoLocal(pasta.Caminho).Abrir();
 
         Assert.Equal("valor", banco.LerConfiguracao("chave"));
-        Assert.Equal(1, banco.VersaoDoEsquema());
+        Assert.Equal(Migracoes.Todas.Count, banco.VersaoDoEsquema());
         using var conexao = banco.CriarConexao();
         using var comando = conexao.CreateCommand();
         comando.CommandText = "SELECT COUNT(*) FROM esquema_versao;";
-        Assert.Equal(1L, comando.ExecuteScalar());
+        Assert.Equal((long)Migracoes.Todas.Count, comando.ExecuteScalar());
     }
 
     [Fact]
@@ -96,7 +104,7 @@ public sealed class BancoLocalTestes
         var excecao = Assert.Throws<EsquemaMaisNovoException>(() => new BancoLocal(pasta.Caminho).Abrir());
 
         Assert.Equal(99, excecao.VersaoDoBanco);
-        Assert.Equal(1, excecao.VersaoConhecida);
+        Assert.Equal(Migracoes.Todas.Count, excecao.VersaoConhecida);
         Assert.Contains("Atualize o aplicativo", excecao.Message, StringComparison.Ordinal);
     }
 
@@ -149,8 +157,8 @@ public sealed class BancoLocalTestes
         banco.Apagar();
 
         Assert.Null(banco.LerConfiguracao("chave"));
-        Assert.Equal(1, banco.VersaoDoEsquema());
-        Assert.Equal(["configuracao", "esquema_versao", "sessao"], Tabelas(banco));
+        Assert.Equal(Migracoes.Todas.Count, banco.VersaoDoEsquema());
+        Assert.Equal(TabelasDoApp, Tabelas(banco));
         Assert.Empty(Directory.GetFiles(pasta.Caminho, "*.db-journal"));
     }
 

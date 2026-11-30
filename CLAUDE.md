@@ -18,6 +18,9 @@ Responda e dialogue em português (pt-BR). Código, comentários e nomes de dom�
 - `tests/*`: xunit. O Core roda sem tela e sem rede (API simulada). A interface usa Avalonia.Headless.
 - `docs/specs/AAAA-MM-DD-<assunto>-design.md`: uma spec por frente, escrita antes do código.
 
+## Módulos
+Hoje só existe o módulo Pedido de venda (decisão do dono, 30/11/2026), mas outros módulos virão. Código compartilhado (sessão, banco local e migrações, cliente da API, sincronização, conexão, tema, janela com navegação lateral) não deve conhecer regras de um módulo; cada módulo novo entra com sua pasta no Core e no App, suas migrações e suas telas. O opusdom.mobile implementa o mesmo pedido offline sobre a mesma API; mudança de contrato com o servidor passa pelo coordenador.
+
 ## Contrato com o servidor
 A API é a do app mobile (`/api/mobile/v1`) do opusdom.app. O contrato desta frente está nas specs de `opusdom.app`
 (`docs/superpowers/specs/2026-11-30-pedido-venda-app-desktop-api-design.md`) e na issue maiconkamiya/opusdom.app#1827. O servidor decide;

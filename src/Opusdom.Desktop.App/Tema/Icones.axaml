@@ -18,4 +18,16 @@
   <!-- Seta que volta. -->
   <StreamGeometry x:Key="Icone.Voltar">M16.5,10 L4,10 M8.5,5.5 L4,10 L8.5,14.5</StreamGeometry>
 
+  <!-- Pessoa: cabeca e ombros. -->
+  <StreamGeometry x:Key="Icone.Clientes">M10,3.8 A3,3 0 1 1 10,9.8 A3,3 0 1 1 10,3.8 Z M4.5,16.5 C4.5,13.2 7,11.8 10,11.8 C13,11.8 15.5,13.2 15.5,16.5</StreamGeometry>
+
+  <!-- Caixa vista de cima. -->
+  <StreamGeometry x:Key="Icone.Produtos">M3.5,6.5 L10,3.5 L16.5,6.5 L16.5,13.5 L10,16.5 L3.5,13.5 Z M3.5,6.5 L10,9.5 L16.5,6.5 M10,9.5 L10,16.5</StreamGeometry>
+
+  <!-- Duas setas em circulo. -->
+  <StreamGeometry x:Key="Icone.Sincronizar">M15.5,8 A5.5,5.5 0 0 0 5,7 M5,3.8 L5,7.5 L8.7,7.5 M4.5,12 A5.5,5.5 0 0 0 15,13 M15,16.2 L15,12.5 L11.3,12.5</StreamGeometry>
+
+  <!-- Lupa. -->
+  <StreamGeometry x:Key="Icone.Busca">M9,3.5 A5.5,5.5 0 1 1 9,14.5 A5.5,5.5 0 1 1 9,3.5 Z M13,13 L16.5,16.5</StreamGeometry>
+
 </ResourceDictionary>

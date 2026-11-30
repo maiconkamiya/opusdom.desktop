@@ -2,6 +2,7 @@ using System;
 
 using Opusdom.Desktop.Core;
 using Opusdom.Desktop.Core.Api;
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
 using Opusdom.Desktop.Core.Dados;
@@ -16,13 +17,14 @@ public sealed class ContextoDoApp : IDisposable
     private readonly ClienteApi _api;
     private readonly NotificadorDeRedeDoSistema _rede;
 
-    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, NotificadorDeRedeDoSistema rede)
+    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, NotificadorDeRedeDoSistema rede)
     {
         Banco = banco;
         Servidor = servidor;
         _api = api;
         Sessao = sessao;
         Monitor = monitor;
+        Cadastros = cadastros;
         _rede = rede;
     }
 
@@ -37,6 +39,9 @@ public sealed class ContextoDoApp : IDisposable
 
     /// <summary>O monitor de conexão.</summary>
     public MonitorDeConexao Monitor { get; }
+
+    /// <summary>Os cadastros locais: consulta, preço e sincronização.</summary>
+    public CadastrosLocais Cadastros { get; }
 
     /// <summary>Abre o banco, restaura a sessão gravada e liga tudo.</summary>
     /// <param name="pasta">A pasta de dados; <c>null</c> usa <c>%LOCALAPPDATA%\OpusDomDesktop</c>.</param>
@@ -59,12 +64,15 @@ public sealed class ContextoDoApp : IDisposable
         var rede = new NotificadorDeRedeDoSistema();
         var monitor = new MonitorDeConexao(api, new AgendadorComTemporizador(), rede);
 
-        return new ContextoDoApp(banco, servidor, api, sessao, monitor, rede);
+        var cadastros = new CadastrosLocais(banco, api, sessao, monitor, new AgendadorComTemporizador());
+
+        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, rede);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        Cadastros.Dispose();
         Monitor.Dispose();
         _rede.Dispose();
         _api.Dispose();

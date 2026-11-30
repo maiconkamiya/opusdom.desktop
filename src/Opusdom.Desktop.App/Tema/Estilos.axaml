@@ -132,4 +132,64 @@
     <Setter Property="Fill" Value="{StaticResource Marca.Erro}" />
   </Style>
 
+  <!-- Navegacao lateral estreita: icone em cima, nome embaixo; a secao aberta fica com o fundo realcado. -->
+  <Style Selector="Button.nav">
+    <Setter Property="Width" Value="72" />
+    <Setter Property="Padding" Value="4,10" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="Button.nav.ativo /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Marca.RealceForte}" />
+  </Style>
+
+  <!-- Listas: a linha selecionada usa o realce da marca, nao a cor de destaque do sistema. -->
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Marca.Realce}" />
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Marca.RealceForte}" />
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Marca.RealceForte}" />
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+  </Style>
+
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="{StaticResource Marca.Branco}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="MinWidth" Value="200" />
+  </Style>
+
+  <!-- Barra de progresso fina da sincronizacao. -->
+  <Style Selector="ProgressBar">
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+    <Setter Property="Background" Value="{StaticResource Marca.Borda}" />
+    <Setter Property="MinHeight" Value="4" />
+    <Setter Property="Height" Value="4" />
+  </Style>
+
+  <!-- Tabela de precos: cabecalho em texto secundario, linhas separadas por borda fina. -->
+  <Style Selector="Border.linha-de-tabela">
+    <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0,8" />
+  </Style>
+
 </Styles>

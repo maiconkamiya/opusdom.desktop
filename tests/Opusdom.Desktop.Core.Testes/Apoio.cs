@@ -44,7 +44,7 @@ internal sealed class PastaTemporaria : IDisposable
 }
 
 /// <summary>O que o app enviou numa requisição.</summary>
-internal sealed record RequisicaoRegistrada(string Metodo, string Caminho, IReadOnlyDictionary<string, string> Cabecalhos, string Corpo);
+internal sealed record RequisicaoRegistrada(string Metodo, string Caminho, IReadOnlyDictionary<string, string> Cabecalhos, string Corpo, string Consulta = "");
 
 /// <summary>O servidor simulado: responde por "METODO /caminho" e registra tudo o que recebeu. Sem rota, responde 404.</summary>
 internal sealed class ManipuladorSimulado : HttpMessageHandler
@@ -84,7 +84,7 @@ internal sealed class ManipuladorSimulado : HttpMessageHandler
         }
 
         var corpo = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-        var registro = new RequisicaoRegistrada(request.Method.Method, request.RequestUri!.AbsolutePath, cabecalhos, corpo);
+        var registro = new RequisicaoRegistrada(request.Method.Method, request.RequestUri!.AbsolutePath, cabecalhos, corpo, request.RequestUri.Query);
         lock (Requisicoes)
         {
             Requisicoes.Add(registro);

@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             x:Class="Opusdom.Desktop.App.Views.ProdutosView"
+             x:DataType="vm:ProdutosViewModel">
+
+  <Grid>
+
+    <StackPanel Name="EstadoDaPrimeiraCargaDeProdutos" IsVisible="{Binding MostrarEstadoDaPrimeiraCarga}" Spacing="12" Width="360"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock Name="TextoDaPrimeiraCargaDeProdutos" Classes="secundario" FontSize="16" TextWrapping="Wrap" TextAlignment="Center"
+                 Text="{Binding TextoDaPrimeiraCarga}" />
+      <ProgressBar Name="BarraDaPrimeiraCargaDeProdutos" Minimum="0" Maximum="100" IsVisible="{Binding PrimeiraCargaComProgresso}"
+                   IsIndeterminate="{Binding ProgressoIndeterminado}" Value="{Binding ValorDoProgresso}" />
+    </StackPanel>
+
+    <Grid Name="ConteudoDeProdutos" ColumnDefinitions="400,*" IsVisible="{Binding !MostrarEstadoDaPrimeiraCarga}">
+
+      <Border Grid.Column="0" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,1,0" Padding="16,16,8,16">
+        <DockPanel>
+          <TextBox Name="CampoDeBuscaDeProdutos" DockPanel.Dock="Top" Text="{Binding TextoDaBusca}"
+                   PlaceholderText="Buscar por nome, SKU ou EAN" />
+          <TextBlock Name="TextoDoTotalDeProdutos" DockPanel.Dock="Top" Classes="secundario" FontSize="12" Margin="2,10,0,8" Text="{Binding TextoDoTotal}" />
+          <TextBlock Name="MensagemDeErroDeProdutos" DockPanel.Dock="Top" Classes="erro" Margin="2,0,0,8" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
+          <Button Name="BotaoMostrarMaisProdutos" DockPanel.Dock="Bottom" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Content="Mostrar mais" Command="{Binding MostrarMaisCommand}" IsVisible="{Binding PodeMostrarMais}" />
+          <TextBlock Name="TextoDeNenhumProdutoEncontrado" DockPanel.Dock="Top" Classes="secundario" Margin="2,8,0,0" TextWrapping="Wrap"
+                     Text="{Binding TextoDeNenhumResultado}" IsVisible="{Binding NenhumResultado}" />
+          <ListBox Name="ListaDeProdutos" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Selecionado}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ItemDeProduto">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <Grid Grid.Column="1">
+        <TextBlock Name="TextoSemProdutoSelecionado" Classes="secundario" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="Selecione um produto para ver os detalhes." IsVisible="{Binding SemDetalhe}" />
+
+        <ScrollViewer Name="DetalheDoProduto" IsVisible="{Binding TemDetalhe}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="28,24" Spacing="20">
+
+            <StackPanel Spacing="4" DataContext="{Binding Detalhe}" x:DataType="vm:DetalheDoProdutoViewModel">
+              <TextBlock Name="NomeDoProdutoSelecionado" Classes="titulo" TextWrapping="Wrap" Text="{Binding Nome}" />
+              <TextBlock Classes="secundario" Text="{Binding Situacao}" />
+              <ItemsControl Margin="0,12,0,0" ItemsSource="{Binding Campos}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CampoDeDetalhe">
+                    <Grid ColumnDefinitions="140,*" Margin="0,0,0,8">
+                      <TextBlock Classes="secundario" Text="{Binding Rotulo}" />
+                      <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Valor}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="12">
+              <TextBlock Classes="subtitulo" Text="Preços" />
+
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <StackPanel>
+                  <TextBlock Classes="rotulo" Text="Empresa" />
+                  <ComboBox Name="SeletorDeEmpresa" ItemsSource="{Binding Empresas}" SelectedItem="{Binding EmpresaEscolhida}" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Classes="rotulo" Text="Região" />
+                  <ComboBox Name="SeletorDeRegiao" ItemsSource="{Binding Regioes}" SelectedItem="{Binding RegiaoEscolhida}" />
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel DataContext="{Binding Detalhe}" x:DataType="vm:DetalheDoProdutoViewModel">
+                <TextBlock Name="TextoSemPrecos" Classes="secundario" Text="Sem preço cadastrado para essa seleção." IsVisible="{Binding SemPrecos}" />
+
+                <StackPanel Name="TabelaDePrecos" IsVisible="{Binding TemPrecos}">
+                  <Border Classes="linha-de-tabela">
+                    <Grid ColumnDefinitions="2*,*,80,90,100">
+                      <TextBlock Classes="secundario" Text="Empresa" />
+                      <TextBlock Grid.Column="1" Classes="secundario" Text="Região" />
+                      <TextBlock Grid.Column="2" Classes="secundario" TextAlignment="Right" Text="Preço final" />
+                      <TextBlock Grid.Column="3" Classes="secundario" TextAlignment="Right" Text="Preço mínimo" />
+                      <TextBlock Grid.Column="4" Classes="secundario" TextAlignment="Right" Text="Desc. máximo" />
+                    </Grid>
+                  </Border>
+                  <ItemsControl ItemsSource="{Binding Precos}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LinhaDaTabelaDePrecos">
+                        <Border Classes="linha-de-tabela">
+                          <Grid ColumnDefinitions="2*,*,80,90,100">
+                            <TextBlock Text="{Binding Empresa}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Text="{Binding Regiao}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" TextAlignment="Right" FontWeight="SemiBold" Text="{Binding Final}" />
+                            <TextBlock Grid.Column="3" TextAlignment="Right" Text="{Binding Minimo}" />
+                            <TextBlock Grid.Column="4" TextAlignment="Right" Text="{Binding DescontoMaximo}" />
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+    </Grid>
+  </Grid>
+
+</UserControl>

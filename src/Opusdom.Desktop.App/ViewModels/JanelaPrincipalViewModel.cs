@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Opusdom.Desktop.App.Servicos;
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
 using Opusdom.Desktop.Core.Sessao;
@@ -19,6 +20,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
 {
     private readonly ServicoDeSessao _sessao;
     private readonly MonitorDeConexao _monitor;
+    private readonly CadastrosLocais _cadastros;
     private readonly ConfiguracaoDoServidor _servidor;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action<Action> _naInterface;
@@ -26,23 +28,27 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <summary>Cria a janela.</summary>
     /// <param name="sessao">O serviço de sessão (já restaurado).</param>
     /// <param name="monitor">O monitor de conexão.</param>
+    /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
     /// <param name="servidor">A configuração do servidor.</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
     public JanelaPrincipalViewModel(
         ServicoDeSessao sessao,
         MonitorDeConexao monitor,
+        CadastrosLocais cadastros,
         ConfiguracaoDoServidor servidor,
         IServicoDeDialogos dialogos,
         Action<Action>? naInterface = null)
     {
         ArgumentNullException.ThrowIfNull(sessao);
         ArgumentNullException.ThrowIfNull(monitor);
+        ArgumentNullException.ThrowIfNull(cadastros);
         ArgumentNullException.ThrowIfNull(servidor);
         ArgumentNullException.ThrowIfNull(dialogos);
 
         _sessao = sessao;
         _monitor = monitor;
+        _cadastros = cadastros;
         _servidor = servidor;
         _dialogos = dialogos;
         _naInterface = naInterface ?? (acao => acao());
@@ -62,7 +68,8 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
 
     /// <summary>
     /// O que o app faz ao abrir: com sessão em dia, renova o perfil (o que também descobre a conexão); com sessão vencida, só testa a conexão. Sem
-    /// sessão não faz nada, porque o login já mostra o resultado de cada chamada.
+    /// sessão não faz nada, porque o login já mostra o resultado de cada chamada. Depois, o agendador decide se sincroniza os cadastros (sessão em
+    /// dia e conexão); o ciclo roda em segundo plano e esta chamada não espera por ele.
     /// </summary>
     /// <returns>Conclui quando a primeira tentativa de falar com o servidor terminou.</returns>
     public async Task IniciarAsync()
@@ -70,6 +77,9 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         var atual = _sessao.SessaoAtual;
         if (atual is null)
         {
+            // Sem sessão não há o que sincronizar, mas o ciclo periódico precisa estar armado para quando a pessoa entrar.
+            _ = _cadastros.Agendamento.AoAbrirOAppAsync();
+
             return;
         }
 
@@ -81,6 +91,8 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         {
             await _sessao.AtualizarPerfilAsync();
         }
+
+        _ = _cadastros.Agendamento.AoAbrirOAppAsync();
     }
 
     /// <summary>Abre a janela "Sobre".</summary>
@@ -110,7 +122,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     }
 
     private InicialViewModel CriarInicial() =>
-        new(_sessao, _monitor, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
+        new(_sessao, _monitor, _cadastros, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
 
     private void AoMudarASessao() => _naInterface(() =>
     {

@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Opusdom.Desktop.App.Servicos;
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
 using Opusdom.Desktop.Core.Testes;
@@ -52,10 +53,25 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
     }
 }
 
-/// <summary>O Core simulado (servidor, cofre, pasta temporária) mais o monitor com agendador e rede falsos, prontos para abrir a janela.</summary>
+/// <summary>
+/// O Core simulado (servidor, cofre, pasta temporária) mais o monitor com agendador e rede falsos, prontos para abrir a janela. O servidor de
+/// sincronização falso já está instalado (vazio; os testes de cadastros o semeiam com <see cref="Cenario"/> antes de entrar) e os cadastros usam um
+/// agendador falso, então nenhum ciclo periódico roda sozinho; os ciclos de login e de abertura rodam de verdade contra o servidor falso.
+/// </summary>
 internal sealed class AmbienteDeApp : IDisposable
 {
+    private JanelaPrincipalViewModel? _viewModel;
+
+    public AmbienteDeApp() => Servidor.Instalar(Nucleo.Manipulador);
+
     public Ambiente Nucleo { get; } = new();
+
+    public ServidorFalso Servidor { get; } = new();
+
+    public AgendadorFalso AgendadorDoCiclo { get; } = new();
+
+    /// <summary>Os cadastros locais: nascem em <see cref="Abrir"/>.</summary>
+    public CadastrosLocais Cadastros { get; private set; } = null!;
 
     public AgendadorFalso Agendador { get; } = new();
 
@@ -71,16 +87,27 @@ internal sealed class AmbienteDeApp : IDisposable
     {
         Nucleo.Sessao.Restaurar();
         Monitor = new MonitorDeConexao(Nucleo.Api, Agendador, Rede, Nucleo.Relogio);
-        var viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Nucleo.Servidor, Dialogos);
-        var janela = new JanelaPrincipal(viewModel);
+        Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
+        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
+        var janela = new JanelaPrincipal(_viewModel);
         janela.Show();
         Dispatcher.UIThread.RunJobs();
 
         return janela;
     }
 
+    /// <summary>Espera o ciclo de sincronização em curso (se houver) terminar e deixa a interface assentar.</summary>
+    public async Task AguardarCicloAsync()
+    {
+        await Cadastros.Agendamento.AguardarCicloAsync();
+        AuxiliarDeInterface.Assentar();
+    }
+
     public void Dispose()
     {
+        // Primeiro as telas (param de ouvir os ciclos), depois os cadastros, o monitor e o banco: nada posta aviso para um banco já apagado.
+        _viewModel?.Dispose();
+        Cadastros?.Dispose();
         Monitor?.Dispose();
         Nucleo.Dispose();
     }
