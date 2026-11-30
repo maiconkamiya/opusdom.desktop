@@ -204,6 +204,9 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         await _cadastros.Agendamento.PararAsync();
         await _envioDePedidos.Agendamento.PararAsync();
         await _acompanhamentoDePedidos.Agendamento.PararAsync();
+
+        // A sessão avisa a interface ao sair: o estado do acompanhamento não pode reler o banco enquanto ele é apagado (abrir o arquivo de novo recria um banco vazio).
+        Acompanhamento.Dispose();
         await _sessao.SairAsync();
     }
 
