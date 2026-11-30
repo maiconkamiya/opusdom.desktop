@@ -29,6 +29,10 @@ public sealed class PedidosTestes
     internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirEmPedidosAsync(AmbienteDeApp ambiente, bool comConexao = false)
     {
         var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+
+        // Nenhum ciclo em segundo plano pode terminar depois de a conexão ser "derrubada" aqui e a religar.
+        await ambiente.AguardarCicloAsync();
+        await ambiente.AguardarEnvioAsync();
         if (!comConexao)
         {
             ambiente.Monitor.RegistrarResultado(alcancou: false);
