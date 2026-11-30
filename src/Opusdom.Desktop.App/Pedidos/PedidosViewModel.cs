@@ -24,7 +24,8 @@ namespace Opusdom.Desktop.App.Pedidos;
 /// <param name="Recusado">O servidor recusou o pedido (a situação aparece com o vermelho da marca).</param>
 /// <param name="Enviado">O servidor aceitou o pedido (a situação aparece com o destaque da marca).</param>
 /// <param name="TemEspera">O texto da situação traz uma contagem ("Nova tentativa em 2 min") que precisa ser atualizada com o tempo.</param>
-public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, string TotalTexto, string SituacaoTexto, string DataTexto, bool Recusado = false, bool Enviado = false, bool TemEspera = false)
+/// <param name="MudancaNaoVista">O status do pedido mudou no servidor e o vendedor ainda não abriu o pedido (o ponto de destaque da marca aparece na linha).</param>
+public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, string TotalTexto, string SituacaoTexto, string DataTexto, bool Recusado = false, bool Enviado = false, bool TemEspera = false, bool MudancaNaoVista = false)
 {
     /// <summary>Monta a linha a partir do resumo gravado.</summary>
     /// <param name="resumo">O resumo do pedido.</param>
@@ -47,7 +48,8 @@ public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, stri
             data,
             Recusado: resumo.Situacao == SituacaoDoPedido.Recusado,
             Enviado: resumo.Situacao == SituacaoDoPedido.Enviado,
-            TemEspera: temEspera);
+            TemEspera: temEspera,
+            MudancaNaoVista: resumo.Situacao == SituacaoDoPedido.Enviado && !resumo.ServidorStatusVisto);
     }
 
     /// <summary>
@@ -85,6 +87,11 @@ public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, stri
         }
         else if (resumo.Situacao == SituacaoDoPedido.Enviado)
         {
+            if (resumo.ServidorNaoEncontrado)
+            {
+                return ($"{situacao} · {TextosDoAcompanhamento.NaoEncontradoNoServidor}", false);
+            }
+
             var status = TextosDoEnvio.StatusNaLista(resumo.ServidorStatus, resumo.ServidorMotivoBloqueio);
 
             return (status.Length == 0 ? situacao : $"{situacao} · {status}", false);
@@ -114,6 +121,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
 
     private readonly PedidosLocais _modulo;
     private readonly EnvioViewModel _envio;
+    private readonly AcompanhamentoViewModel? _acompanhamento;
     private readonly SincronizacaoViewModel _sincronizacao;
     private readonly IServicoDeDialogos _dialogos;
     private readonly TimeSpan? _atrasoDoSalvamento;
@@ -128,13 +136,15 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="atrasoDaBusca">O atraso entre a última tecla e a busca; <c>null</c> usa 250 ms.</param>
     /// <param name="atrasoDoSalvamento">O atraso do salvamento automático do editor; <c>null</c> usa 500 ms.</param>
+    /// <param name="acompanhamento">O acompanhamento dos pedidos enviados (status mais recente, mudança não vista e "Atualizar status"); <c>null</c> mostra só o que está gravado.</param>
     public PedidosViewModel(
         PedidosLocais modulo,
         EnvioViewModel envio,
         SincronizacaoViewModel sincronizacao,
         IServicoDeDialogos dialogos,
         TimeSpan? atrasoDaBusca = null,
-        TimeSpan? atrasoDoSalvamento = null)
+        TimeSpan? atrasoDoSalvamento = null,
+        AcompanhamentoViewModel? acompanhamento = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(envio);
@@ -143,6 +153,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
 
         _modulo = modulo;
         _envio = envio;
+        _acompanhamento = acompanhamento;
         _sincronizacao = sincronizacao;
         _dialogos = dialogos;
         _atrasoDoSalvamento = atrasoDoSalvamento;
@@ -154,6 +165,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
             new OpcaoDeSituacao(SituacaoDoPedido.Fechado, "Na fila"),
             new OpcaoDeSituacao(SituacaoDoPedido.Enviando, "Enviando"),
             new OpcaoDeSituacao(SituacaoDoPedido.Enviado, "Enviado"),
+            new OpcaoDeSituacao(RepositorioDePedidos.FiltroAguardandoLiberacao, "Aguardando liberação"),
             new OpcaoDeSituacao(SituacaoDoPedido.Recusado, "Recusado"),
         ];
         _busca = new BuscaEmSegundoPlano<ConsultaDaLista, (IReadOnlyList<ResumoDoPedido> Itens, int Total)>(
@@ -166,6 +178,11 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         _sincronizacao.DadosAtualizados += AoAtualizarOsDados;
         _sincronizacao.EstadoAlterado += AoMudarOEstado;
         _envio.Alterado += AoMudarOEnvio;
+        if (_acompanhamento is not null)
+        {
+            _acompanhamento.Alterado += AoMudarOAcompanhamento;
+        }
+
         Resultados = [];
 
         // Escolher o filtro inicial já dispara a primeira busca (a lista inicial).
@@ -307,6 +324,12 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // Abrir o detalhe de um pedido enviado é "ver" a mudança de status dele: o ponto de destaque some.
+        if (pedido.EstaEnviado)
+        {
+            _acompanhamento?.MarcarComoVisto(pedido.Id);
+        }
+
         AbrirEditor(pedido);
     }
 
@@ -329,6 +352,8 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         {
             _ = BuscarAgoraAsync();
         }
+
+        Editor?.AtualizarTextosDeTempo();
     }
 
     /// <summary>Quantos pedidos o servidor ainda não aceitou (rascunhos, na fila, enviando e recusados): os que "Sair" apaga deste computador.</summary>
@@ -345,6 +370,11 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         _sincronizacao.DadosAtualizados -= AoAtualizarOsDados;
         _sincronizacao.EstadoAlterado -= AoMudarOEstado;
         _envio.Alterado -= AoMudarOEnvio;
+        if (_acompanhamento is not null)
+        {
+            _acompanhamento.Alterado -= AoMudarOAcompanhamento;
+        }
+
         _busca.Dispose();
         Editor?.Dispose();
     }
@@ -382,7 +412,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     partial void OnTotalEncontradoChanged(int value) => MostrarMaisCommand.NotifyCanExecuteChanged();
 
     private void AbrirEditor(PedidoLocal pedido) =>
-        Editor = new EditorDoPedidoViewModel(_modulo, pedido, _dialogos, FecharEditor, _atrasoDoSalvamento, AtrasoDaBusca);
+        Editor = new EditorDoPedidoViewModel(_modulo, pedido, _dialogos, FecharEditor, _atrasoDoSalvamento, AtrasoDaBusca, _acompanhamento);
 
     private void FecharEditor()
     {
@@ -420,6 +450,25 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         }
 
         // A fila andou: a lista mostra a situação nova e o editor aberto (um pedido na fila que acabou de ser enviado, por exemplo) também.
+        Editor?.AtualizarEnvio();
+        _ = BuscarAgoraAsync();
+    }
+
+    private void AoMudarOAcompanhamento()
+    {
+        if (_descartado)
+        {
+            return;
+        }
+
+        // Durante o ciclo só o botão "Atualizar status" do detalhe muda; a lista e o detalhe relêem o banco quando o ciclo termina, não a cada pedido.
+        if (_acompanhamento?.EmAndamento == true)
+        {
+            Editor?.AtualizarTextosDeTempo();
+
+            return;
+        }
+
         Editor?.AtualizarEnvio();
         _ = BuscarAgoraAsync();
     }

@@ -42,7 +42,10 @@
             <DataTemplate x:DataType="pd:ItemDePedido">
               <Grid ColumnDefinitions="*,300,130,140">
                 <StackPanel Grid.Column="0" Spacing="2">
-                  <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Ellipse Name="PontoDeMudancaNaoVista" Classes="destaque" IsVisible="{Binding MudancaNaoVista}" ToolTip.Tip="O status deste pedido mudou" />
+                    <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
+                  </StackPanel>
                   <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <TextBlock Grid.Column="1" Name="SituacaoDaLinhaDePedido" VerticalAlignment="Center" Text="{Binding SituacaoTexto}" TextTrimming="CharacterEllipsis"

@@ -25,6 +25,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     private readonly CadastrosLocais _cadastros;
     private readonly PedidosLocais _pedidosLocais;
     private readonly EnvioDePedidos _envioDePedidos;
+    private readonly AcompanhamentoDePedidos _acompanhamentoDePedidos;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action _aoEntrarDeNovo;
     private readonly Action<Action> _naInterface;
@@ -35,6 +36,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
     /// <param name="pedidos">O módulo Pedido de venda (pedidos locais).</param>
     /// <param name="envio">O envio dos pedidos fechados (enviador e agendador).</param>
+    /// <param name="acompanhamento">O acompanhamento do andamento dos pedidos enviados.</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="aoEntrarDeNovo">O que fazer ao tocar em "Entrar" na faixa de sessão vencida (reabre o login sem apagar nada).</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
@@ -44,6 +46,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         CadastrosLocais cadastros,
         PedidosLocais pedidos,
         EnvioDePedidos envio,
+        AcompanhamentoDePedidos acompanhamento,
         IServicoDeDialogos dialogos,
         Action aoEntrarDeNovo,
         Action<Action>? naInterface = null)
@@ -53,6 +56,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(cadastros);
         ArgumentNullException.ThrowIfNull(pedidos);
         ArgumentNullException.ThrowIfNull(envio);
+        ArgumentNullException.ThrowIfNull(acompanhamento);
         ArgumentNullException.ThrowIfNull(dialogos);
         ArgumentNullException.ThrowIfNull(aoEntrarDeNovo);
 
@@ -61,12 +65,14 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         _cadastros = cadastros;
         _pedidosLocais = pedidos;
         _envioDePedidos = envio;
+        _acompanhamentoDePedidos = acompanhamento;
         _dialogos = dialogos;
         _aoEntrarDeNovo = aoEntrarDeNovo;
         _naInterface = naInterface ?? (acao => acao());
         Sincronizacao = new SincronizacaoViewModel(cadastros, sessao, monitor, _naInterface);
         Envio = new EnvioViewModel(envio, sessao, monitor, _naInterface);
-        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos);
+        Acompanhamento = new AcompanhamentoViewModel(acompanhamento, sessao, monitor, _naInterface);
+        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos, acompanhamento: Acompanhamento);
         Clientes = new ClientesViewModel(cadastros.Catalogo, Sincronizacao);
         Produtos = new ProdutosViewModel(cadastros.Catalogo, cadastros.Precos, Sincronizacao);
         Secao = Pedidos;
@@ -79,6 +85,9 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
 
     /// <summary>O estado do envio: "N pedidos na fila", "Enviar agora" e o andamento do ciclo.</summary>
     public EnvioViewModel Envio { get; }
+
+    /// <summary>O acompanhamento dos pedidos enviados: "N aguardando liberação", a faixa de mudanças e o aviso de falta de permissão.</summary>
+    public AcompanhamentoViewModel Acompanhamento { get; }
 
     /// <summary>A tela de Pedidos (lista e editor).</summary>
     public PedidosViewModel Pedidos { get; }
@@ -194,6 +203,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         Pedidos.Descartar();
         await _cadastros.Agendamento.PararAsync();
         await _envioDePedidos.Agendamento.PararAsync();
+        await _acompanhamentoDePedidos.Agendamento.PararAsync();
         await _sessao.SairAsync();
     }
 
@@ -285,6 +295,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Pedidos.Dispose();
+        Acompanhamento.Dispose();
         Envio.Dispose();
         Clientes.Dispose();
         Produtos.Dispose();

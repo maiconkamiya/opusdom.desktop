@@ -7,6 +7,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 
+using Opusdom.Desktop.App.ViewModels;
+using Opusdom.Desktop.App.Views;
 using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Testes;
 
@@ -224,6 +226,72 @@ public sealed class CapturaDaJanelaTestes
             Assert.True(editor.EstaRecusado);
 
             janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a3-recusado.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    /// <summary>
+    /// O cenário das capturas da A4: quatro pedidos enviados e, depois de dez minutos, a retaguarda muda três (um pendente passa a bloqueado, um
+    /// bloqueado é liberado e um montado é concluído) e o app consulta o servidor.
+    /// </summary>
+    private static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial, CenarioDoAcompanhamento Cenario)> AbrirComMudancasAsync(AmbienteDeApp ambiente)
+    {
+        var (janela, inicial, cenario) = await AcompanhamentoTestes.AbrirComEnviadosAsync(ambiente);
+        ambiente.ServidorDePedidos.MudarStatus(cenario.Pendente.Id, StatusDoServidor.Bloqueado, "Limite de crédito excedido");
+        ambiente.ServidorDePedidos.MudarStatus(cenario.BloqueadoUm.Id, StatusDoServidor.Montado);
+        ambiente.ServidorDePedidos.MudarStatus(cenario.Montado.Id, StatusDoServidor.Concluido);
+        ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromMinutes(10));
+        var resultado = await ambiente.Acompanhamento.Agendamento.AtualizarAgoraAsync();
+        Assert.Equal(3, resultado.Mudaram);
+        await EnvioTestes.AssentarAsync(inicial);
+
+        return (janela, inicial, cenario);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_acompanhamento()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, _) = await AbrirComMudancasAsync(ambiente);
+            janela.Width = 1100;
+            janela.Height = 720;
+            inicial.Pedidos.FiltroSelecionado = inicial.Pedidos.Filtros.Single(opcao => opcao.Nome == "Aguardando liberação");
+            await EnvioTestes.AssentarAsync(inicial);
+            Assert.Equal(2, inicial.Pedidos.Resultados.Count);
+            Assert.Equal("2 aguardando liberação", janela.Achar<TextBlock>("TextoDoAguardandoLiberacao").Text);
+            Assert.Equal("3 pedidos mudaram de status", janela.Achar<TextBlock>("TextoDaFaixaDeMudancaDeStatus").Text);
+            Assert.Single(inicial.Pedidos.Resultados, linha => linha.MudancaNaoVista);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a4-acompanhamento.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_detalhe_do_pedido_acompanhado()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, cenario) = await AbrirComMudancasAsync(ambiente);
+            janela.Width = 1200;
+            janela.Height = 1000;
+            await PedidosTestes.AbrirEditorAsync(inicial, cenario.BloqueadoUm.Id);
+            ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromMinutes(5));
+            inicial.Pedidos.AtualizarTextosDeEspera();
+            AuxiliarDeInterface.Assentar();
+            Assert.StartsWith("Mudou de Bloqueado para Montado em ", janela.Achar<TextBlock>("TextoDaMudancaDeStatus").Text, StringComparison.Ordinal);
+            Assert.Equal("Atualizado há 5 min", janela.Achar<TextBlock>("TextoDaAtualizacaoDoStatus").Text);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a4-detalhe.png"), PngBitmapEncoderOptions.Default);
             janela.Close();
         });
     }

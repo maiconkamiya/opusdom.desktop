@@ -82,6 +82,24 @@
             <TextBlock Name="TextoDoNumeroNoServidor" Classes="secundario" Text="{Binding TextoDoNumeroNoServidor}" />
             <TextBlock Name="TextoDaDataDoEnvio" Classes="secundario" Text="{Binding TextoDaDataDoEnvio}" />
             <TextBlock Name="TextoDoTotalDoServidor" Classes="secundario" Text="{Binding TextoDoTotalDoServidor}" IsVisible="{Binding TemTotalDoServidor}" />
+
+            <!-- O andamento no servidor: a mudanca de status, a idade da informacao e o botao para consultar agora. -->
+            <TextBlock Name="TextoDaMudancaDeStatus" Text="{Binding TextoDaMudanca}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding TemMudanca}" />
+            <TextBlock Name="TextoDoNaoEncontrado" Classes="erro" FontWeight="SemiBold" Text="{Binding TextoDoNaoEncontrado}" IsVisible="{Binding MostrarNaoEncontrado}" />
+            <TextBlock Name="TextoDaExplicacaoDoNaoEncontrado" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDaExplicacaoDoNaoEncontrado}" IsVisible="{Binding MostrarNaoEncontrado}" />
+            <TextBlock Name="TextoDoPedidoTerminal" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDoPedidoTerminal}" IsVisible="{Binding MostrarPedidoTerminal}" />
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,0" IsVisible="{Binding MostrarBotaoAtualizarStatus}">
+              <Button Name="BotaoAtualizarStatus" Command="{Binding AtualizarStatusCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="icone" Data="{StaticResource Icone.Sincronizar}" />
+                  <TextBlock Text="Atualizar status" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <TextBlock Name="TextoDaAtualizacaoDoStatus" Classes="secundario" VerticalAlignment="Center" Text="{Binding TextoDaAtualizacao}" />
+            </StackPanel>
+            <TextBlock Name="TextoDoMotivoDeNaoAtualizarStatus" Classes="secundario" TextWrapping="Wrap" Text="{Binding MotivoDeNaoAtualizarStatus}"
+                       IsVisible="{Binding MostrarMotivoDeNaoAtualizarStatus}" />
+            <TextBlock Name="TextoDeComoCancelar" Classes="secundario" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding TextoDeComoCancelar}" />
           </StackPanel>
         </Border>
 

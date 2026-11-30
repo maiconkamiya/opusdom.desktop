@@ -30,7 +30,7 @@ public sealed class EnvioTestes
     private static AcaoDoServidor.Responder Responder(HttpStatusCode status, string json) => new(status, json);
 
     /// <summary>Grava um pedido válido (um minuto depois do anterior, para a ordem de fechamento ser clara) e o fecha: ele entra na fila.</summary>
-    private static PedidoLocal FecharNaFila(AmbienteDeApp ambiente, Func<PedidoLocal, PedidoLocal>? ajustar = null)
+    internal static PedidoLocal FecharNaFila(AmbienteDeApp ambiente, Func<PedidoLocal, PedidoLocal>? ajustar = null)
     {
         ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromMinutes(1));
         var pedido = PedidosTestes.GravarPedidoValido(ambiente, ajustar);
@@ -43,7 +43,7 @@ public sealed class EnvioTestes
     private static DateOnly Amanha(AmbienteDeApp ambiente) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ambiente.Nucleo.Relogio.GetUtcNow(), ambiente.Nucleo.Relogio.LocalTimeZone).DateTime).AddDays(1);
 
-    private static async Task AssentarAsync(InicialViewModel inicial)
+    internal static async Task AssentarAsync(InicialViewModel inicial)
     {
         AuxiliarDeInterface.Assentar();
         await inicial.Pedidos.AguardarAsync();
@@ -252,6 +252,13 @@ public sealed class EnvioTestes
             var chamadas = 0;
             var dentro = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var liberar = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            // O envio dispara a primeira atualização de status; estes pedidos (ids 501 a 503) o servidor falso não criou, então ele os mostra como "montado".
+            for (var id = 501; id <= 503; id++)
+            {
+                ambiente.ServidorDePedidos.ForcarConsulta(id, new AcaoDoServidor.Responder(HttpStatusCode.OK, "{\"data\":{\"id\":" + id + ",\"status\":\"montado\",\"vtotal_nfe\":\"200.00\"}}"));
+            }
+
             ambiente.Nucleo.Manipulador.Responder("POST", RotaDePedidos, async (_, _) =>
             {
                 if (++chamadas == 2)

@@ -30,7 +30,7 @@ public sealed class App : Application
 
                 JanelaPrincipal? janela = null;
                 var dialogos = new ServicoDeDialogos(() => janela);
-                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Pedidos, contexto.Envio, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
+                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Pedidos, contexto.Envio, contexto.Acompanhamento, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
                 // Primeiro as telas (o editor grava o que falta), depois os serviços e o banco.
                 desktop.Exit += (_, _) =>
                 {

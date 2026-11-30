@@ -137,6 +137,14 @@
     <Setter Property="Fill" Value="{StaticResource Marca.Erro}" />
   </Style>
 
+  <!-- Ponto de destaque da marca (sem sombra): o status de um pedido enviado mudou e o vendedor ainda nao viu. -->
+  <Style Selector="Ellipse.destaque">
+    <Setter Property="Width" Value="8" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{StaticResource Marca.Primaria}" />
+  </Style>
+
   <!-- Navegacao lateral estreita: icone em cima, nome embaixo; a secao aberta fica com o fundo realcado. -->
   <Style Selector="Button.nav">
     <Setter Property="Width" Value="72" />

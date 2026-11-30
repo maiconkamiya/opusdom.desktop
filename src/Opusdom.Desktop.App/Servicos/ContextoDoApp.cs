@@ -18,7 +18,7 @@ public sealed class ContextoDoApp : IDisposable
     private readonly ClienteApi _api;
     private readonly NotificadorDeRedeDoSistema _rede;
 
-    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, EnvioDePedidos envio, NotificadorDeRedeDoSistema rede)
+    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, EnvioDePedidos envio, AcompanhamentoDePedidos acompanhamento, NotificadorDeRedeDoSistema rede)
     {
         Banco = banco;
         Servidor = servidor;
@@ -28,6 +28,7 @@ public sealed class ContextoDoApp : IDisposable
         Cadastros = cadastros;
         Pedidos = pedidos;
         Envio = envio;
+        Acompanhamento = acompanhamento;
         _rede = rede;
     }
 
@@ -51,6 +52,9 @@ public sealed class ContextoDoApp : IDisposable
 
     /// <summary>O envio dos pedidos fechados ao opusdom.app (enviador e agendador).</summary>
     public EnvioDePedidos Envio { get; }
+
+    /// <summary>O acompanhamento do andamento dos pedidos enviados (acompanhador e agendador).</summary>
+    public AcompanhamentoDePedidos Acompanhamento { get; }
 
     /// <summary>Abre o banco, restaura a sessão gravada e liga tudo.</summary>
     /// <param name="pasta">A pasta de dados; <c>null</c> usa <c>%LOCALAPPDATA%\OpusDomDesktop</c>.</param>
@@ -79,12 +83,15 @@ public sealed class ContextoDoApp : IDisposable
 
         var envio = new EnvioDePedidos(pedidos, api, sessao, monitor, new AlarmeComTemporizador());
 
-        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, envio, rede);
+        var acompanhamento = new AcompanhamentoDePedidos(pedidos, api, sessao, monitor, envio, new AgendadorComTemporizador());
+
+        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, envio, acompanhamento, rede);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        Acompanhamento.Dispose();
         Envio.Dispose();
         Cadastros.Dispose();
         Monitor.Dispose();

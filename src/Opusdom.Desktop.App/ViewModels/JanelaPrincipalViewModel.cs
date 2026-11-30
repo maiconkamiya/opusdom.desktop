@@ -24,6 +24,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     private readonly CadastrosLocais _cadastros;
     private readonly PedidosLocais _pedidos;
     private readonly EnvioDePedidos _envio;
+    private readonly AcompanhamentoDePedidos _acompanhamento;
     private readonly ConfiguracaoDoServidor _servidor;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action<Action> _naInterface;
@@ -34,6 +35,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
     /// <param name="pedidos">O módulo Pedido de venda (pedidos locais).</param>
     /// <param name="envio">O envio dos pedidos fechados ao servidor (enviador e agendador).</param>
+    /// <param name="acompanhamento">O acompanhamento do andamento dos pedidos enviados.</param>
     /// <param name="servidor">A configuração do servidor.</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
@@ -43,6 +45,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         CadastrosLocais cadastros,
         PedidosLocais pedidos,
         EnvioDePedidos envio,
+        AcompanhamentoDePedidos acompanhamento,
         ConfiguracaoDoServidor servidor,
         IServicoDeDialogos dialogos,
         Action<Action>? naInterface = null)
@@ -52,6 +55,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         ArgumentNullException.ThrowIfNull(cadastros);
         ArgumentNullException.ThrowIfNull(pedidos);
         ArgumentNullException.ThrowIfNull(envio);
+        ArgumentNullException.ThrowIfNull(acompanhamento);
         ArgumentNullException.ThrowIfNull(servidor);
         ArgumentNullException.ThrowIfNull(dialogos);
 
@@ -60,6 +64,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         _cadastros = cadastros;
         _pedidos = pedidos;
         _envio = envio;
+        _acompanhamento = acompanhamento;
         _servidor = servidor;
         _dialogos = dialogos;
         _naInterface = naInterface ?? (acao => acao());
@@ -92,6 +97,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
             // Sem sessão não há o que sincronizar, mas o ciclo periódico precisa estar armado para quando a pessoa entrar.
             _ = _cadastros.Agendamento.AoAbrirOAppAsync();
             _ = _envio.Agendamento.AoAbrirOAppAsync();
+            _ = _acompanhamento.Agendamento.AoAbrirOAppAsync();
 
             return;
         }
@@ -107,6 +113,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
 
         _ = _cadastros.Agendamento.AoAbrirOAppAsync();
         _ = _envio.Agendamento.AoAbrirOAppAsync();
+        _ = _acompanhamento.Agendamento.AoAbrirOAppAsync();
     }
 
     /// <summary>Abre a janela "Sobre".</summary>
@@ -136,7 +143,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     }
 
     private InicialViewModel CriarInicial() =>
-        new(_sessao, _monitor, _cadastros, _pedidos, _envio, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
+        new(_sessao, _monitor, _cadastros, _pedidos, _envio, _acompanhamento, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
 
     private void AoMudarASessao() => _naInterface(() =>
     {
