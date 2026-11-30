@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             x:Class="Opusdom.Desktop.App.Views.InicialView"
+             x:DataType="vm:InicialViewModel">
+
+  <DockPanel>
+
+    <!-- Cabecalho: empresa e usuario, indicador de conexao e Sair. -->
+    <Border DockPanel.Dock="Top" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,0,1" Padding="24,14">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Name="NomeDaEmpresa" Classes="subtitulo" Text="{Binding EmpresaNome}" />
+          <TextBlock Name="NomeDoUsuario" Classes="secundario" Text="{Binding UsuarioNome}" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,24,0">
+          <Ellipse Name="BolinhaDaConexao" Classes="conexao" Classes.conectado="{Binding EstaConectado}" Classes.semconexao="{Binding EstaSemConexao}" />
+          <TextBlock Name="TextoDaConexao" Text="{Binding TextoDaConexao}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Button Name="BotaoSair" Grid.Column="2" Command="{Binding SairCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icone" Data="{StaticResource Icone.Sair}" />
+            <TextBlock Text="Sair" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+
+    <!-- Faixas de aviso (aparecem so quando precisam). -->
+    <StackPanel DockPanel.Dock="Top">
+      <Border Name="FaixaSemConexao" Classes="faixa" IsVisible="{Binding MostrarFaixaSemConexao}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+          <TextBlock Name="TextoDaFaixaSemConexao" Text="{Binding TextoDaFaixaSemConexao}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border Name="FaixaDeSessaoVencida" Classes="faixa" IsVisible="{Binding MostrarFaixaDeSessaoVencida}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
+            <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+            <TextBlock Name="TextoDaFaixaDeSessaoVencida" Text="{Binding TextoDaFaixaDeSessaoVencida}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Name="BotaoEntrarDeNovo" Grid.Column="1" Classes="principal" Content="Entrar" Command="{Binding EntrarDeNovoCommand}" />
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <!-- Corpo: estado vazio honesto, sem botoes que ainda nao existem. -->
+    <TextBlock Name="TextoDoEstadoVazio" Classes="secundario" FontSize="16" TextWrapping="Wrap" TextAlignment="Center"
+               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Text="{Binding TextoDoEstadoVazio}" />
+
+  </DockPanel>
+
+</UserControl>

@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Opusdom.Desktop.App.Views.JanelaSobre"
+        Title="Sobre o OpusDom Desktop" Width="420" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <StackPanel Margin="32" Spacing="6">
+    <TextBlock Name="NomeDoProduto" Classes="titulo" />
+    <TextBlock Name="VersaoDoProduto" Classes="secundario" />
+    <TextBlock Name="EditoraDoProduto" Classes="secundario" />
+    <Button Name="BotaoFechar" Content="Fechar" HorizontalAlignment="Right" Margin="0,20,0,0" Click="AoFechar" />
+  </StackPanel>
+
+</Window>

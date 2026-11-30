@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Tokens da marca OpusDom. Sem gradiente e sem sombra em nenhum estilo do app.
+    Os mesmos valores estao em CoresDaMarca.cs; um teste confere os dois.
+  -->
+  <Color x:Key="Marca.Primaria.Cor">#142D4E</Color>
+  <Color x:Key="Marca.Superficie.Cor">#F5F7FA</Color>
+  <Color x:Key="Marca.TextoSecundario.Cor">#536174</Color>
+  <Color x:Key="Marca.Borda.Cor">#D8E0EA</Color>
+  <Color x:Key="Marca.Branco.Cor">#FFFFFF</Color>
+
+  <SolidColorBrush x:Key="Marca.Primaria" Color="#142D4E" />
+  <SolidColorBrush x:Key="Marca.Superficie" Color="#F5F7FA" />
+  <SolidColorBrush x:Key="Marca.TextoSecundario" Color="#536174" />
+  <SolidColorBrush x:Key="Marca.Borda" Color="#D8E0EA" />
+  <SolidColorBrush x:Key="Marca.Branco" Color="#FFFFFF" />
+  <!-- O vermelho dos erros de formulario e do indicador "Sem conexao". -->
+  <SolidColorBrush x:Key="Marca.Erro" Color="#B3261E" />
+  <!-- Passagem do mouse e faixas de aviso: so tons da propria marca (a primaria com pouca opacidade), sem cor nova. -->
+  <SolidColorBrush x:Key="Marca.Realce" Color="#142D4E" Opacity="0.08" />
+  <SolidColorBrush x:Key="Marca.RealceForte" Color="#142D4E" Opacity="0.16" />
+
+  <!-- Open Sans primeiro; o embarque do arquivo da fonte fica para a fase A5, ate la Segoe UI e Arial cobrem o Windows. -->
+  <FontFamily x:Key="Marca.Fonte">Open Sans, Segoe UI, Arial</FontFamily>
+
+</ResourceDictionary>

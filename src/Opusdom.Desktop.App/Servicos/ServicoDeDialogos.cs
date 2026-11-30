@@ -1,0 +1,49 @@
+using System;
+using System.Threading.Tasks;
+
+using Avalonia.Controls;
+
+using Opusdom.Desktop.App.ViewModels;
+using Opusdom.Desktop.App.Views;
+using Opusdom.Desktop.Core.Configuracao;
+
+namespace Opusdom.Desktop.App.Servicos;
+
+/// <summary>Os diálogos reais: janelas modais sobre a janela principal.</summary>
+public sealed class ServicoDeDialogos : IServicoDeDialogos
+{
+    private readonly Func<Window?> _dona;
+
+    /// <summary>Cria o serviço.</summary>
+    /// <param name="dona">Devolve a janela que será a dona dos diálogos.</param>
+    public ServicoDeDialogos(Func<Window?> dona)
+    {
+        ArgumentNullException.ThrowIfNull(dona);
+        _dona = dona;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ConfirmarAsync(string mensagem, string textoDeConfirmar, string textoDeCancelar)
+    {
+        var dialogo = new DialogoConfirmacao(mensagem, textoDeConfirmar, textoDeCancelar);
+
+        return _dona() is { } dona && await dialogo.ShowDialog<bool>(dona);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> EditarServidorAsync(ConfiguracaoDoServidor configuracao)
+    {
+        var dialogo = new DialogoServidor(new ServidorViewModel(configuracao));
+
+        return _dona() is { } dona && await dialogo.ShowDialog<bool>(dona);
+    }
+
+    /// <inheritdoc />
+    public async Task MostrarSobreAsync()
+    {
+        if (_dona() is { } dona)
+        {
+            await new JanelaSobre().ShowDialog(dona);
+        }
+    }
+}

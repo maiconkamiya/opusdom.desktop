@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Opusdom.Desktop.App.Views.DialogoConfirmacao"
+        Title="OpusDom Desktop" Width="440" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <StackPanel Margin="24" Spacing="20">
+    <TextBlock Name="TextoDaPergunta" TextWrapping="Wrap" FontSize="14" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Name="BotaoCancelar" Click="AoCancelar" />
+      <Button Name="BotaoConfirmar" Classes="principal" Click="AoConfirmar" />
+    </StackPanel>
+  </StackPanel>
+
+</Window>
