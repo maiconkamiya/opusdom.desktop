@@ -725,4 +725,59 @@ public sealed class PedidosTestes
             janela.Close();
         });
     }
+
+    [Fact]
+    public async Task O_desconto_do_item_reduz_o_total_do_item_e_o_total_estimado_na_tela()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await AbrirEmPedidosAsync(ambiente);
+            var pedido = GravarPedidoValido(ambiente);
+            var editor = await AbrirEditorAsync(inicial, pedido.Id);
+            Assert.Equal("R$ 200,00", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
+
+            janela.Achar<TextBox>("CampoDescontoDoItem").Text = "30,50";
+            AuxiliarDeInterface.Assentar();
+
+            Assert.Equal("169,50", janela.Achar<TextBlock>("TextoDoTotalDoItem").Text);
+            Assert.Equal("R$ 169,50", janela.Achar<TextBlock>("SubtotalDoPedido").Text);
+            Assert.Equal("R$ 169,50", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
+
+            // Um desconto maior que o valor do item zera o total dele (nunca fica negativo) e é apontado como problema.
+            janela.Achar<TextBox>("CampoDescontoDoItem").Text = "250";
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("0,00", janela.Achar<TextBlock>("TextoDoTotalDoItem").Text);
+            Assert.Contains(editor.Problemas, problema => problema.Campo == "Itens[0].Desconto");
+
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Os_planos_oferecidos_sao_os_do_tipo_de_cobranca_e_um_plano_fora_do_tipo_e_apontado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await AbrirEmPedidosAsync(ambiente);
+            var pedido = GravarPedidoValido(ambiente);
+            var editor = await AbrirEditorAsync(inicial, pedido.Id);
+            Assert.Equivalent(new[] { "Padrão do cliente", "30 e 60 dias", "À vista" }, editor.Planos.Select(opcao => opcao.Nome).ToArray());
+
+            // "Dinheiro" só aceita "À vista": o plano "30 e 60 dias" continua escolhido (nada é apagado), mas vira problema até a pessoa escolher outro.
+            janela.Achar<ComboBox>("SeletorDeTipoDoPedido").SelectedItem = editor.TiposDeCobranca.First(opcao => opcao.Nome == "Dinheiro");
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+
+            Assert.Equal("30 e 60 dias", editor.PlanoSelecionado!.Nome);
+            Assert.Contains(editor.Problemas, problema => problema.Campo == "Cabecalho.PlanoPagamento");
+            editor.PlanoSelecionado = editor.Planos.First(opcao => opcao.Nome == "À vista");
+            await editor.AguardarAsync();
+            Assert.Empty(editor.Problemas);
+
+            janela.Close();
+        });
+    }
 }
