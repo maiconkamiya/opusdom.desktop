@@ -3,6 +3,31 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] – 2026-11-30
+
+Agora o pedido fechado **sai sozinho para o OpusDom**. Com internet, ele é enviado assim que você fecha; sem internet, espera na fila e segue quando a conexão volta, sem você precisar fazer nada e sem nunca duplicar o pedido.
+
+### Adicionado
+
+- **Envio automático**: o pedido fechado entra na **fila de envio** e é enviado ao OpusDom ao fechar, quando a conexão volta, depois de entrar, ao abrir o aplicativo e em novas tentativas programadas. Os pedidos saem do mais antigo para o mais novo. Se o servidor estiver com problema, o aplicativo tenta de novo depois de 30 segundos, 1, 2, 5 e 10 minutos, e segue a cada 10 minutos.
+- **Fila no alto da tela**: **N pedidos na fila**, e durante o envio **Enviando pedido 2 de 3**. O botão **Enviar agora** manda tudo na hora, sem esperar a próxima tentativa. Quando não dá para enviar, o botão fica desabilitado e a tela explica o motivo: sem conexão, sessão vencida ou falta de permissão.
+- **Situação de cada pedido na lista**: **Na fila** (com **Nova tentativa em 30 s**, **Aguardando conexão** ou **Aguardando sessão**), **Enviando**, **Enviado** (com o resultado do servidor: **Montado**, **Pendente por falta de saldo**, **Bloqueado** com o motivo, ou **Orçamento**) e **Recusado**. O filtro da lista ganhou **Na fila**, **Enviando**, **Enviado** e **Recusado**.
+- **Pedido enviado**: abre somente leitura, com o resultado do servidor (**Pedido aceito.**, **Aceito, aguardando estoque.**, **Aceito, mas bloqueado: motivo. A área de crédito precisa liberar.** ou **Registrado como orçamento.**), o número do pedido no OpusDom e a data do envio.
+- **Pedido recusado**: mostra o motivo em português, o campo com problema e, quando o preço ficou abaixo do mínimo, o **mínimo**, o preço de tabela e o preço que você informou. **Corrigir** volta o pedido a rascunho para você ajustar e fechar de novo (ele continua sendo o mesmo pedido, sem duplicar), e **Excluir** o apaga deste computador.
+- **Sair com pedidos na fila**: o aplicativo pergunta **Enviar agora e sair** ou **Sair mesmo assim**. Se o envio não terminar, você volta à pergunta, com o motivo.
+- **Avisos do envio**: pedido recusado, servidor com problema ou pedindo para esperar aparecem numa faixa no alto da tela.
+
+### Alterado
+
+- **Fechar** o pedido agora o coloca na fila de envio; o aviso do pedido fechado passou a ser **Na fila de envio**, e a opção **Reabrir** continua valendo enquanto ele não foi enviado.
+- **Excluir** passa a valer também para pedidos fechados que ainda não saíram e para os recusados.
+- **Sair** conta como pedidos não enviados os rascunhos, os fechados na fila e os recusados.
+
+### Corrigido
+
+- Se a resposta do servidor se perder no caminho (queda da internet no meio do envio), o pedido não é duplicado: o aplicativo reenvia com a mesma identificação e o servidor devolve o pedido já criado.
+- Um pedido que ficou "Enviando" quando o aplicativo foi fechado volta para a fila ao abrir de novo.
+
 ## [0.3.0] – 2026-11-30
 
 Agora você **monta pedidos de venda sem internet**. Escolha o cliente, inclua os itens com o preço da tabela, confira o total estimado e feche o pedido, que fica pronto para enviar. O envio chega na próxima versão.

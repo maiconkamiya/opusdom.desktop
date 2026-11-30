@@ -19,28 +19,78 @@ namespace Opusdom.Desktop.App.Pedidos;
 /// <param name="Titulo">"Pedido 12".</param>
 /// <param name="Subtitulo">O cliente, a empresa e a quantidade de itens, separados por " · ".</param>
 /// <param name="TotalTexto">O total estimado ("R$ 1.120,00").</param>
-/// <param name="SituacaoTexto">"Rascunho", "Fechado" ou "Orçamento · Rascunho".</param>
+/// <param name="SituacaoTexto">"Rascunho", "Na fila · Aguardando conexão", "Enviando", "Enviado · Montado", "Recusado" ou "Orçamento · Rascunho".</param>
 /// <param name="DataTexto">Quando o pedido foi salvo pela última vez, na hora do computador.</param>
-public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, string TotalTexto, string SituacaoTexto, string DataTexto)
+/// <param name="Recusado">O servidor recusou o pedido (a situação aparece com o vermelho da marca).</param>
+/// <param name="Enviado">O servidor aceitou o pedido (a situação aparece com o destaque da marca).</param>
+/// <param name="TemEspera">O texto da situação traz uma contagem ("Nova tentativa em 2 min") que precisa ser atualizada com o tempo.</param>
+public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, string TotalTexto, string SituacaoTexto, string DataTexto, bool Recusado = false, bool Enviado = false, bool TemEspera = false)
 {
     /// <summary>Monta a linha a partir do resumo gravado.</summary>
     /// <param name="resumo">O resumo do pedido.</param>
     /// <param name="fusoHorario">O fuso do computador, para mostrar a data.</param>
+    /// <param name="contexto">O que explica a espera dos pedidos da fila (sem conexão, sessão vencida, hora de agora); <c>null</c> trata como sem nada atrapalhando.</param>
     /// <returns>A linha.</returns>
-    public static ItemDePedido De(ResumoDoPedido resumo, TimeZoneInfo fusoHorario)
+    public static ItemDePedido De(ResumoDoPedido resumo, TimeZoneInfo fusoHorario, ContextoDaFila? contexto = null)
     {
         var itens = resumo.QuantidadeDeItens == 1 ? "1 item" : $"{Formatacao.Inteiro(resumo.QuantidadeDeItens)} itens";
         var subtitulo = string.Join(" · ", new[] { resumo.ClienteNome ?? "Sem cliente", resumo.EmpresaNome, itens }.Where(parte => !string.IsNullOrWhiteSpace(parte)));
-        var situacao = SituacaoDoPedido.Texto(resumo.Situacao);
         var data = TimeZoneInfo.ConvertTime(resumo.AtualizadoEm, fusoHorario).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+        var (situacao, temEspera) = TextoDaSituacao(resumo, contexto ?? ContextoDaFila.Livre(DateTimeOffset.UtcNow));
 
         return new ItemDePedido(
             resumo.Id,
             $"Pedido {resumo.NumeroLocal}",
             subtitulo,
             "R$ " + Formatacao.Moeda(resumo.TotalEstimado),
-            resumo.Orcamento ? $"Orçamento · {situacao}" : situacao,
-            data);
+            situacao,
+            data,
+            Recusado: resumo.Situacao == SituacaoDoPedido.Recusado,
+            Enviado: resumo.Situacao == SituacaoDoPedido.Enviado,
+            TemEspera: temEspera);
+    }
+
+    /// <summary>
+    /// O texto da situação na lista. Pedido na fila explica por que ainda não saiu: sessão vencida, sem conexão ou a hora da próxima tentativa; pedido
+    /// enviado traz o status do servidor ("Montado", "Pendente por falta de saldo", "Bloqueado: motivo", "Orçamento").
+    /// </summary>
+    /// <param name="resumo">O resumo do pedido.</param>
+    /// <param name="contexto">O contexto do envio.</param>
+    /// <returns>O texto e se ele traz uma contagem de tempo.</returns>
+    public static (string Texto, bool TemEspera) TextoDaSituacao(ResumoDoPedido resumo, ContextoDaFila contexto)
+    {
+        ArgumentNullException.ThrowIfNull(resumo);
+        ArgumentNullException.ThrowIfNull(contexto);
+
+        var situacao = SituacaoDoPedido.Texto(resumo.Situacao);
+        var temEspera = false;
+        if (resumo.Situacao == SituacaoDoPedido.Fechado)
+        {
+            string? motivo = null;
+            if (contexto.SessaoVencida)
+            {
+                motivo = "Aguardando sessão";
+            }
+            else if (contexto.SemConexao)
+            {
+                motivo = "Aguardando conexão";
+            }
+            else if (resumo.ProximaTentativaEm is { } quando && quando > contexto.Agora)
+            {
+                motivo = "Nova tentativa em " + TextosDoEnvio.Espera(quando - contexto.Agora);
+                temEspera = true;
+            }
+
+            situacao = motivo is null ? situacao : $"{situacao} · {motivo}";
+        }
+        else if (resumo.Situacao == SituacaoDoPedido.Enviado)
+        {
+            var status = TextosDoEnvio.StatusNaLista(resumo.ServidorStatus, resumo.ServidorMotivoBloqueio);
+
+            return (status.Length == 0 ? situacao : $"{situacao} · {status}", false);
+        }
+
+        return (resumo.Orcamento ? $"Orçamento · {situacao}" : situacao, temEspera);
     }
 }
 
@@ -63,6 +113,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     public const int TamanhoDaPagina = 100;
 
     private readonly PedidosLocais _modulo;
+    private readonly EnvioViewModel _envio;
     private readonly SincronizacaoViewModel _sincronizacao;
     private readonly IServicoDeDialogos _dialogos;
     private readonly TimeSpan? _atrasoDoSalvamento;
@@ -72,27 +123,39 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
 
     /// <summary>Cria a seção e faz a primeira busca.</summary>
     /// <param name="modulo">O módulo Pedido de venda.</param>
+    /// <param name="envio">O estado do envio dos pedidos (fila, "Enviar agora" e o contexto da lista).</param>
     /// <param name="sincronizacao">O estado da sincronização (decide se já dá para criar pedidos).</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="atrasoDaBusca">O atraso entre a última tecla e a busca; <c>null</c> usa 250 ms.</param>
     /// <param name="atrasoDoSalvamento">O atraso do salvamento automático do editor; <c>null</c> usa 500 ms.</param>
     public PedidosViewModel(
         PedidosLocais modulo,
+        EnvioViewModel envio,
         SincronizacaoViewModel sincronizacao,
         IServicoDeDialogos dialogos,
         TimeSpan? atrasoDaBusca = null,
         TimeSpan? atrasoDoSalvamento = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
+        ArgumentNullException.ThrowIfNull(envio);
         ArgumentNullException.ThrowIfNull(sincronizacao);
         ArgumentNullException.ThrowIfNull(dialogos);
 
         _modulo = modulo;
+        _envio = envio;
         _sincronizacao = sincronizacao;
         _dialogos = dialogos;
         _atrasoDoSalvamento = atrasoDoSalvamento;
         AtrasoDaBusca = atrasoDaBusca ?? TimeSpan.FromMilliseconds(250);
-        Filtros = [new OpcaoDeSituacao(null, "Todos"), new OpcaoDeSituacao(SituacaoDoPedido.Rascunho, "Rascunho"), new OpcaoDeSituacao(SituacaoDoPedido.Fechado, "Fechado")];
+        Filtros =
+        [
+            new OpcaoDeSituacao(null, "Todos"),
+            new OpcaoDeSituacao(SituacaoDoPedido.Rascunho, "Rascunho"),
+            new OpcaoDeSituacao(SituacaoDoPedido.Fechado, "Na fila"),
+            new OpcaoDeSituacao(SituacaoDoPedido.Enviando, "Enviando"),
+            new OpcaoDeSituacao(SituacaoDoPedido.Enviado, "Enviado"),
+            new OpcaoDeSituacao(SituacaoDoPedido.Recusado, "Recusado"),
+        ];
         _busca = new BuscaEmSegundoPlano<ConsultaDaLista, (IReadOnlyList<ResumoDoPedido> Itens, int Total)>(
             consulta => (
                 _modulo.Repositorio.Listar(consulta.Situacao, consulta.Texto, TamanhoDaPagina, consulta.Deslocamento),
@@ -102,6 +165,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
             () => MensagemDeErro = "Não foi possível ler os pedidos deste computador.");
         _sincronizacao.DadosAtualizados += AoAtualizarOsDados;
         _sincronizacao.EstadoAlterado += AoMudarOEstado;
+        _envio.Alterado += AoMudarOEnvio;
         Resultados = [];
 
         // Escolher o filtro inicial já dispara a primeira busca (a lista inicial).
@@ -256,7 +320,18 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Quantos pedidos ainda não foram enviados (rascunhos e fechados): os que "Sair" apaga deste computador.</summary>
+    /// <summary>
+    /// Refaz a lista se algum pedido mostra uma contagem de tempo ("Nova tentativa em 2 min"), para ela não ficar velha; o relógio da tela inicial chama.
+    /// </summary>
+    public void AtualizarTextosDeEspera()
+    {
+        if (!_descartado && ListaAberta && Resultados.Any(linha => linha.TemEspera))
+        {
+            _ = BuscarAgoraAsync();
+        }
+    }
+
+    /// <summary>Quantos pedidos o servidor ainda não aceitou (rascunhos, na fila, enviando e recusados): os que "Sair" apaga deste computador.</summary>
     /// <returns>A contagem.</returns>
     public int ContarNaoEnviados() => _modulo.Repositorio.ContarNaoEnviados();
 
@@ -269,6 +344,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         _descartado = true;
         _sincronizacao.DadosAtualizados -= AoAtualizarOsDados;
         _sincronizacao.EstadoAlterado -= AoMudarOEstado;
+        _envio.Alterado -= AoMudarOEnvio;
         _busca.Dispose();
         Editor?.Dispose();
     }
@@ -321,7 +397,8 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
 
     private void AoChegarAPagina((IReadOnlyList<ResumoDoPedido> Itens, int Total) pagina, ConsultaDaLista consulta)
     {
-        var linhas = pagina.Itens.Select(resumo => ItemDePedido.De(resumo, _modulo.Relogio.LocalTimeZone));
+        var contexto = _envio.Contexto();
+        var linhas = pagina.Itens.Select(resumo => ItemDePedido.De(resumo, _modulo.Relogio.LocalTimeZone, contexto));
         Resultados = consulta.Anexar ? [.. Resultados, .. linhas] : [.. linhas];
         TotalEncontrado = pagina.Total;
         MensagemDeErro = string.Empty;
@@ -333,6 +410,18 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         {
             _ = BuscarAgoraAsync();
         }
+    }
+
+    private void AoMudarOEnvio()
+    {
+        if (_descartado)
+        {
+            return;
+        }
+
+        // A fila andou: a lista mostra a situação nova e o editor aberto (um pedido na fila que acabou de ser enviado, por exemplo) também.
+        Editor?.AtualizarEnvio();
+        _ = BuscarAgoraAsync();
     }
 
     private void AoMudarOEstado()

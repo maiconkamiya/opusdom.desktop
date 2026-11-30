@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 using Opusdom.Desktop.Core.Configuracao;
@@ -13,6 +14,13 @@ public interface IServicoDeDialogos
     /// <param name="textoDeCancelar">O texto do botão de cancelar.</param>
     /// <returns><c>true</c> se o usuário confirmou.</returns>
     Task<bool> ConfirmarAsync(string mensagem, string textoDeConfirmar, string textoDeCancelar);
+
+    /// <summary>Pergunta qual de várias opções o usuário quer (por exemplo, "Enviar agora e sair" ou "Sair mesmo assim").</summary>
+    /// <param name="mensagem">A pergunta.</param>
+    /// <param name="opcoes">Os textos dos botões, na ordem; o primeiro é o destacado.</param>
+    /// <param name="textoDeCancelar">O texto do botão de cancelar.</param>
+    /// <returns>O índice da opção escolhida, ou -1 se o usuário cancelou (botão, Esc ou fechar a janela).</returns>
+    Task<int> EscolherAsync(string mensagem, IReadOnlyList<string> opcoes, string textoDeCancelar);
 
     /// <summary>Abre o diálogo "Servidor", que edita a URL base e grava na configuração se for válida.</summary>
     /// <param name="configuracao">A configuração do servidor.</param>

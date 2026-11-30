@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 using Avalonia.Controls;
@@ -28,6 +29,14 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
         var dialogo = new DialogoConfirmacao(mensagem, textoDeConfirmar, textoDeCancelar);
 
         return _dona() is { } dona && await dialogo.ShowDialog<bool>(dona);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> EscolherAsync(string mensagem, IReadOnlyList<string> opcoes, string textoDeCancelar)
+    {
+        var dialogo = new DialogoEscolha(mensagem, opcoes, textoDeCancelar);
+
+        return _dona() is { } dona ? await dialogo.ShowDialog<int?>(dona) ?? -1 : -1;
     }
 
     /// <inheritdoc />

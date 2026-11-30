@@ -21,10 +21,23 @@ namespace Opusdom.Desktop.App.Testes;
 /// <summary>A seção Pedidos (lista e editor) com os cadastros do cenário padrão baixados e a interface headless.</summary>
 public sealed class PedidosTestes
 {
-    /// <summary>Abre a janela com os cadastros baixados e a seção Pedidos à mostra (é a seção inicial).</summary>
-    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirEmPedidosAsync(AmbienteDeApp ambiente)
+    /// <summary>
+    /// Abre a janela com os cadastros baixados e a seção Pedidos à mostra (é a seção inicial). Por padrão o monitor fica sem conexão: um pedido fechado
+    /// espera na fila em vez de seguir sozinho para o servidor falso, e os testes da edição ficam determinísticos. Os testes do envio passam
+    /// <paramref name="comConexao"/>.
+    /// </summary>
+    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirEmPedidosAsync(AmbienteDeApp ambiente, bool comConexao = false)
     {
         var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+
+        // Nenhum ciclo em segundo plano pode terminar depois de a conexão ser "derrubada" aqui e a religar.
+        await ambiente.AguardarCicloAsync();
+        await ambiente.AguardarEnvioAsync();
+        if (!comConexao)
+        {
+            ambiente.Monitor.RegistrarResultado(alcancou: false);
+        }
+
         inicial.IrParaPedidos();
         await inicial.Pedidos.AguardarAsync();
         AuxiliarDeInterface.Assentar();
@@ -173,10 +186,10 @@ public sealed class PedidosTestes
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             AuxiliarDeInterface.Assentar();
 
-            Assert.Equal("Fechado", editor.SituacaoTexto);
+            Assert.Equal("Na fila", editor.SituacaoTexto);
             Assert.False(editor.Editavel);
             Assert.True(janela.Achar<Border>("AvisoDoPedidoFechado").IsEffectivelyVisible);
-            Assert.Equal("Pronto para enviar. O envio chega na próxima versão.", janela.Achar<TextBlock>("TextoDoPedidoFechado").Text);
+            Assert.Equal("Na fila de envio. O pedido sai sozinho quando houver conexão.", janela.Achar<TextBlock>("TextoDoPedidoFechado").Text);
             Assert.True(janela.Achar<Button>("BotaoReabrirPedido").IsEffectivelyVisible);
             Assert.False(janela.Achar<Button>("BotaoFecharPedido").IsEffectivelyVisible);
             Assert.False(janela.Achar<ComboBox>("SeletorDeRegiaoDoPedido").IsEffectivelyEnabled);
@@ -199,7 +212,7 @@ public sealed class PedidosTestes
             Assert.Null(inicial.Pedidos.Editor);
             var linhaDaLista = Assert.Single(inicial.Pedidos.Resultados);
             Assert.Equal("Pedido 1", linhaDaLista.Titulo);
-            Assert.Equal("Fechado", linhaDaLista.SituacaoTexto);
+            Assert.Equal("Na fila · Aguardando conexão", linhaDaLista.SituacaoTexto);
             Assert.Equal("R$ 310,50", linhaDaLista.TotalTexto);
             Assert.StartsWith("Mercearia Boa Vista Ltda · Loja Demonstração Matriz · 1 item", linhaDaLista.Subtitulo, StringComparison.Ordinal);
             Assert.True(janela.Achar<Grid>("ListaDePedidos").IsEffectivelyVisible);
@@ -660,7 +673,7 @@ public sealed class PedidosTestes
             await inicial.Pedidos.AguardarAsync();
             AuxiliarDeInterface.Assentar();
             Assert.Equal(1, inicial.Pedidos.TotalEncontrado);
-            Assert.Equal("Fechado", inicial.Pedidos.Resultados[0].SituacaoTexto);
+            Assert.Equal("Na fila · Aguardando conexão", inicial.Pedidos.Resultados[0].SituacaoTexto);
 
             janela.Achar<TextBox>("CampoDeBuscaDePedidos").Text = "zzz";
             await inicial.Pedidos.AguardarAsync();
@@ -708,12 +721,12 @@ public sealed class PedidosTestes
             using (var conexao = ambiente.Nucleo.Banco.CriarConexao())
             using (var comando = conexao.CreateCommand())
             {
-                comando.CommandText = "UPDATE pedidos_locais SET situacao = 'enviando';";
+                comando.CommandText = "UPDATE pedidos_locais SET situacao = 'em_analise';";
                 comando.ExecuteNonQuery();
             }
 
             await inicial.Pedidos.BuscarAgoraAsync();
-            Assert.Equal("Enviando", Assert.Single(inicial.Pedidos.Resultados).SituacaoTexto);
+            Assert.Equal("Em_analise", Assert.Single(inicial.Pedidos.Resultados).SituacaoTexto);
             var editor = await AbrirEditorAsync(inicial, pedido.Id);
 
             Assert.False(editor.Editavel);
@@ -721,6 +734,8 @@ public sealed class PedidosTestes
             Assert.True(janela.Achar<Border>("AvisoDeOutraSituacao").IsEffectivelyVisible);
             Assert.False(janela.Achar<Button>("BotaoFecharPedido").IsEffectivelyVisible);
             Assert.False(janela.Achar<Button>("BotaoReabrirPedido").IsEffectivelyVisible);
+            Assert.False(janela.Achar<Button>("BotaoCorrigirPedido").IsEffectivelyVisible);
+            Assert.False(janela.Achar<Button>("BotaoExcluirPedido").IsEffectivelyVisible);
 
             janela.Close();
         });

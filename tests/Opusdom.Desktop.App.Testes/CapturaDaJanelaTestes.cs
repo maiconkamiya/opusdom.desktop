@@ -186,6 +186,48 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_fila_de_envio()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, _) = await EnvioTestes.AbrirComFilaAsync(ambiente);
+            janela.Width = 1100;
+            janela.Height = 720;
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("1 pedido na fila", janela.Achar<TextBlock>("TextoDaFilaDeEnvio").Text);
+            Assert.Equal(7, inicial.Pedidos.Resultados.Count);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a3-fila.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_pedido_recusado()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente);
+            janela.Width = 1200;
+            janela.Height = 1000;
+            var editor = await PedidosTestes.AbrirEditorAsync(inicial, cenario.Recusado.Id);
+            AuxiliarDeInterface.Assentar();
+            Assert.True(editor.EstaRecusado);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a3-recusado.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
     /// <summary>Quatro pedidos fictícios da "Loja Demonstração": dois rascunhos, um orçamento e um fechado, em dias diferentes.</summary>
     private static void GravarPedidosDeDemonstracao(AmbienteDeApp ambiente)
     {

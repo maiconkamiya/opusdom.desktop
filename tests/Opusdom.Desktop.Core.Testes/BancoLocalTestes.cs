@@ -54,7 +54,7 @@ public sealed class BancoLocalTestes
         Assert.True(File.Exists(banco.CaminhoDoArquivo));
         Assert.Equal(TabelasDoApp, Tabelas(banco));
         Assert.Equal(Migracoes.Todas.Count, banco.VersaoDoEsquema());
-        Assert.Equal(3, Migracoes.Todas.Count);
+        Assert.Equal(4, Migracoes.Todas.Count);
         Assert.Equal(Migracoes.Todas.Count, banco.VersaoConhecida);
     }
 

@@ -23,6 +23,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     private readonly MonitorDeConexao _monitor;
     private readonly CadastrosLocais _cadastros;
     private readonly PedidosLocais _pedidos;
+    private readonly EnvioDePedidos _envio;
     private readonly ConfiguracaoDoServidor _servidor;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action<Action> _naInterface;
@@ -32,6 +33,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <param name="monitor">O monitor de conexão.</param>
     /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
     /// <param name="pedidos">O módulo Pedido de venda (pedidos locais).</param>
+    /// <param name="envio">O envio dos pedidos fechados ao servidor (enviador e agendador).</param>
     /// <param name="servidor">A configuração do servidor.</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
@@ -40,6 +42,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         MonitorDeConexao monitor,
         CadastrosLocais cadastros,
         PedidosLocais pedidos,
+        EnvioDePedidos envio,
         ConfiguracaoDoServidor servidor,
         IServicoDeDialogos dialogos,
         Action<Action>? naInterface = null)
@@ -48,6 +51,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         ArgumentNullException.ThrowIfNull(monitor);
         ArgumentNullException.ThrowIfNull(cadastros);
         ArgumentNullException.ThrowIfNull(pedidos);
+        ArgumentNullException.ThrowIfNull(envio);
         ArgumentNullException.ThrowIfNull(servidor);
         ArgumentNullException.ThrowIfNull(dialogos);
 
@@ -55,6 +59,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         _monitor = monitor;
         _cadastros = cadastros;
         _pedidos = pedidos;
+        _envio = envio;
         _servidor = servidor;
         _dialogos = dialogos;
         _naInterface = naInterface ?? (acao => acao());
@@ -75,7 +80,8 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <summary>
     /// O que o app faz ao abrir: com sessão em dia, renova o perfil (o que também descobre a conexão); com sessão vencida, só testa a conexão. Sem
     /// sessão não faz nada, porque o login já mostra o resultado de cada chamada. Depois, o agendador decide se sincroniza os cadastros (sessão em
-    /// dia e conexão); o ciclo roda em segundo plano e esta chamada não espera por ele.
+    /// dia e conexão); o ciclo roda em segundo plano e esta chamada não espera por ele. O envio dos pedidos faz o mesmo: volta para a fila o pedido que
+    /// ficou "enviando" quando o app fechou, arma o alarme da próxima tentativa e, com sessão em dia e conexão, envia o que está na fila.
     /// </summary>
     /// <returns>Conclui quando a primeira tentativa de falar com o servidor terminou.</returns>
     public async Task IniciarAsync()
@@ -85,6 +91,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         {
             // Sem sessão não há o que sincronizar, mas o ciclo periódico precisa estar armado para quando a pessoa entrar.
             _ = _cadastros.Agendamento.AoAbrirOAppAsync();
+            _ = _envio.Agendamento.AoAbrirOAppAsync();
 
             return;
         }
@@ -99,6 +106,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         }
 
         _ = _cadastros.Agendamento.AoAbrirOAppAsync();
+        _ = _envio.Agendamento.AoAbrirOAppAsync();
     }
 
     /// <summary>Abre a janela "Sobre".</summary>
@@ -128,7 +136,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     }
 
     private InicialViewModel CriarInicial() =>
-        new(_sessao, _monitor, _cadastros, _pedidos, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
+        new(_sessao, _monitor, _cadastros, _pedidos, _envio, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
 
     private void AoMudarASessao() => _naInterface(() =>
     {

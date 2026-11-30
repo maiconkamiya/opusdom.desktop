@@ -176,5 +176,31 @@ public static class Migracoes
             CREATE INDEX IF NOT EXISTS ix_pedidos_locais_atualizado ON pedidos_locais (atualizado_em);
             CREATE INDEX IF NOT EXISTS ix_pedido_itens_locais_pedido ON pedido_itens_locais (pedido_id, ordem);
             """),
+        new(
+            4,
+            "fila de envio dos pedidos (A3): chave de idempotencia, tentativas, resposta do servidor e recusa",
+            """
+            ALTER TABLE pedidos_locais ADD COLUMN chave_idempotencia TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN tentativas INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE pedidos_locais ADD COLUMN proxima_tentativa_em TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN ultimo_erro TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN enviado_em TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_pedido_id INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_status TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_motivo_bloqueio TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_total TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN recusa_codigo TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN recusa_mensagem TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN recusa_erros_json TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN recusa_preco_minimo TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN recusa_preco_final TEXT NULL;
+
+            CREATE INDEX IF NOT EXISTS ix_pedidos_locais_situacao_fechado ON pedidos_locais (situacao, fechado_em);
+
+            UPDATE pedidos_locais
+            SET chave_idempotencia = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-'
+                                           || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
+            WHERE situacao = 'fechado' AND chave_idempotencia IS NULL;
+            """),
     ];
 }

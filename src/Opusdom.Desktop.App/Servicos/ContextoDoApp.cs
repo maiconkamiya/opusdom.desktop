@@ -18,7 +18,7 @@ public sealed class ContextoDoApp : IDisposable
     private readonly ClienteApi _api;
     private readonly NotificadorDeRedeDoSistema _rede;
 
-    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, NotificadorDeRedeDoSistema rede)
+    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, EnvioDePedidos envio, NotificadorDeRedeDoSistema rede)
     {
         Banco = banco;
         Servidor = servidor;
@@ -27,6 +27,7 @@ public sealed class ContextoDoApp : IDisposable
         Monitor = monitor;
         Cadastros = cadastros;
         Pedidos = pedidos;
+        Envio = envio;
         _rede = rede;
     }
 
@@ -47,6 +48,9 @@ public sealed class ContextoDoApp : IDisposable
 
     /// <summary>Os pedidos de venda deste computador.</summary>
     public PedidosLocais Pedidos { get; }
+
+    /// <summary>O envio dos pedidos fechados ao opusdom.app (enviador e agendador).</summary>
+    public EnvioDePedidos Envio { get; }
 
     /// <summary>Abre o banco, restaura a sessão gravada e liga tudo.</summary>
     /// <param name="pasta">A pasta de dados; <c>null</c> usa <c>%LOCALAPPDATA%\OpusDomDesktop</c>.</param>
@@ -73,12 +77,15 @@ public sealed class ContextoDoApp : IDisposable
 
         var pedidos = new PedidosLocais(banco, cadastros.Catalogo, cadastros.Precos);
 
-        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, rede);
+        var envio = new EnvioDePedidos(pedidos, api, sessao, monitor, new AlarmeComTemporizador());
+
+        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, envio, rede);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        Envio.Dispose();
         Cadastros.Dispose();
         Monitor.Dispose();
         _rede.Dispose();

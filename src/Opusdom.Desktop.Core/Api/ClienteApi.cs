@@ -191,6 +191,7 @@ public sealed class ClienteApi : IDisposable
         string? mensagemDoServidor = null;
         string? codigo = null;
         Dictionary<string, IReadOnlyList<string>>? erros = null;
+        Dictionary<string, string>? extras = null;
 
         try
         {
@@ -228,6 +229,20 @@ public sealed class ClienteApi : IDisposable
                         erros[campo.Name] = lista;
                     }
                 }
+
+                foreach (var campo in raiz.EnumerateObject())
+                {
+                    if (campo.Name is "message" or "codigo" or "errors")
+                    {
+                        continue;
+                    }
+
+                    if (campo.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                    {
+                        extras ??= [];
+                        extras[campo.Name] = campo.Value.ValueKind == JsonValueKind.String ? campo.Value.GetString() ?? string.Empty : campo.Value.GetRawText();
+                    }
+                }
             }
         }
         catch (JsonException)
@@ -248,7 +263,7 @@ public sealed class ClienteApi : IDisposable
             }
         }
 
-        return new ErroDaApi(status, MensagemDoErro(status, mensagemDoServidor, espera), codigo, erros, espera);
+        return new ErroDaApi(status, MensagemDoErro(status, mensagemDoServidor, espera), codigo, erros, espera, extras);
     }
 
     /// <summary>

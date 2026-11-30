@@ -11,7 +11,7 @@ namespace Opusdom.Desktop.Core.Pedidos;
 /// Gera o corpo do <c>POST /api/mobile/v1/pedidos-venda</c> (contrato da fase S1) a partir de um pedido <b>fechado</b>. Os campos sem valor saem
 /// omitidos, os valores decimais saem como texto com as casas do contrato (frete e desconto com 2, quantidade e preço com 4) e o instante em que o
 /// vendedor fechou o pedido sai em UTC com <c>Z</c>. O app não manda total, imposto, crédito nem estoque: o servidor calcula. O envio em si
-/// (cabeçalho <c>Idempotency-Key</c>, 201, 200, 409 e 422) é da próxima fase.
+/// (cabeçalho <c>Idempotency-Key</c>, 201, 200, 409 e 422) é do <see cref="EnviadorDePedidos"/>.
 /// </summary>
 public static class MontadorDoCorpoDoPedido
 {

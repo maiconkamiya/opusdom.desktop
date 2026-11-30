@@ -22,6 +22,15 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
 
     public List<(string Mensagem, string Confirmar, string Cancelar)> Confirmacoes { get; } = [];
 
+    /// <summary>As perguntas de várias opções que a interface fez (mensagem, opções e o texto de cancelar).</summary>
+    public List<(string Mensagem, IReadOnlyList<string> Opcoes, string Cancelar)> Escolhas { get; } = [];
+
+    /// <summary>As respostas combinadas das perguntas de várias opções, na ordem (índice da opção, ou -1 para cancelar). Acabando a fila, cancela.</summary>
+    public Queue<int> RespostasDaEscolha { get; } = new();
+
+    /// <summary>Roda antes de devolver cada resposta de escolha (o teste usa para mexer no ambiente entre um diálogo e outro).</summary>
+    public Action<int>? AoEscolher { get; set; }
+
     public int AberturasDoServidor { get; private set; }
 
     public string? NovaUrlDoServidor { get; set; }
@@ -33,6 +42,15 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
         Confirmacoes.Add((mensagem, textoDeConfirmar, textoDeCancelar));
 
         return Task.FromResult(RespostaDaConfirmacao);
+    }
+
+    public Task<int> EscolherAsync(string mensagem, IReadOnlyList<string> opcoes, string textoDeCancelar)
+    {
+        Escolhas.Add((mensagem, opcoes, textoDeCancelar));
+        var resposta = RespostasDaEscolha.Count > 0 ? RespostasDaEscolha.Dequeue() : -1;
+        AoEscolher?.Invoke(resposta);
+
+        return Task.FromResult(resposta);
     }
 
     public Task<bool> EditarServidorAsync(ConfiguracaoDoServidor configuracao)
@@ -63,13 +81,26 @@ internal sealed class AmbienteDeApp : IDisposable
 {
     private JanelaPrincipalViewModel? _viewModel;
 
-    public AmbienteDeApp() => Servidor.Instalar(Nucleo.Manipulador);
+    public AmbienteDeApp()
+    {
+        Servidor.Instalar(Nucleo.Manipulador);
+        ServidorDePedidos.Instalar(Nucleo.Manipulador);
+    }
 
     public Ambiente Nucleo { get; } = new();
 
     public ServidorFalso Servidor { get; } = new();
 
     public AgendadorFalso AgendadorDoCiclo { get; } = new();
+
+    /// <summary>O servidor de pedidos falso (<c>POST /pedidos-venda</c>), já instalado no servidor simulado.</summary>
+    public ServidorDePedidosFalso ServidorDePedidos { get; } = new();
+
+    /// <summary>O alarme da próxima tentativa de envio (falso: só dispara quando o teste manda).</summary>
+    public AlarmeFalso Alarme { get; } = new();
+
+    /// <summary>O envio dos pedidos fechados: nasce em <see cref="Abrir"/>.</summary>
+    public EnvioDePedidos Envio { get; private set; } = null!;
 
     /// <summary>Os cadastros locais: nascem em <see cref="Abrir"/>.</summary>
     public CadastrosLocais Cadastros { get; private set; } = null!;
@@ -93,12 +124,20 @@ internal sealed class AmbienteDeApp : IDisposable
         Monitor = new MonitorDeConexao(Nucleo.Api, Agendador, Rede, Nucleo.Relogio);
         Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
         Pedidos = new PedidosLocais(Nucleo.Banco, Cadastros.Catalogo, Cadastros.Precos, Nucleo.Relogio);
-        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
+        Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme);
+        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Envio, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
         var janela = new JanelaPrincipal(_viewModel);
         janela.Show();
         Dispatcher.UIThread.RunJobs();
 
         return janela;
+    }
+
+    /// <summary>Espera o ciclo de envio em curso (se houver) terminar e deixa a interface assentar.</summary>
+    public async Task AguardarEnvioAsync()
+    {
+        await Envio.Agendamento.AguardarCicloAsync();
+        AuxiliarDeInterface.Assentar();
     }
 
     /// <summary>Espera o ciclo de sincronização em curso (se houver) terminar e deixa a interface assentar.</summary>
@@ -112,6 +151,7 @@ internal sealed class AmbienteDeApp : IDisposable
     {
         // Primeiro as telas (param de ouvir os ciclos), depois os cadastros, o monitor e o banco: nada posta aviso para um banco já apagado.
         _viewModel?.Dispose();
+        Envio?.Dispose();
         Cadastros?.Dispose();
         Monitor?.Dispose();
         Nucleo.Dispose();

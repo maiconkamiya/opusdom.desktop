@@ -22,7 +22,14 @@ public partial class InicialView : UserControl
     {
         base.OnAttachedToVisualTree(e);
         _relogio = new DispatcherTimer { Interval = IntervaloDoTexto };
-        _relogio.Tick += (_, _) => (DataContext as InicialViewModel)?.Sincronizacao.AtualizarTexto();
+        _relogio.Tick += (_, _) =>
+        {
+            if (DataContext is InicialViewModel inicial)
+            {
+                inicial.Sincronizacao.AtualizarTexto();
+                inicial.Pedidos.AtualizarTextosDeEspera();
+            }
+        };
         _relogio.Start();
     }
 

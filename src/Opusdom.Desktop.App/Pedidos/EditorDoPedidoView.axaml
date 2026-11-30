@@ -21,7 +21,7 @@
           <TextBlock Name="SituacaoDoPedidoNoEditor" Classes="secundario" FontSize="12" Text="{Binding SituacaoTexto}" />
         </StackPanel>
         <TextBlock Name="EstadoDoSalvamentoDoPedido" Grid.Column="2" Classes="secundario" VerticalAlignment="Center" Margin="0,0,20,0" Text="{Binding EstadoDoSalvamento}" />
-        <Button Name="BotaoExcluirPedido" Grid.Column="3" Margin="0,0,8,0" Command="{Binding ExcluirCommand}">
+        <Button Name="BotaoExcluirPedido" Grid.Column="3" Margin="0,0,8,0" Command="{Binding ExcluirCommand}" IsVisible="{Binding PodeExcluir}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icone" Data="{StaticResource Icone.Excluir}" />
             <TextBlock Text="Excluir" VerticalAlignment="Center" />
@@ -33,7 +33,13 @@
             <TextBlock Text="Reabrir" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BotaoFecharPedido" Grid.Column="5" Classes="principal" Command="{Binding FecharPedidoCommand}" IsVisible="{Binding Editavel}">
+        <Button Name="BotaoCorrigirPedido" Grid.Column="5" Classes="principal" Margin="0,0,8,0" Command="{Binding CorrigirCommand}" IsVisible="{Binding PodeCorrigir}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icone" Data="{StaticResource Icone.Reabrir}" />
+            <TextBlock Text="Corrigir" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BotaoFecharPedido" Grid.Column="6" Classes="principal" Command="{Binding FecharPedidoCommand}" IsVisible="{Binding Editavel}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icone" Data="{StaticResource Icone.Confirmar}" />
             <TextBlock Text="Fechar pedido" VerticalAlignment="Center" />
@@ -45,10 +51,57 @@
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="24,20" Spacing="16" MaxWidth="1180" HorizontalAlignment="Stretch">
 
-        <Border Name="AvisoDoPedidoFechado" Classes="faixa" IsVisible="{Binding PodeReabrir}">
+        <Border Name="AvisoDoPedidoFechado" Classes="faixa" IsVisible="{Binding NaFila}">
+          <StackPanel Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Classes="icone" Data="{StaticResource Icone.Enviar}" />
+              <TextBlock Name="TextoDoPedidoFechado" Text="{Binding TextoDoPedidoFechado}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Name="TextoDoUltimoErroDoEnvio" Classes="secundario" Margin="30,0,0,0" TextWrapping="Wrap" Text="{Binding TextoDoUltimoErroDoEnvio}"
+                       IsVisible="{Binding MostrarUltimoErroDoEnvio}" />
+          </StackPanel>
+        </Border>
+        <Border Name="AvisoDoPedidoEnviando" Classes="faixa" IsVisible="{Binding EstaEnviando}">
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Path Classes="icone" Data="{StaticResource Icone.Confirmar}" />
-            <TextBlock Name="TextoDoPedidoFechado" Text="{Binding TextoDoPedidoFechado}" VerticalAlignment="Center" />
+            <Path Classes="icone" Data="{StaticResource Icone.Enviar}" />
+            <TextBlock Name="TextoDoPedidoEnviando" Text="{Binding TextoDoPedidoEnviando}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+        <Border Name="AvisoDaRecusaAnterior" Classes="faixa" IsVisible="{Binding MostrarRecusaAnterior}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+            <TextBlock Name="TextoDaRecusaAnterior" Text="{Binding TextoDaRecusaAnterior}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <!-- O pedido que o servidor aceitou: somente leitura, com o resultado em texto claro, o numero no servidor e a data do envio. -->
+        <Border Name="PainelDoPedidoEnviado" Classes="cartao" Padding="20" IsVisible="{Binding EstaEnviado}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="subtitulo" Text="Pedido enviado" />
+            <TextBlock Name="TextoDoResultadoDoEnvio" FontSize="16" Text="{Binding TextoDoResultadoDoEnvio}" TextWrapping="Wrap" />
+            <TextBlock Name="TextoDoNumeroNoServidor" Classes="secundario" Text="{Binding TextoDoNumeroNoServidor}" />
+            <TextBlock Name="TextoDaDataDoEnvio" Classes="secundario" Text="{Binding TextoDaDataDoEnvio}" />
+            <TextBlock Name="TextoDoTotalDoServidor" Classes="secundario" Text="{Binding TextoDoTotalDoServidor}" IsVisible="{Binding TemTotalDoServidor}" />
+          </StackPanel>
+        </Border>
+
+        <!-- O pedido que o servidor recusou: o motivo, os campos, os precos e o caminho para corrigir. -->
+        <Border Name="PainelDoPedidoRecusado" Classes="cartao" Padding="20" IsVisible="{Binding EstaRecusado}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="subtitulo" Text="O servidor recusou este pedido" />
+            <TextBlock Name="TextoDaRecusa" Classes="erro" FontSize="14" Text="{Binding TextoDaRecusa}" />
+            <ItemsControl Name="ListaDeLinhasDaRecusa" ItemsSource="{Binding LinhasDaRecusa}" IsVisible="{Binding TemLinhasDaRecusa}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                    <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Name="TextoDoPrecoDaRecusa" Text="{Binding TextoDoPrecoDaRecusa}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding TemPrecoDaRecusa}" />
+            <TextBlock Classes="secundario" TextWrapping="Wrap" Text="Clique em Corrigir para voltar o pedido a rascunho, ajustar e fechar de novo. Ele continua sendo o mesmo pedido." />
           </StackPanel>
         </Border>
         <Border Name="AvisoDeOutraSituacao" Classes="faixa" IsVisible="{Binding EmOutraSituacao}">
@@ -264,7 +317,7 @@
           </StackPanel>
         </Border>
 
-        <Border Name="PedidoProntoParaFechar" Classes="faixa" IsVisible="{Binding SemProblemas}">
+        <Border Name="PedidoProntoParaFechar" Classes="faixa" IsVisible="{Binding MostrarPedidoPronto}">
           <TextBlock Name="TextoPedidoProntoParaFechar" Text="Nenhum ponto pendente. O pedido pode ser fechado." VerticalAlignment="Center" />
         </Border>
 
