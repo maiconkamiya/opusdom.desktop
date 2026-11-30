@@ -63,6 +63,11 @@
     <Setter Property="Padding" Value="10,8" />
   </Style>
 
+  <!-- Campo com erro: so a borda muda para o vermelho da marca. -->
+  <Style Selector="TextBox.invalido">
+    <Setter Property="BorderBrush" Value="{StaticResource Marca.Erro}" />
+  </Style>
+
   <!-- Botoes: contorno fino, cantos pequenos; o principal e cheio na cor primaria. -->
   <Style Selector="Button">
     <Setter Property="Background" Value="{StaticResource Marca.Branco}" />

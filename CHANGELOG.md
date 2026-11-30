@@ -3,6 +3,26 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] – 2026-11-30
+
+Agora você **monta pedidos de venda sem internet**. Escolha o cliente, inclua os itens com o preço da tabela, confira o total estimado e feche o pedido, que fica pronto para enviar. O envio chega na próxima versão.
+
+### Adicionado
+
+- **Pedidos**: nova seção na navegação lateral (é a primeira e a que abre ao entrar). A lista mostra o número do pedido, o cliente, a empresa, o total estimado, a situação e a data, com busca por cliente ou número e filtro por **Rascunho** ou **Fechado**. Antes da primeira carga dos cadastros, o botão **Novo pedido** fica desabilitado e a tela explica o motivo.
+- **Montar o pedido**: ao escolher o cliente, a região, o tipo de cobrança, o plano de pagamento e o endereço de entrega já vêm preenchidos com os padrões dele. Há também empresa, data prevista, observação e a opção **Orçamento**. Com uma só empresa, ela já vem escolhida.
+- **Itens**: busca de produto por nome, SKU ou código de barras. O preço entra pela tabela da empresa e da região, com o **Mínimo** ao lado, e a quantidade, o preço e o desconto do item podem ser ajustados. Você digita no jeito brasileiro (`1.234,56`).
+- **Total estimado** na hora: subtotal, frete, desconto do pedido e total. É uma estimativa sem impostos: o valor final é calculado pelo servidor ao enviar.
+- **O que falta para fechar**: uma lista no rodapé aponta cada problema (cliente não escolhido, produto sem preço cadastrado, preço abaixo do mínimo, plano que não pertence ao tipo de cobrança etc.). Clicar em um deles leva ao campo. Um valor digitado que não é número nunca é trocado por zero em silêncio: ele fica destacado e impede o fechamento.
+- **Salvamento automático**: o rascunho é salvo sozinho a cada alteração, ao trocar de seção e ao fechar o aplicativo, com o aviso **Salvo agora**. Um pedido que nunca foi preenchido não fica na lista.
+- **Fechar, reabrir e excluir**: o pedido fechado fica somente leitura com o aviso **Pronto para enviar**, e pode ser reaberto para editar enquanto não foi enviado. **Excluir** pede confirmação.
+- Funciona sem internet e com a sessão vencida.
+
+### Alterado
+
+- **Sair** avisa quando há pedidos que ainda não foram enviados, dizendo quantos serão apagados deste computador.
+- A tela inicial agora abre em **Pedidos**.
+
 ## [0.2.0] – 2026-11-30
 
 O OpusDom Desktop agora baixa os cadastros de que o pedido de venda precisa e deixa você consultar **clientes** e **produtos** sem internet. O editor de pedido chega nas próximas versões.

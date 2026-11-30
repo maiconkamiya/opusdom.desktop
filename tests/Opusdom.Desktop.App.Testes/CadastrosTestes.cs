@@ -31,6 +31,9 @@ public sealed class CadastrosTestes
         await janela.ViewModelDaJanela.IniciarAsync();
         await ambiente.AguardarCicloAsync();
         var inicial = Assert.IsType<InicialViewModel>(janela.ViewModelDaJanela.Tela);
+
+        // A tela inicial abre em Pedidos (a A2); estes testes são das telas de cadastros, então começam em Clientes.
+        inicial.IrParaClientes();
         await inicial.Clientes.AguardarBuscaAsync();
         await inicial.Produtos.AguardarBuscaAsync();
         AuxiliarDeInterface.Assentar();
@@ -218,6 +221,8 @@ public sealed class CadastrosTestes
             AuxiliarDeInterface.Assentar();
 
             Assert.Equal(EstadoDeConexao.SemConexao, ambiente.Monitor.Estado);
+            Assert.IsType<InicialViewModel>(janela.ViewModelDaJanela.Tela).IrParaClientes();
+            AuxiliarDeInterface.Assentar();
             Assert.True(janela.Achar<StackPanel>("EstadoDaPrimeiraCargaDeClientes").IsEffectivelyVisible);
             Assert.Equal("Conecte-se à internet para baixar os cadastros pela primeira vez.", janela.Achar<TextBlock>("TextoDaPrimeiraCargaDeClientes").Text);
             Assert.False(janela.Achar<ProgressBar>("BarraDaPrimeiraCargaDeClientes").IsEffectivelyVisible);
@@ -308,6 +313,8 @@ public sealed class CadastrosTestes
             Assert.False(janela.Achar<ProgressBar>("BarraDeProgressoDaSincronizacao").IsEffectivelyVisible);
             Assert.Equal("Dados atualizados agora", janela.Achar<TextBlock>("TextoDoStatusDosDados").Text);
             Assert.True(janela.Achar<Button>("BotaoSincronizarAgora").IsEffectivelyEnabled);
+            inicial.IrParaClientes();
+            AuxiliarDeInterface.Assentar();
             Assert.Equal("Mostrando 200 de 1.206", janela.Achar<TextBlock>("TextoDoTotalDeClientes").Text);
 
             janela.Close();

@@ -4,22 +4,25 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Opusdom.Desktop.App.Pedidos;
 using Opusdom.Desktop.App.Servicos;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
+using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Sessao;
 
 namespace Opusdom.Desktop.App.ViewModels;
 
 /// <summary>
-/// A tela inicial (com sessão): empresa, usuário, estado da conexão e dos dados, "Sincronizar agora", "Sair" e a navegação lateral entre Clientes e
-/// Produtos (só o que existe; os pedidos chegam nas próximas versões). Funciona sem internet: tudo vem da sessão gravada e do banco local.
+/// A tela inicial (com sessão): empresa, usuário, estado da conexão e dos dados, "Sincronizar agora", "Sair" e a navegação lateral entre Pedidos,
+/// Clientes e Produtos (só o que existe). Funciona sem internet: tudo vem da sessão gravada e do banco local.
 /// </summary>
 public sealed partial class InicialViewModel : ObservableObject, IDisposable
 {
     private readonly ServicoDeSessao _sessao;
     private readonly MonitorDeConexao _monitor;
     private readonly CadastrosLocais _cadastros;
+    private readonly PedidosLocais _pedidosLocais;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action _aoEntrarDeNovo;
     private readonly Action<Action> _naInterface;
@@ -28,6 +31,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <param name="sessao">O serviço de sessão.</param>
     /// <param name="monitor">O monitor de conexão.</param>
     /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
+    /// <param name="pedidos">O módulo Pedido de venda (pedidos locais).</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="aoEntrarDeNovo">O que fazer ao tocar em "Entrar" na faixa de sessão vencida (reabre o login sem apagar nada).</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
@@ -35,6 +39,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         ServicoDeSessao sessao,
         MonitorDeConexao monitor,
         CadastrosLocais cadastros,
+        PedidosLocais pedidos,
         IServicoDeDialogos dialogos,
         Action aoEntrarDeNovo,
         Action<Action>? naInterface = null)
@@ -42,19 +47,22 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(sessao);
         ArgumentNullException.ThrowIfNull(monitor);
         ArgumentNullException.ThrowIfNull(cadastros);
+        ArgumentNullException.ThrowIfNull(pedidos);
         ArgumentNullException.ThrowIfNull(dialogos);
         ArgumentNullException.ThrowIfNull(aoEntrarDeNovo);
 
         _sessao = sessao;
         _monitor = monitor;
         _cadastros = cadastros;
+        _pedidosLocais = pedidos;
         _dialogos = dialogos;
         _aoEntrarDeNovo = aoEntrarDeNovo;
         _naInterface = naInterface ?? (acao => acao());
         Sincronizacao = new SincronizacaoViewModel(cadastros, sessao, monitor, _naInterface);
+        Pedidos = new PedidosViewModel(pedidos, Sincronizacao, dialogos);
         Clientes = new ClientesViewModel(cadastros.Catalogo, Sincronizacao);
         Produtos = new ProdutosViewModel(cadastros.Catalogo, cadastros.Precos, Sincronizacao);
-        Secao = Clientes;
+        Secao = Pedidos;
         _sessao.Alterada += AoMudar;
         _monitor.Alterado += AoMudar;
     }
@@ -62,16 +70,22 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <summary>O estado dos dados e o botão "Sincronizar agora".</summary>
     public SincronizacaoViewModel Sincronizacao { get; }
 
+    /// <summary>A tela de Pedidos (lista e editor).</summary>
+    public PedidosViewModel Pedidos { get; }
+
     /// <summary>A tela de Clientes.</summary>
     public ClientesViewModel Clientes { get; }
 
     /// <summary>A tela de Produtos.</summary>
     public ProdutosViewModel Produtos { get; }
 
-    /// <summary>A seção em exibição: <see cref="Clientes"/> ou <see cref="Produtos"/>.</summary>
+    /// <summary>A seção em exibição: <see cref="Pedidos"/>, <see cref="Clientes"/> ou <see cref="Produtos"/>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NaSecaoClientes), nameof(NaSecaoProdutos))]
+    [NotifyPropertyChangedFor(nameof(NaSecaoPedidos), nameof(NaSecaoClientes), nameof(NaSecaoProdutos))]
     public partial object Secao { get; set; }
+
+    /// <summary>A seção Pedidos está aberta.</summary>
+    public bool NaSecaoPedidos => ReferenceEquals(Secao, Pedidos);
 
     /// <summary>A seção Clientes está aberta.</summary>
     public bool NaSecaoClientes => ReferenceEquals(Secao, Clientes);
@@ -122,24 +136,42 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task SairAsync()
     {
-        var confirmou = await _dialogos.ConfirmarAsync("Sair apaga os dados deste computador. Continuar?", "Sair", "Cancelar");
+        // O que o editor ainda não gravou entra na contagem: o aviso diz quantos pedidos o "Sair" vai apagar.
+        await Pedidos.GravarPendenteAsync();
+        var naoEnviados = Pedidos.ContarNaoEnviados();
+        var confirmou = await _dialogos.ConfirmarAsync(TextoDaConfirmacaoDeSair(naoEnviados), "Sair", "Cancelar");
         if (!confirmou)
         {
             return;
         }
 
-        // Para os ciclos antes de apagar o banco: nada grava num arquivo que está sendo removido.
+        // Para os ciclos e o salvamento do editor antes de apagar o banco: nada grava num arquivo que está sendo removido.
+        Pedidos.Descartar();
         await _cadastros.Agendamento.PararAsync();
         await _sessao.SairAsync();
     }
 
-    /// <summary>Abre a lista de clientes.</summary>
-    [RelayCommand]
-    public void IrParaClientes() => Secao = Clientes;
+    /// <summary>A pergunta do diálogo de "Sair": avisa quantos pedidos ainda não enviados serão apagados deste computador.</summary>
+    /// <param name="naoEnviados">Quantos pedidos (rascunhos e fechados) ainda não foram enviados.</param>
+    /// <returns>O texto da pergunta.</returns>
+    public static string TextoDaConfirmacaoDeSair(int naoEnviados) => naoEnviados switch
+    {
+        <= 0 => "Sair apaga os dados deste computador. Continuar?",
+        1 => "Há 1 pedido que ainda não foi enviado. Sair apaga esse pedido deste computador. Continuar?",
+        _ => $"Há {naoEnviados} pedidos que ainda não foram enviados. Sair apaga esses pedidos deste computador. Continuar?",
+    };
 
-    /// <summary>Abre a lista de produtos.</summary>
+    /// <summary>Abre a lista de pedidos.</summary>
     [RelayCommand]
-    public void IrParaProdutos() => Secao = Produtos;
+    public void IrParaPedidos() => Secao = Pedidos;
+
+    /// <summary>Abre a lista de clientes (o editor de pedido aberto grava o que falta).</summary>
+    [RelayCommand]
+    public void IrParaClientes() => Ir(Clientes);
+
+    /// <summary>Abre a lista de produtos (o editor de pedido aberto grava o que falta).</summary>
+    [RelayCommand]
+    public void IrParaProdutos() => Ir(Produtos);
 
     /// <summary>Reabre o login a partir da faixa de sessão vencida, sem apagar dados locais.</summary>
     [RelayCommand]
@@ -148,11 +180,19 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <summary>Para de ouvir a sessão e o monitor (a janela troca de tela).</summary>
     public void Dispose()
     {
+        Pedidos.Dispose();
         Clientes.Dispose();
         Produtos.Dispose();
         Sincronizacao.Dispose();
         _sessao.Alterada -= AoMudar;
         _monitor.Alterado -= AoMudar;
+    }
+
+    private void Ir(object secao)
+    {
+        // Ao sair da tela de pedidos o editor grava o que falta (ele continua aberto, e a pessoa volta para onde parou).
+        _ = Pedidos.GravarPendenteAsync();
+        Secao = secao;
     }
 
     private void AoMudar() => _naInterface(() =>

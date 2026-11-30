@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+using Opusdom.Desktop.Core.Cadastros;
+using Opusdom.Desktop.Core.Pedidos;
+
+namespace Opusdom.Desktop.App.Pedidos;
+
+/// <summary>
+/// Uma linha da tabela de itens do editor: produto, quantidade, preço unitário e desconto digitados como texto (no jeito brasileiro), o total do item,
+/// o preço mínimo de tabela e os erros em linha. O texto que não é número vira erro da linha e <b>nunca</b> é descartado em silêncio: ele impede fechar o pedido.
+/// </summary>
+public sealed partial class LinhaDoItemViewModel : ObservableObject
+{
+    private readonly Action _aoAlterar;
+    private readonly Action<LinhaDoItemViewModel> _aoRemover;
+    private readonly bool _iniciando;
+    private string? _leituraDaQuantidade;
+    private string? _leituraDoPreco;
+    private string? _leituraDoDesconto;
+    private IReadOnlyDictionary<string, string> _errosDaValidacao = new Dictionary<string, string>();
+
+    /// <summary>Cria a linha a partir de um item do pedido.</summary>
+    /// <param name="item">O item.</param>
+    /// <param name="aoAlterar">Avisado a cada mudança de texto (o editor recalcula e salva).</param>
+    /// <param name="aoRemover">Avisado quando o usuário remove a linha.</param>
+    public LinhaDoItemViewModel(ItemDoPedidoLocal item, Action aoAlterar, Action<LinhaDoItemViewModel> aoRemover)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(aoAlterar);
+        ArgumentNullException.ThrowIfNull(aoRemover);
+
+        _aoAlterar = aoAlterar;
+        _aoRemover = aoRemover;
+        _iniciando = true;
+        ProdutoId = item.ProdutoId;
+        Descricao = item.Descricao;
+        UnidadeDeMedida = item.UnidadeDeMedida;
+        QuantidadeTexto = LeitorDeNumero.Quantidade(item.Quantidade);
+        PrecoTexto = Formatacao.Moeda(item.PrecoUnitario);
+        DescontoTexto = Formatacao.Moeda(item.Desconto);
+        _iniciando = false;
+        Reler();
+    }
+
+    /// <summary>O id do produto no servidor.</summary>
+    public long ProdutoId { get; }
+
+    /// <summary>O nome do produto quando o item foi incluído.</summary>
+    public string Descricao { get; }
+
+    /// <summary>A unidade de medida, se houver.</summary>
+    public string? UnidadeDeMedida { get; }
+
+    /// <summary>A unidade para mostrar ("UN"), ou vazio.</summary>
+    public string UnidadeTexto => UnidadeDeMedida ?? string.Empty;
+
+    /// <summary>A posição da linha na tabela, a partir de 0 (o editor atualiza quando uma linha sai).</summary>
+    public int Indice { get; set; }
+
+    /// <summary>O número da linha para mostrar (a posição mais um).</summary>
+    public int Numero => Indice + 1;
+
+    /// <summary>A quantidade lida (zero se o texto não vale).</summary>
+    public decimal Quantidade { get; private set; }
+
+    /// <summary>O preço unitário lido (zero se o texto não vale).</summary>
+    public decimal PrecoUnitario { get; private set; }
+
+    /// <summary>O desconto do item lido (zero se o texto não vale).</summary>
+    public decimal Desconto { get; private set; }
+
+    /// <summary>O texto da quantidade.</summary>
+    [ObservableProperty]
+    public partial string QuantidadeTexto { get; set; } = string.Empty;
+
+    /// <summary>O texto do preço unitário.</summary>
+    [ObservableProperty]
+    public partial string PrecoTexto { get; set; } = string.Empty;
+
+    /// <summary>O texto do desconto do item.</summary>
+    [ObservableProperty]
+    public partial string DescontoTexto { get; set; } = string.Empty;
+
+    /// <summary>O total do item (quantidade × preço menos o desconto), com 2 casas.</summary>
+    [ObservableProperty]
+    public partial string TotalTexto { get; set; } = string.Empty;
+
+    /// <summary>O preço mínimo da tabela ao lado do preço: "Mínimo R$ 88,00", "Sem mínimo" ou "Sem preço cadastrado".</summary>
+    [ObservableProperty]
+    public partial string MinimoTexto { get; set; } = string.Empty;
+
+    /// <summary>Os erros da linha (texto inválido e regras do pedido), numa frase.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemErro))]
+    public partial string TextoDoErro { get; set; } = string.Empty;
+
+    /// <summary>A quantidade tem erro.</summary>
+    [ObservableProperty]
+    public partial bool QuantidadeComErro { get; set; }
+
+    /// <summary>O preço tem erro.</summary>
+    [ObservableProperty]
+    public partial bool PrecoComErro { get; set; }
+
+    /// <summary>O desconto tem erro.</summary>
+    [ObservableProperty]
+    public partial bool DescontoComErro { get; set; }
+
+    /// <summary>A linha tem algum erro.</summary>
+    public bool TemErro => TextoDoErro.Length > 0;
+
+    /// <summary>O item como o pedido o guarda.</summary>
+    /// <returns>O item.</returns>
+    public ItemDoPedidoLocal ParaItem() => new(ProdutoId, Descricao, UnidadeDeMedida, Quantidade, PrecoUnitario, Desconto);
+
+    /// <summary>Os problemas de leitura do texto (número inválido), com o campo no formato do validador.</summary>
+    /// <returns>Um problema por campo ilegível.</returns>
+    public IReadOnlyList<ProblemaDoPedido> ProblemasDeLeitura()
+    {
+        var problemas = new List<ProblemaDoPedido>();
+        if (_leituraDaQuantidade is not null)
+        {
+            problemas.Add(new ProblemaDoPedido($"Itens[{Indice}].Quantidade", _leituraDaQuantidade));
+        }
+
+        if (_leituraDoPreco is not null)
+        {
+            problemas.Add(new ProblemaDoPedido($"Itens[{Indice}].PrecoUnitario", _leituraDoPreco));
+        }
+
+        if (_leituraDoDesconto is not null)
+        {
+            problemas.Add(new ProblemaDoPedido($"Itens[{Indice}].Desconto", _leituraDoDesconto));
+        }
+
+        return problemas;
+    }
+
+    /// <summary>Mostra o preço mínimo de tabela ao lado do preço.</summary>
+    /// <param name="preco">O preço de tabela do produto para a empresa e a região, ou <c>null</c> se não há.</param>
+    /// <param name="conferido"><c>false</c> quando ainda faltam empresa ou região (nada a mostrar).</param>
+    public void MostrarReferencia(PrecoDoItem? preco, bool conferido)
+    {
+        MinimoTexto = !conferido
+            ? string.Empty
+            : preco is null
+                ? "Sem preço cadastrado"
+                : preco.Minimo is { } minimo ? $"Mínimo R$ {Formatacao.Moeda(minimo)}" : "Sem mínimo";
+    }
+
+    /// <summary>Mostra os erros que a validação do pedido achou nesta linha.</summary>
+    /// <param name="problemas">Os problemas desta linha.</param>
+    public void MostrarProblemas(IEnumerable<ProblemaDoPedido> problemas)
+    {
+        _errosDaValidacao = problemas.GroupBy(problema => problema.Propriedade).ToDictionary(grupo => grupo.Key, grupo => grupo.First().Mensagem);
+        AtualizarErros();
+    }
+
+    /// <summary>Atualiza a posição da linha.</summary>
+    /// <param name="indice">A nova posição, a partir de 0.</param>
+    public void Reindexar(int indice)
+    {
+        Indice = indice;
+        OnPropertyChanged(nameof(Numero));
+    }
+
+    /// <summary>Remove a linha do pedido.</summary>
+    [RelayCommand]
+    public void Remover() => _aoRemover(this);
+
+    partial void OnQuantidadeTextoChanged(string value) => AoDigitar();
+
+    partial void OnPrecoTextoChanged(string value) => AoDigitar();
+
+    partial void OnDescontoTextoChanged(string value) => AoDigitar();
+
+    private void AoDigitar()
+    {
+        if (_iniciando)
+        {
+            return;
+        }
+
+        Reler();
+        _aoAlterar();
+    }
+
+    private void Reler()
+    {
+        var quantidade = 0m;
+        var preco = 0m;
+        var desconto = 0m;
+        _leituraDaQuantidade = LeitorDeNumero.TentarLer(QuantidadeTexto, out quantidade) ? null : (string.IsNullOrWhiteSpace(QuantidadeTexto) ? "Informe a quantidade." : "A quantidade não é um número válido.");
+        _leituraDoPreco = LeitorDeNumero.TentarLer(PrecoTexto, out preco) ? null : (string.IsNullOrWhiteSpace(PrecoTexto) ? "Informe o preço." : "O preço não é um número válido.");
+        _leituraDoDesconto = LeitorDeNumero.TentarLerOuZero(DescontoTexto, out desconto) ? null : "O desconto não é um número válido.";
+        Quantidade = quantidade;
+        PrecoUnitario = preco;
+        Desconto = desconto;
+        TotalTexto = Formatacao.Moeda(CalculoDoPedido.TotalDoItem(Quantidade, PrecoUnitario, Desconto));
+        AtualizarErros();
+    }
+
+    private void AtualizarErros()
+    {
+        string? Escolher(string? leitura, string propriedade) => leitura ?? (_errosDaValidacao.TryGetValue(propriedade, out var mensagem) ? mensagem : null);
+
+        var quantidade = Escolher(_leituraDaQuantidade, "Quantidade");
+        var preco = Escolher(_leituraDoPreco, "PrecoUnitario");
+        var desconto = Escolher(_leituraDoDesconto, "Desconto");
+        var produto = _errosDaValidacao.TryGetValue("Produto", out var erroDoProduto) ? erroDoProduto : null;
+        QuantidadeComErro = quantidade is not null;
+        PrecoComErro = preco is not null;
+        DescontoComErro = desconto is not null;
+        TextoDoErro = string.Join(" ", new[] { produto, quantidade, preco, desconto }.Where(texto => !string.IsNullOrEmpty(texto)));
+    }
+}

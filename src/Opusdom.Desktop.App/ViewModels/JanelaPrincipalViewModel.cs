@@ -8,6 +8,7 @@ using Opusdom.Desktop.App.Servicos;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
+using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Sessao;
 
 namespace Opusdom.Desktop.App.ViewModels;
@@ -21,6 +22,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     private readonly ServicoDeSessao _sessao;
     private readonly MonitorDeConexao _monitor;
     private readonly CadastrosLocais _cadastros;
+    private readonly PedidosLocais _pedidos;
     private readonly ConfiguracaoDoServidor _servidor;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action<Action> _naInterface;
@@ -29,6 +31,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <param name="sessao">O serviço de sessão (já restaurado).</param>
     /// <param name="monitor">O monitor de conexão.</param>
     /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
+    /// <param name="pedidos">O módulo Pedido de venda (pedidos locais).</param>
     /// <param name="servidor">A configuração do servidor.</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
@@ -36,6 +39,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         ServicoDeSessao sessao,
         MonitorDeConexao monitor,
         CadastrosLocais cadastros,
+        PedidosLocais pedidos,
         ConfiguracaoDoServidor servidor,
         IServicoDeDialogos dialogos,
         Action<Action>? naInterface = null)
@@ -43,12 +47,14 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         ArgumentNullException.ThrowIfNull(sessao);
         ArgumentNullException.ThrowIfNull(monitor);
         ArgumentNullException.ThrowIfNull(cadastros);
+        ArgumentNullException.ThrowIfNull(pedidos);
         ArgumentNullException.ThrowIfNull(servidor);
         ArgumentNullException.ThrowIfNull(dialogos);
 
         _sessao = sessao;
         _monitor = monitor;
         _cadastros = cadastros;
+        _pedidos = pedidos;
         _servidor = servidor;
         _dialogos = dialogos;
         _naInterface = naInterface ?? (acao => acao());
@@ -122,7 +128,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     }
 
     private InicialViewModel CriarInicial() =>
-        new(_sessao, _monitor, _cadastros, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
+        new(_sessao, _monitor, _cadastros, _pedidos, _dialogos, () => _naInterface(() => Trocar(CriarLogin(podeVoltar: true))), _naInterface);
 
     private void AoMudarASessao() => _naInterface(() =>
     {

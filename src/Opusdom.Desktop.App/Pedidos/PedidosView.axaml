@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pd="using:Opusdom.Desktop.App.Pedidos"
+             x:Class="Opusdom.Desktop.App.Pedidos.PedidosView"
+             x:DataType="pd:PedidosViewModel">
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="pd:EditorDoPedidoViewModel">
+      <pd:EditorDoPedidoView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid>
+
+    <!-- A lista: busca, filtro de situacao e o botao "Novo pedido". -->
+    <Grid Name="ListaDePedidos" IsVisible="{Binding ListaAberta}" RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="24,20,24,16">
+
+      <Grid Grid.Row="0" ColumnDefinitions="360,Auto,*,Auto" Margin="0,0,0,12">
+        <TextBox Name="CampoDeBuscaDePedidos" Grid.Column="0" Text="{Binding TextoDaBusca}" PlaceholderText="Buscar por cliente ou número do pedido" />
+        <ComboBox Name="FiltroDeSituacaoDePedidos" Grid.Column="1" Margin="12,0,0,0" MinWidth="150" ItemsSource="{Binding Filtros}" SelectedItem="{Binding FiltroSelecionado}" />
+        <Button Name="BotaoNovoPedido" Grid.Column="3" Classes="principal" Command="{Binding NovoPedidoCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Path Classes="icone" Data="{StaticResource Icone.Adicionar}" />
+            <TextBlock Text="Novo pedido" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <TextBlock Name="AvisoDePedidosSemCadastros" Grid.Row="1" Classes="secundario" TextWrapping="Wrap" Margin="0,0,0,10"
+                 Text="{Binding TextoDoAvisoSemCadastros}" IsVisible="{Binding MostrarAvisoSemCadastros}" />
+
+      <StackPanel Grid.Row="2" Spacing="4" Margin="2,0,0,8">
+        <TextBlock Name="TextoDoTotalDePedidos" Classes="secundario" FontSize="12" Text="{Binding TextoDoTotal}" />
+        <TextBlock Name="MensagemDeErroDePedidos" Classes="erro" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
+      </StackPanel>
+
+      <Grid Grid.Row="3">
+        <TextBlock Name="TextoDeNenhumPedido" Classes="secundario" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                   TextAlignment="Center" Text="{Binding TextoDeNenhumResultado}" IsVisible="{Binding NenhumResultado}" />
+        <ListBox Name="ListaDeLinhasDePedidos" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Selecionado}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="pd:ItemDePedido">
+              <Grid ColumnDefinitions="*,170,140,150">
+                <StackPanel Grid.Column="0" Spacing="2">
+                  <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
+                  <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding SituacaoTexto}" />
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0" Text="{Binding TotalTexto}" />
+                <TextBlock Grid.Column="3" Classes="secundario" VerticalAlignment="Center" Text="{Binding DataTexto}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+
+      <Button Name="BotaoMostrarMaisPedidos" Grid.Row="4" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+              Content="Mostrar mais" Command="{Binding MostrarMaisCommand}" IsVisible="{Binding PodeMostrarMais}" />
+    </Grid>
+
+    <!-- O editor do pedido aberto ocupa a area toda: a tabela de itens precisa da largura. -->
+    <ContentControl Name="AreaDoEditorDePedido" Content="{Binding Editor}" IsVisible="{Binding EditorAberto}" />
+
+  </Grid>
+
+</UserControl>
