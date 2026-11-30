@@ -23,11 +23,19 @@ public sealed class SessaoTestes
         return Directory.EnumerateFiles(pasta, "*", SearchOption.AllDirectories)
             .Select(arquivo =>
             {
-                using var fluxo = new FileStream(arquivo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var memoria = new MemoryStream();
-                fluxo.CopyTo(memoria);
+                try
+                {
+                    using var fluxo = new FileStream(arquivo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    using var memoria = new MemoryStream();
+                    fluxo.CopyTo(memoria);
 
-                return memoria.ToArray();
+                    return memoria.ToArray();
+                }
+                catch (FileNotFoundException)
+                {
+                    // Os arquivos -wal e -shm do SQLite somem quando a última conexão fecha, entre listar e abrir.
+                    return [];
+                }
             })
             .Any(bytes => bytes.AsSpan().IndexOf(alvo) >= 0);
     }
@@ -409,5 +417,113 @@ public sealed class SessaoTestes
         Assert.IsType<ResultadoDoLogin.Concluido>(resultado);
         Assert.False(ambiente.Sessao.SessaoAtual!.Vencida);
         Assert.Equal("pedido-offline-pendente", ambiente.Banco.LerConfiguracao("dado_local"));
+    }
+
+    private const string TokenDaContaRecusada = "tok_CONTA_RECUSADA_77aa";
+    private const string MensagemDeOutraConta = "Este computador está com a conta de Ana Souza (Loja Demonstração). Use \"Sair\" antes de entrar com outra conta.";
+
+    [Theory]
+    [InlineData(8L, "loja-demo", "Bruno Lima", "Loja Demonstração")]
+    [InlineData(7L, "outra-loja", "Ana Souza", "Outra Loja")]
+    public async Task Login_de_outra_conta_com_sessao_gravada_e_recusado_e_nada_muda(long usuarioId, string tenantId, string usuarioNome, string tenantNome)
+    {
+        using var ambiente = new Ambiente();
+        ambiente.ConfigurarLoginNormal();
+        await ambiente.EntrarComoAnaAsync();
+        ambiente.Banco.GravarConfiguracao("dado_local", "pedido-offline-pendente");
+        var antes = ambiente.Sessao.SessaoAtual;
+        ambiente.Manipulador.Responder("POST", UrlDeLogin, HttpStatusCode.OK, Ambiente.RespostaDeLoginDe(TokenDaContaRecusada, usuarioId, usuarioNome, tenantId, tenantNome));
+        var avisos = 0;
+        ambiente.Sessao.Alterada += () => avisos++;
+
+        var resultado = await ambiente.Sessao.EntrarAsync(tenantId, "outra@demonstracao.test", "senha-outra-456");
+
+        Assert.Equal(MensagemDeOutraConta, Assert.IsType<ResultadoDoLogin.Erro>(resultado).Mensagem);
+        Assert.Equal(Ambiente.TokenDeTeste, ambiente.Cofre.Ler("token"));
+        Assert.Equal(1, ambiente.Cofre.Quantidade);
+        Assert.Same(antes, ambiente.Sessao.SessaoAtual);
+        Assert.Equal("pedido-offline-pendente", ambiente.Banco.LerConfiguracao("dado_local"));
+        Assert.Equal(0, avisos);
+        Assert.False(ArquivosDaPastaContem(ambiente.Pasta, TokenDaContaRecusada), "O token da conta recusada apareceu no banco local.");
+        Assert.False(ArquivosDaPastaContem(ambiente.Pasta, "Bruno Lima"));
+
+        var reaberto = new ServicoDeSessao(ambiente.Api, ambiente.Banco, ambiente.Cofre, "OpusDom Desktop (MAQUINA-01)", ambiente.Relogio);
+        reaberto.Restaurar();
+        Assert.Equal("Ana Souza", reaberto.SessaoAtual!.UsuarioNome);
+        Assert.Equal("loja-demo", reaberto.SessaoAtual.TenantId);
+    }
+
+    [Fact]
+    public async Task O_token_da_conta_recusada_e_revogado_com_ele_mesmo_e_falha_na_revogacao_nao_muda_a_recusa()
+    {
+        using var ambiente = new Ambiente();
+        ambiente.ConfigurarLoginNormal();
+        await ambiente.EntrarComoAnaAsync();
+        ambiente.Manipulador.Responder("POST", UrlDeLogin, HttpStatusCode.OK, Ambiente.RespostaDeLoginDe(TokenDaContaRecusada, 8, "Bruno Lima", "loja-demo", "Loja Demonstração"));
+        ambiente.Manipulador.Responder("POST", "/api/mobile/v1/logout", HttpStatusCode.Unauthorized, "{}");
+
+        var resultado = await ambiente.EntrarComoAnaAsync();
+
+        Assert.IsType<ResultadoDoLogin.Erro>(resultado);
+        var logout = ambiente.Manipulador.Requisicoes.Last(r => r.Caminho == "/api/mobile/v1/logout");
+        Assert.Equal("Bearer " + TokenDaContaRecusada, logout.Cabecalhos["Authorization"]);
+        // Um 401 na revogação do token recusado não pode vencer a sessão da conta que continua no computador.
+        Assert.False(ambiente.Sessao.SessaoAtual!.Vencida);
+
+        ambiente.Manipulador.SemRede = true;
+        Assert.IsType<ResultadoDoLogin.Erro>(await ambiente.EntrarComoAnaAsync());
+    }
+
+    [Fact]
+    public async Task Login_de_outra_conta_na_segunda_etapa_tambem_e_recusado()
+    {
+        using var ambiente = new Ambiente();
+        ambiente.ConfigurarLoginNormal();
+        await ambiente.EntrarComoAnaAsync();
+        ambiente.Manipulador.Responder("POST", UrlDeLogin + "/2fa", HttpStatusCode.OK, Ambiente.RespostaDeLoginDe(TokenDaContaRecusada, 8, "Bruno Lima", "loja-demo", "Loja Demonstração"));
+
+        var resultado = await ambiente.Sessao.ConcluirSegundoFatorAsync("d", "123456");
+
+        Assert.Equal(MensagemDeOutraConta, Assert.IsType<ResultadoDoLogin.Erro>(resultado).Mensagem);
+        Assert.Equal(Ambiente.TokenDeTeste, ambiente.Cofre.Ler("token"));
+    }
+
+    [Fact]
+    public async Task Mesma_conta_com_sessao_vencida_entra_e_troca_o_token_sem_apagar_nada()
+    {
+        using var ambiente = new Ambiente();
+        ambiente.ConfigurarLoginNormal();
+        await ambiente.EntrarComoAnaAsync();
+        ambiente.Banco.GravarConfiguracao("dado_local", "pedido-offline-pendente");
+        ambiente.Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.Unauthorized, "{}");
+        await ambiente.Sessao.AtualizarPerfilAsync();
+        Assert.True(ambiente.Sessao.SessaoAtual!.Vencida);
+        ambiente.Manipulador.Responder("POST", UrlDeLogin, HttpStatusCode.OK, Ambiente.RespostaDeLoginDe("tok_NOVO_DA_ANA_55", 7, "Ana Souza", "loja-demo", "Loja Demonstração"));
+        ambiente.Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.OK, Ambiente.RespostaDoPerfil);
+
+        var resultado = await ambiente.EntrarComoAnaAsync();
+
+        Assert.IsType<ResultadoDoLogin.Concluido>(resultado);
+        Assert.Equal("tok_NOVO_DA_ANA_55", ambiente.Cofre.Ler("token"));
+        Assert.False(ambiente.Sessao.SessaoAtual!.Vencida);
+        Assert.Equal("pedido-offline-pendente", ambiente.Banco.LerConfiguracao("dado_local"));
+    }
+
+    [Fact]
+    public async Task Sem_sessao_gravada_qualquer_conta_entra_e_depois_de_sair_outra_conta_tambem()
+    {
+        using var ambiente = new Ambiente();
+        ambiente.ConfigurarLoginNormal();
+        await ambiente.EntrarComoAnaAsync();
+        await ambiente.Sessao.SairAsync();
+        ambiente.Manipulador.Responder("POST", UrlDeLogin, HttpStatusCode.OK, Ambiente.RespostaDeLoginDe("tok_BRUNO_99", 8, "Bruno Lima", "outra-loja", "Outra Loja"));
+        ambiente.Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.OK,
+            "{\"usuario\":{\"id\":8,\"nome\":\"Bruno Lima\",\"email\":\"outra@demonstracao.test\"},\"tenant\":{\"id\":\"outra-loja\",\"nome\":\"Outra Loja\"},\"permissoes\":[]}");
+
+        var resultado = await ambiente.Sessao.EntrarAsync("outra-loja", "outra@demonstracao.test", "senha-outra-456");
+
+        var concluido = Assert.IsType<ResultadoDoLogin.Concluido>(resultado);
+        Assert.Equal("Bruno Lima", concluido.Sessao.UsuarioNome);
+        Assert.Equal("tok_BRUNO_99", ambiente.Cofre.Ler("token"));
     }
 }

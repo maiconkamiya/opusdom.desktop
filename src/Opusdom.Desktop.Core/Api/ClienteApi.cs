@@ -104,7 +104,7 @@ public sealed class ClienteApi : IDisposable
         string? tokenEnviado = null;
         if (opcoes.Autenticada)
         {
-            tokenEnviado = _token();
+            tokenEnviado = opcoes.TokenExplicito ?? _token();
             if (!string.IsNullOrEmpty(tokenEnviado))
             {
                 requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenEnviado);
@@ -154,7 +154,7 @@ public sealed class ClienteApi : IDisposable
             }
 
             var status = (int)resposta.StatusCode;
-            if (status == (int)HttpStatusCode.Unauthorized && !string.IsNullOrEmpty(tokenEnviado))
+            if (status == (int)HttpStatusCode.Unauthorized && !string.IsNullOrEmpty(tokenEnviado) && opcoes.TokenExplicito is null)
             {
                 SessaoVencida?.Invoke();
             }
@@ -307,6 +307,12 @@ public sealed class OpcoesDaChamada
 {
     /// <summary>Envia o <c>Authorization: Bearer</c> da sessão (padrão: sim).</summary>
     public bool Autenticada { get; init; } = true;
+
+    /// <summary>
+    /// Um token a usar no lugar do da sessão (o app só o usa para revogar um token que acabou de ser recusado). Um 401 com ele não marca a sessão
+    /// como vencida. Nunca é exibido nem registrado.
+    /// </summary>
+    public string? TokenExplicito { get; init; }
 
     /// <summary>O <c>Idempotency-Key</c> da chamada, se houver.</summary>
     public string? ChaveDeIdempotencia { get; init; }

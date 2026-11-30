@@ -230,6 +230,16 @@ public sealed class ServicoDeSessao
             return ResultadoDoLogin.DeErro(MensagemDeRespostaInvalida);
         }
 
+        var existente = SessaoAtual;
+        if (existente is not null && (existente.UsuarioId != resposta.Usuario.Id || !string.Equals(existente.TenantId, resposta.Tenant.Id, StringComparison.Ordinal)))
+        {
+            // Outra conta num computador que ainda guarda os dados da primeira: o token recebido é descartado sem tocar no cofre nem no banco.
+            await RevogarTokenRecusadoAsync(resposta.Token).ConfigureAwait(false);
+
+            return ResultadoDoLogin.DeErro(
+                $"Este computador está com a conta de {existente.UsuarioNome} ({existente.TenantNome}). Use \"Sair\" antes de entrar com outra conta.");
+        }
+
         _cofre.Gravar(ChaveDoToken, resposta.Token);
         var sessao = new Sessao(
             resposta.Usuario.Id,
@@ -248,6 +258,18 @@ public sealed class ServicoDeSessao
         Alterada?.Invoke();
 
         return ResultadoDoLogin.DeConcluido(SessaoAtual ?? sessao);
+    }
+
+    private async Task RevogarTokenRecusadoAsync(string token)
+    {
+        try
+        {
+            await _api.PostarAsync<Vazio>("/logout", null, new OpcoesDaChamada { TokenExplicito = token, TempoLimite = TimeSpan.FromSeconds(5) }).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Revogar é só para não deixar token órfão no servidor; falhar aqui não muda a recusa.
+        }
     }
 
     private async Task<ResultadoDaAtualizacao> AtualizarPerfilSemAvisarAsync(CancellationToken cancelamento)

@@ -193,6 +193,14 @@ internal sealed class Ambiente : IDisposable
          "tenant":{"id":"loja-demo","nome":"Loja Demonstração"}}
         """;
 
+    /// <summary>A resposta de login de uma conta qualquer (para testar a troca de conta).</summary>
+    public static string RespostaDeLoginDe(string token, long usuarioId, string usuarioNome, string tenantId, string tenantNome) =>
+        $$$"""
+        {"token":"{{{token}}}","token_type":"Bearer","expires_at":null,
+         "usuario":{"id":{{{usuarioId}}},"nome":"{{{usuarioNome}}}","email":"outra@demonstracao.test"},
+         "tenant":{"id":"{{{tenantId}}}","nome":"{{{tenantNome}}}"}}
+        """;
+
     public const string RespostaDoPerfil =
         """
         {"usuario":{"id":7,"nome":"Ana Souza","email":"ana@demonstracao.test"},

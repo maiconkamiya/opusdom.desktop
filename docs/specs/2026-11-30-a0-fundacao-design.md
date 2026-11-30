@@ -62,6 +62,7 @@ Base: `https://opusdom.app` (editável em "Servidor", ver App). Todas as respost
   `ConcluirSegundoFatorAsync(desafio, codigo)`, `AtualizarPerfilAsync()` (chama `/me`), `SairAsync()` (revoga, apaga banco e cofre),
   `SessaoAtual` e evento `Alterada`. `Sessao`: `UsuarioId`, `UsuarioNome`, `UsuarioEmail`, `TenantId`, `TenantNome`, `Permissoes`,
   `ExpiraEm`, `Vencida` (bool; verdadeiro após um 401), `PerfilAtualizadoEm`.
+- **Uma conta por computador**: com sessão gravada (em dia ou vencida), um login bem sucedido de **outro** usuário ou de **outra** empresa (`usuario.id` ou `tenant.id` diferentes da `SessaoAtual`) é recusado antes de gravar token e sessão, com a mensagem `Este computador está com a conta de {usuário} ({empresa}). Use "Sair" antes de entrar com outra conta.`; o token recebido é descartado (o app tenta revogá-lo com `POST /logout` e ignora falha). Mesma conta troca o token sem apagar nada. Vale para o login e para a segunda etapa. Motivo: nas fases seguintes o banco terá pedidos pendentes de quem entrou antes, que não podem ser enviados com o token de outro usuário.
 - `ICofreDeSegredos` (`Gravar(chave, valor)`, `Ler(chave)`, `Apagar(chave)`): implementação `CofreWindowsDpapi` (`ProtectedData`, escopo
   `CurrentUser`, entropia fixa do app, arquivos em `%LOCALAPPDATA%\OpusDomDesktop\cofre\`) e `CofreEmMemoria` para teste. O **token** e
   somente ele vai ao cofre; o banco guarda só um marcador de que há token.

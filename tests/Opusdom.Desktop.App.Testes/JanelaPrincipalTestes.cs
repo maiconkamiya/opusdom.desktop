@@ -385,6 +385,49 @@ public sealed class JanelaPrincipalTestes
     }
 
     [Fact]
+    public async Task Login_de_outra_conta_pela_faixa_de_sessao_vencida_mostra_o_erro_e_o_caminho_e_sair()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Nucleo.ConfigurarLoginNormal();
+            await ambiente.Nucleo.EntrarComoAnaAsync();
+            ambiente.Nucleo.Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.Unauthorized, "{}");
+            var janela = ambiente.Abrir();
+            await janela.ViewModelDaJanela.IniciarAsync();
+            ((InicialViewModel)janela.ViewModelDaJanela.Tela).EntrarDeNovoCommand.Execute(null);
+            AuxiliarDeInterface.Assentar();
+            ambiente.Nucleo.Manipulador.Responder("POST", "/api/mobile/v1/login", HttpStatusCode.OK,
+                Ambiente.RespostaDeLoginDe("tok_OUTRA_CONTA_1", 8, "Bruno Lima", "loja-demo", "Loja Demonstração"));
+
+            await PreencherEEnviarAsync(janela, email: "bruno@demonstracao.test");
+
+            Assert.IsType<LoginViewModel>(janela.ViewModelDaJanela.Tela);
+            Assert.Equal(
+                "Este computador está com a conta de Ana Souza (Loja Demonstração). Use \"Sair\" antes de entrar com outra conta.",
+                janela.Achar<TextBlock>("MensagemDeErroDoLogin").Text);
+            Assert.Equal(Ambiente.TokenDeTeste, ambiente.Nucleo.Cofre.Ler("token"));
+
+            // O caminho para trocar de conta: "Cancelar" volta à tela inicial, onde o "Sair" apaga tudo e libera o login de outra conta.
+            ((LoginViewModel)janela.ViewModelDaJanela.Tela).CancelarCommand.Execute(null);
+            AuxiliarDeInterface.Assentar();
+            ambiente.Dialogos.RespostaDaConfirmacao = true;
+            await ((IAsyncRelayCommand)((InicialViewModel)janela.ViewModelDaJanela.Tela).SairCommand).ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            Assert.IsType<LoginViewModel>(janela.ViewModelDaJanela.Tela);
+            ambiente.Nucleo.Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.OK,
+                "{\"usuario\":{\"id\":8,\"nome\":\"Bruno Lima\",\"email\":\"bruno@demonstracao.test\"},\"tenant\":{\"id\":\"loja-demo\",\"nome\":\"Loja Demonstração\"},\"permissoes\":[]}");
+
+            await PreencherEEnviarAsync(janela, email: "bruno@demonstracao.test");
+
+            var inicial = Assert.IsType<InicialViewModel>(janela.ViewModelDaJanela.Tela);
+            Assert.Equal("Bruno Lima", inicial.UsuarioNome);
+
+            janela.Close();
+        });
+    }
+
+    [Fact]
     public async Task Sair_pede_confirmacao_e_se_o_usuario_desiste_nada_e_apagado()
     {
         await SessaoDeInterface.Rodar(async () =>

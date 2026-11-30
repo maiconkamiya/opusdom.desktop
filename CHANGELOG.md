@@ -14,6 +14,7 @@ Primeira versão do OpusDom Desktop para Windows. Ela abre, entra na sua conta d
 - **Tela inicial** com o nome da empresa e do usuário, o indicador de conexão (**Conectado** ou **Sem conexão**) e o botão **Sair**.
 - **Funciona sem internet**: depois da primeira entrada, o aplicativo abre direto na tela inicial mesmo sem conexão, com o aviso **Trabalhando sem conexão**. Quando a internet volta, o indicador volta a **Conectado** sozinho.
 - **Sessão vencida**: se o servidor avisar que a sessão venceu, aparece a faixa **Sua sessão venceu. Entre de novo para sincronizar.** com o botão **Entrar**, e nada do que está neste computador é apagado.
+- **Uma conta por computador**: se este computador já guarda a conta de uma pessoa, entrar com outra conta é recusado com o aviso para usar **Sair** antes. Assim os dados de quem usava antes nunca são enviados em nome de outra pessoa.
 - **Sair** pede confirmação e, ao confirmar, apaga os dados deste computador e encerra a sessão no servidor (mesmo que a internet esteja fora).
 - **Sobre** no rodapé, com o nome, a versão e a editora.
 - **Segurança**: a chave de acesso fica guardada no cofre do Windows e nunca em arquivo comum.
