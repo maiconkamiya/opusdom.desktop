@@ -45,4 +45,7 @@
   <!-- Cadeado aberto, para reabrir o pedido fechado. -->
   <StreamGeometry x:Key="Icone.Reabrir">M5,9 L15,9 L15,16 L5,16 Z M7.5,9 L7.5,6.5 A2.5,2.5 0 0 1 12.5,6.5 M10,12 L10,13.5</StreamGeometry>
 
+  <!-- Seta para cima saindo de uma bandeja, para enviar. -->
+  <StreamGeometry x:Key="Icone.Enviar">M10,12.5 L10,3.8 M6.5,7.2 L10,3.8 L13.5,7.2 M4,12 L4,16 L16,16 L16,12</StreamGeometry>
+
 </ResourceDictionary>

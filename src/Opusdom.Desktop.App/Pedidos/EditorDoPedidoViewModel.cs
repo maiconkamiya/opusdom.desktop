@@ -50,6 +50,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private readonly IReadOnlyList<PlanoDePagamentoLocal> _planos;
     private readonly IReadOnlyList<RegiaoLocal> _todasAsRegioes;
     private PedidoLocal _pedido;
+    private EstadoDoEnvio? _estadoDoEnvio;
     private ClienteLocal? _cliente;
     private long? _clienteId;
     private IReadOnlyList<ProblemaDoPedido> _problemasDoValidador = [];
@@ -118,6 +119,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             atrasoDasBuscas,
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
 
+        CarregarEstadoDoEnvio();
         Carregar(pedido);
     }
 
@@ -139,7 +141,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>"Novo pedido" até o primeiro salvamento; depois "Pedido 12".</summary>
     public string Titulo => _pedido.NumeroLocal == 0 ? "Novo pedido" : $"Pedido {_pedido.NumeroLocal}";
 
-    /// <summary>A situação para mostrar: "Rascunho" ou "Fechado".</summary>
+    /// <summary>A situação para mostrar: "Rascunho", "Na fila", "Enviando", "Enviado" ou "Recusado".</summary>
     public string SituacaoTexto => SituacaoDoPedido.Texto(_pedido.Situacao);
 
     /// <summary>O pedido pode ser editado (está em rascunho).</summary>
@@ -148,14 +150,107 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>O pedido não pode ser editado (fechado ou em outra situação).</summary>
     public bool SomenteLeitura => !Editavel;
 
-    /// <summary>O pedido está fechado e pode ser reaberto.</summary>
+    /// <summary>O pedido está na fila (fechado) e pode ser reaberto.</summary>
     public bool PodeReabrir => _pedido.EstaFechado;
 
-    /// <summary>O texto de apoio do pedido fechado.</summary>
-    public string TextoDoPedidoFechado => "Pronto para enviar. O envio chega na próxima versão.";
+    /// <summary>O pedido foi recusado pelo servidor e pode ser corrigido (volta a rascunho).</summary>
+    public bool PodeCorrigir => _pedido.EstaRecusado;
 
-    /// <summary>O pedido não está em rascunho nem fechado (situação que esta versão não conhece).</summary>
-    public bool EmOutraSituacao => !_pedido.EstaEmRascunho && !_pedido.EstaFechado;
+    /// <summary>O pedido ainda não saiu para o servidor, então pode ser excluído (rascunho, na fila ou recusado).</summary>
+    public bool PodeExcluir => _pedido.EstaEmRascunho || _pedido.EstaFechado || _pedido.EstaRecusado;
+
+    /// <summary>O pedido está na fila de envio.</summary>
+    public bool NaFila => _pedido.EstaFechado;
+
+    /// <summary>O pedido está sendo enviado agora.</summary>
+    public bool EstaEnviando => _pedido.EstaEnviando;
+
+    /// <summary>O servidor aceitou o pedido.</summary>
+    public bool EstaEnviado => _pedido.EstaEnviado;
+
+    /// <summary>O servidor recusou o pedido.</summary>
+    public bool EstaRecusado => _pedido.EstaRecusado;
+
+    /// <summary>O texto de apoio do pedido na fila.</summary>
+    public string TextoDoPedidoFechado => "Na fila de envio. O pedido sai sozinho quando houver conexão.";
+
+    /// <summary>O texto de apoio do pedido que está sendo enviado.</summary>
+    public string TextoDoPedidoEnviando => "Enviando este pedido ao servidor. Aguarde um instante.";
+
+    /// <summary>O pedido não está em nenhuma situação que esta versão conheça.</summary>
+    public bool EmOutraSituacao => !(_pedido.EstaEmRascunho || _pedido.EstaFechado || _pedido.EstaEnviando || _pedido.EstaEnviado || _pedido.EstaRecusado);
+
+    /// <summary>O resultado que o servidor deu ao pedido enviado: "Pedido aceito.", "Aceito, aguardando estoque." e as demais frases.</summary>
+    public string TextoDoResultadoDoEnvio => _estadoDoEnvio is { } estado ? TextosDoEnvio.ResultadoDoServidor(estado.ServidorStatus, estado.ServidorMotivoBloqueio) : string.Empty;
+
+    /// <summary>"Número do pedido no servidor: 1001".</summary>
+    public string TextoDoNumeroNoServidor => _estadoDoEnvio?.ServidorPedidoId is { } numero ? $"Número do pedido no servidor: {numero.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : string.Empty;
+
+    /// <summary>"Enviado em 30/11/2026 12:01", na hora do computador.</summary>
+    public string TextoDaDataDoEnvio => _estadoDoEnvio?.EnviadoEm is { } enviadoEm
+        ? "Enviado em " + TimeZoneInfo.ConvertTime(enviadoEm, _modulo.Relogio.LocalTimeZone).ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+        : string.Empty;
+
+    /// <summary>"Total calculado pelo servidor: R$ 200,00" (se o servidor devolveu o total).</summary>
+    public string TextoDoTotalDoServidor => _estadoDoEnvio?.ServidorTotal is { } total ? "Total calculado pelo servidor: R$ " + Formatacao.Moeda(total) : string.Empty;
+
+    /// <summary>O servidor devolveu o total do pedido enviado.</summary>
+    public bool TemTotalDoServidor => TextoDoTotalDoServidor.Length > 0;
+
+    /// <summary>O motivo da recusa, em português, como o servidor disse.</summary>
+    public string TextoDaRecusa => _estadoDoEnvio?.RecusaMensagem is { Length: > 0 } mensagem ? mensagem : "O servidor recusou este pedido.";
+
+    /// <summary>Os campos da recusa, uma linha por mensagem ("Item 2, preço: ...").</summary>
+    public IReadOnlyList<string> LinhasDaRecusa => _estadoDoEnvio is { } estado ? TextosDoEnvio.LinhasDosErros(estado.RecusaErros) : [];
+
+    /// <summary>A recusa trouxe campos.</summary>
+    public bool TemLinhasDaRecusa => LinhasDaRecusa.Count > 0;
+
+    /// <summary>"Mínimo R$ 80,00, preço de tabela R$ 100,00, preço informado R$ 79,00." na recusa de preço abaixo do mínimo.</summary>
+    public string TextoDoPrecoDaRecusa
+    {
+        get
+        {
+            if (_estadoDoEnvio is not { } estado || (estado.RecusaPrecoMinimo is null && estado.RecusaPrecoFinal is null))
+            {
+                return string.Empty;
+            }
+
+            decimal? informado = estado.IndiceDoItemRecusado is { } indice && indice >= 0 && indice < _pedido.Itens.Count ? _pedido.Itens[indice].PrecoUnitario : null;
+
+            return TextosDoEnvio.TextoDoPreco(estado.RecusaPrecoMinimo, estado.RecusaPrecoFinal, informado);
+        }
+    }
+
+    /// <summary>A recusa trouxe os preços.</summary>
+    public bool TemPrecoDaRecusa => TextoDoPrecoDaRecusa.Length > 0;
+
+    /// <summary>O aviso do rascunho que veio de uma recusa: o motivo da última recusa fica à vista até o pedido ser fechado de novo.</summary>
+    public string TextoDaRecusaAnterior => _estadoDoEnvio?.RecusaMensagem is { Length: > 0 } mensagem ? $"O servidor recusou este pedido: {mensagem} Corrija e feche de novo." : string.Empty;
+
+    /// <summary>Mostra o aviso da recusa anterior (rascunho reaberto depois de uma recusa).</summary>
+    public bool MostrarRecusaAnterior => _pedido.EstaEmRascunho && TextoDaRecusaAnterior.Length > 0;
+
+    /// <summary>Mostra o aviso de que a última tentativa de envio falhou e o pedido espera a próxima (pedido na fila).</summary>
+    public bool MostrarUltimoErroDoEnvio => _pedido.EstaFechado && !string.IsNullOrWhiteSpace(_estadoDoEnvio?.UltimoErro);
+
+    /// <summary>O motivo da última tentativa que não deu certo e quando ela se repete.</summary>
+    public string TextoDoUltimoErroDoEnvio
+    {
+        get
+        {
+            if (_estadoDoEnvio is not { UltimoErro: { Length: > 0 } erro } estado)
+            {
+                return string.Empty;
+            }
+
+            var agora = _modulo.Relogio.GetUtcNow();
+
+            return estado.ProximaTentativaEm is { } quando && quando > agora
+                ? $"A última tentativa não deu certo: {erro.TrimEnd('.')}. Nova tentativa em {TextosDoEnvio.Espera(quando - agora)}."
+                : $"A última tentativa não deu certo: {erro}";
+        }
+    }
 
     /// <summary>O texto de apoio do total.</summary>
     public string TextoDeApoioDoTotal => "O valor final é calculado pelo servidor ao enviar.";
@@ -253,7 +348,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     /// <summary>Os problemas que impedem fechar o pedido.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TemProblemas), nameof(SemProblemas), nameof(TextoDosProblemas))]
+    [NotifyPropertyChangedFor(nameof(TemProblemas), nameof(SemProblemas), nameof(MostrarPedidoPronto), nameof(TextoDosProblemas))]
     public partial IReadOnlyList<ItemDeProblema> Problemas { get; set; } = [];
 
     /// <summary>O painel de busca de cliente está aberto.</summary>
@@ -302,6 +397,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     /// <summary>Nenhum problema: o pedido pode ser fechado.</summary>
     public bool SemProblemas => Problemas.Count == 0;
+
+    /// <summary>Mostra "Nenhum ponto pendente": só um rascunho sem problemas (pedido na fila, enviado ou recusado não se fecha de novo).</summary>
+    public bool MostrarPedidoPronto => SemProblemas && Editavel;
 
     /// <summary>O título da lista de problemas.</summary>
     public string TextoDosProblemas => Problemas.Count == 1 ? "Falta 1 ponto para fechar o pedido" : $"Faltam {Problemas.Count} pontos para fechar o pedido";
@@ -530,7 +628,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         _analise.Agendar(Montar());
     }
 
-    /// <summary>Reabre o pedido fechado para editar de novo.</summary>
+    /// <summary>Reabre o pedido que está na fila para editar de novo.</summary>
     /// <returns>Conclui quando terminou.</returns>
     [RelayCommand]
     public async Task ReabrirAsync()
@@ -540,17 +638,69 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return;
         }
 
+        await ReabrirOuCorrigirAsync("Pedido reaberto");
+    }
+
+    /// <summary>Corrige o pedido que o servidor recusou: volta a rascunho (o mesmo pedido) com o motivo da recusa à vista.</summary>
+    /// <returns>Conclui quando terminou.</returns>
+    [RelayCommand]
+    public async Task CorrigirAsync()
+    {
+        if (!_pedido.EstaRecusado || _encerrado)
+        {
+            return;
+        }
+
+        await ReabrirOuCorrigirAsync("Pedido reaberto para correção");
+    }
+
+    /// <summary>
+    /// Lê de novo a situação do pedido no banco local e o que a fila de envio guarda dele (o pedido na fila que acabou de ser enviado, por exemplo).
+    /// Não mexe no que a pessoa está digitando: um pedido em rascunho não muda por causa da fila.
+    /// </summary>
+    public void AtualizarEnvio()
+    {
+        if (_encerrado || !_persistido || Editavel)
+        {
+            return;
+        }
+
+        PedidoLocal? atual;
+        try
+        {
+            atual = _modulo.Repositorio.Obter(_pedido.Id);
+        }
+        catch (SqliteException)
+        {
+            return;
+        }
+
+        if (atual is null)
+        {
+            return;
+        }
+
+        _pedido = _pedido with { Situacao = atual.Situacao, FechadoEm = atual.FechadoEm, AtualizadoEm = atual.AtualizadoEm };
+        NotificarSituacao();
+    }
+
+    private async Task ReabrirOuCorrigirAsync(string estadoDoSalvamento)
+    {
         var reaberto = await Task.Run(() => _modulo.Repositorio.Reabrir(_pedido.Id));
         if (reaberto is null)
         {
-            MensagemDeErro = "Não foi possível reabrir o pedido.";
+            AtualizarEnvio();
+            MensagemDeErro = _pedido.EstaEnviando || _pedido.EstaEnviado
+                ? "O pedido já saiu para o servidor e não pode ser reaberto."
+                : "Não foi possível reabrir o pedido.";
 
             return;
         }
 
         _pedido = _pedido with { Situacao = reaberto.Situacao, FechadoEm = null, AtualizadoEm = reaberto.AtualizadoEm };
+        MensagemDeErro = string.Empty;
         MensagemDeFechamento = string.Empty;
-        EstadoDoSalvamento = "Pedido reaberto";
+        EstadoDoSalvamento = estadoDoSalvamento;
         NotificarSituacao();
         _analise.Agendar(Montar());
     }
@@ -560,7 +710,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     [RelayCommand]
     public async Task ExcluirAsync()
     {
-        if (_encerrado)
+        if (_encerrado || !PodeExcluir)
         {
             return;
         }
@@ -578,9 +728,13 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         await _trava.WaitAsync();
         try
         {
-            if (_persistido)
+            if (_persistido && !await Task.Run(() => _modulo.Repositorio.Excluir(_pedido.Id)))
             {
-                await Task.Run(() => _modulo.Repositorio.Excluir(_pedido.Id));
+                // O pedido já saiu para o servidor (enviando ou enviado) enquanto a pessoa decidia: não é mais dela para apagar.
+                AtualizarEnvio();
+                MensagemDeErro = "O pedido já saiu para o servidor e não pode ser excluído.";
+
+                return;
             }
 
             _encerrado = true;
@@ -956,14 +1110,32 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(SemItens));
     }
 
+    private void CarregarEstadoDoEnvio()
+    {
+        try
+        {
+            _estadoDoEnvio = _persistido ? _modulo.Fila.Obter(_pedido.Id) : null;
+        }
+        catch (SqliteException)
+        {
+            _estadoDoEnvio = null;
+        }
+    }
+
     private void NotificarSituacao()
     {
-        OnPropertyChanged(nameof(Titulo));
-        OnPropertyChanged(nameof(SituacaoTexto));
-        OnPropertyChanged(nameof(Editavel));
-        OnPropertyChanged(nameof(SomenteLeitura));
-        OnPropertyChanged(nameof(PodeReabrir));
-        OnPropertyChanged(nameof(EmOutraSituacao));
+        CarregarEstadoDoEnvio();
+        foreach (var nome in new[]
+        {
+            nameof(Titulo), nameof(SituacaoTexto), nameof(Editavel), nameof(SomenteLeitura), nameof(PodeReabrir), nameof(PodeCorrigir), nameof(PodeExcluir),
+            nameof(NaFila), nameof(EstaEnviando), nameof(EstaEnviado), nameof(EstaRecusado), nameof(EmOutraSituacao), nameof(TextoDoResultadoDoEnvio),
+            nameof(TextoDoNumeroNoServidor), nameof(TextoDaDataDoEnvio), nameof(TextoDoTotalDoServidor), nameof(TemTotalDoServidor), nameof(TextoDaRecusa),
+            nameof(LinhasDaRecusa), nameof(TemLinhasDaRecusa), nameof(TextoDoPrecoDaRecusa), nameof(TemPrecoDaRecusa), nameof(TextoDaRecusaAnterior),
+            nameof(MostrarRecusaAnterior), nameof(MostrarPedidoPronto), nameof(MostrarUltimoErroDoEnvio), nameof(TextoDoUltimoErroDoEnvio),
+        })
+        {
+            OnPropertyChanged(nome);
+        }
     }
 
     private void AoChegarAAnalise(ResultadoDaValidacao resultado, PedidoLocal entrada)

@@ -190,6 +190,15 @@
     <Setter Property="Height" Value="4" />
   </Style>
 
+  <!-- Situacao do pedido na lista: o recusado em vermelho da marca, o enviado em negrito; os demais com a cor normal. -->
+  <Style Selector="TextBlock.recusado">
+    <Setter Property="Foreground" Value="{StaticResource Marca.Erro}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.enviado">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <!-- Tabela de precos: cabecalho em texto secundario, linhas separadas por borda fina. -->
   <Style Selector="Border.linha-de-tabela">
     <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />

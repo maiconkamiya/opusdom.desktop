@@ -66,6 +66,9 @@ internal sealed class PedidoNoServidor
 /// <summary>O que o servidor falso faz com a próxima requisição de envio.</summary>
 internal abstract record AcaoDoServidor
 {
+    /// <summary>O servidor faz o que faria normalmente (cria o pedido ou reconhece o que já criou); serve para "pular" uma vez no roteiro.</summary>
+    public sealed record Normal : AcaoDoServidor;
+
     /// <summary>Sem rede: a requisição não chega ao servidor.</summary>
     public sealed record QuedaAntes : AcaoDoServidor;
 
@@ -170,6 +173,8 @@ internal sealed class ServidorDePedidosFalso
                     throw new TaskCanceledException("Tempo esgotado simulado.");
                 case AcaoDoServidor.Responder forcada:
                     return Resposta(forcada.Status, forcada.Json, forcada.Cabecalhos ?? []);
+                case AcaoDoServidor.Normal:
+                    break;
                 case AcaoDoServidor.QuedaDepoisDeCriar:
                     Processar(requisicao);
 

@@ -40,12 +40,13 @@
         <ListBox Name="ListaDeLinhasDePedidos" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Selecionado}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="pd:ItemDePedido">
-              <Grid ColumnDefinitions="*,170,140,150">
+              <Grid ColumnDefinitions="*,300,130,140">
                 <StackPanel Grid.Column="0" Spacing="2">
                   <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
                   <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding SituacaoTexto}" />
+                <TextBlock Grid.Column="1" Name="SituacaoDaLinhaDePedido" VerticalAlignment="Center" Text="{Binding SituacaoTexto}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding SituacaoTexto}" Classes.recusado="{Binding Recusado}" Classes.enviado="{Binding Enviado}" Margin="0,0,12,0" />
                 <TextBlock Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0" Text="{Binding TotalTexto}" />
                 <TextBlock Grid.Column="3" Classes="secundario" VerticalAlignment="Center" Text="{Binding DataTexto}" />
               </Grid>

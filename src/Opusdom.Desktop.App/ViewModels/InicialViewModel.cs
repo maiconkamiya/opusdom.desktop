@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,6 +24,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     private readonly MonitorDeConexao _monitor;
     private readonly CadastrosLocais _cadastros;
     private readonly PedidosLocais _pedidosLocais;
+    private readonly EnvioDePedidos _envioDePedidos;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action _aoEntrarDeNovo;
     private readonly Action<Action> _naInterface;
@@ -32,6 +34,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <param name="monitor">O monitor de conexão.</param>
     /// <param name="cadastros">Os cadastros locais e a sincronização.</param>
     /// <param name="pedidos">O módulo Pedido de venda (pedidos locais).</param>
+    /// <param name="envio">O envio dos pedidos fechados (enviador e agendador).</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="aoEntrarDeNovo">O que fazer ao tocar em "Entrar" na faixa de sessão vencida (reabre o login sem apagar nada).</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
@@ -40,6 +43,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         MonitorDeConexao monitor,
         CadastrosLocais cadastros,
         PedidosLocais pedidos,
+        EnvioDePedidos envio,
         IServicoDeDialogos dialogos,
         Action aoEntrarDeNovo,
         Action<Action>? naInterface = null)
@@ -48,6 +52,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(monitor);
         ArgumentNullException.ThrowIfNull(cadastros);
         ArgumentNullException.ThrowIfNull(pedidos);
+        ArgumentNullException.ThrowIfNull(envio);
         ArgumentNullException.ThrowIfNull(dialogos);
         ArgumentNullException.ThrowIfNull(aoEntrarDeNovo);
 
@@ -55,11 +60,13 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         _monitor = monitor;
         _cadastros = cadastros;
         _pedidosLocais = pedidos;
+        _envioDePedidos = envio;
         _dialogos = dialogos;
         _aoEntrarDeNovo = aoEntrarDeNovo;
         _naInterface = naInterface ?? (acao => acao());
         Sincronizacao = new SincronizacaoViewModel(cadastros, sessao, monitor, _naInterface);
-        Pedidos = new PedidosViewModel(pedidos, Sincronizacao, dialogos);
+        Envio = new EnvioViewModel(envio, sessao, monitor, _naInterface);
+        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos);
         Clientes = new ClientesViewModel(cadastros.Catalogo, Sincronizacao);
         Produtos = new ProdutosViewModel(cadastros.Catalogo, cadastros.Precos, Sincronizacao);
         Secao = Pedidos;
@@ -69,6 +76,9 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
 
     /// <summary>O estado dos dados e o botão "Sincronizar agora".</summary>
     public SincronizacaoViewModel Sincronizacao { get; }
+
+    /// <summary>O estado do envio: "N pedidos na fila", "Enviar agora" e o andamento do ciclo.</summary>
+    public EnvioViewModel Envio { get; }
 
     /// <summary>A tela de Pedidos (lista e editor).</summary>
     public PedidosViewModel Pedidos { get; }
@@ -131,28 +141,97 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <summary>O texto do rodapé: <c>OpusDom Desktop v0.1.0</c>.</summary>
     public string TextoDoRodape => InformacoesDoProduto.TextoDoRodape;
 
-    /// <summary>Pede confirmação e sai: apaga o banco e o cofre e volta ao login.</summary>
+    /// <summary>
+    /// Sai da conta: apaga o banco e o cofre e volta ao login. Com pedidos na fila e conexão, o diálogo oferece "Enviar agora e sair" (envia e só sai se a
+    /// fila esvaziou e o servidor não recusou nenhum; senão volta ao diálogo com o aviso) e "Sair mesmo assim". Sem fila ou sem conexão, pede só a
+    /// confirmação, avisando quantos pedidos ainda não enviados serão apagados.
+    /// </summary>
     /// <returns>Conclui quando saiu ou quando o usuário desistiu.</returns>
     [RelayCommand]
     public async Task SairAsync()
     {
         // O que o editor ainda não gravou entra na contagem: o aviso diz quantos pedidos o "Sair" vai apagar.
         await Pedidos.GravarPendenteAsync();
-        var naoEnviados = Pedidos.ContarNaoEnviados();
-        var confirmou = await _dialogos.ConfirmarAsync(TextoDaConfirmacaoDeSair(naoEnviados), "Sair", "Cancelar");
-        if (!confirmou)
+        string? aviso = null;
+        while (true)
         {
-            return;
+            var naoEnviados = Pedidos.ContarNaoEnviados();
+            var naFila = Envio.LerAFila();
+            if (naFila > 0 && Envio.MotivoDeNaoEnviar.Length == 0)
+            {
+                var escolha = await _dialogos.EscolherAsync(TextoDoDialogoDeSair(naFila, naoEnviados, aviso), [TextoDeEnviarEIr, TextoDeSairMesmoAssim], "Cancelar");
+                if (escolha == 1)
+                {
+                    break;
+                }
+
+                if (escolha != 0)
+                {
+                    return;
+                }
+
+                var resultado = await Envio.EnviarAgoraEEsperarAsync();
+                aviso = AvisoDoEnvioAntesDeSair(resultado);
+                if (aviso is null)
+                {
+                    break;
+                }
+
+                continue;
+            }
+
+            // O aviso da tentativa de "Enviar agora e sair" que não terminou limpa (um pedido recusado, por exemplo) vai junto da confirmação.
+            var pergunta = TextoDaConfirmacaoDeSair(naoEnviados);
+            if (!await _dialogos.ConfirmarAsync(aviso is null ? pergunta : aviso + " " + pergunta, "Sair", "Cancelar"))
+            {
+                return;
+            }
+
+            break;
         }
 
         // Para os ciclos e o salvamento do editor antes de apagar o banco: nada grava num arquivo que está sendo removido.
         Pedidos.Descartar();
         await _cadastros.Agendamento.PararAsync();
+        await _envioDePedidos.Agendamento.PararAsync();
         await _sessao.SairAsync();
     }
 
+    /// <summary>O texto do botão que envia a fila e sai.</summary>
+    public const string TextoDeEnviarEIr = "Enviar agora e sair";
+
+    /// <summary>O texto do botão que sai sem enviar.</summary>
+    public const string TextoDeSairMesmoAssim = "Sair mesmo assim";
+
+    /// <summary>A pergunta do diálogo de "Sair" quando há pedidos na fila e conexão.</summary>
+    /// <param name="naFila">Quantos pedidos esperam para sair.</param>
+    /// <param name="naoEnviados">Quantos pedidos o servidor ainda não aceitou (rascunhos, na fila e recusados): os que "Sair mesmo assim" apaga.</param>
+    /// <param name="aviso">O motivo de a tentativa anterior de enviar e sair não ter saído; <c>null</c> na primeira vez.</param>
+    /// <returns>O texto da pergunta.</returns>
+    public static string TextoDoDialogoDeSair(int naFila, int naoEnviados, string? aviso)
+    {
+        var partes = new List<string>();
+        if (!string.IsNullOrWhiteSpace(aviso))
+        {
+            partes.Add(aviso);
+        }
+
+        partes.Add(naFila == 1 ? "Há 1 pedido na fila de envio." : $"Há {Formatacao.Inteiro(naFila)} pedidos na fila de envio.");
+        partes.Add("\"Enviar agora e sair\" leva os pedidos ao servidor antes de sair.");
+        partes.Add(naoEnviados == 1
+            ? "\"Sair mesmo assim\" apaga esse pedido deste computador sem enviar."
+            : $"\"Sair mesmo assim\" apaga os {Formatacao.Inteiro(naoEnviados)} pedidos que ainda não foram enviados deste computador, sem enviar.");
+
+        if (naoEnviados > naFila)
+        {
+            partes.Add("Os rascunhos e os pedidos recusados, que não saem sozinhos, são apagados nas duas opções.");
+        }
+
+        return string.Join(" ", partes);
+    }
+
     /// <summary>A pergunta do diálogo de "Sair": avisa quantos pedidos ainda não enviados serão apagados deste computador.</summary>
-    /// <param name="naoEnviados">Quantos pedidos (rascunhos e fechados) ainda não foram enviados.</param>
+    /// <param name="naoEnviados">Quantos pedidos (rascunhos, na fila, enviando e recusados) o servidor ainda não aceitou.</param>
     /// <returns>O texto da pergunta.</returns>
     public static string TextoDaConfirmacaoDeSair(int naoEnviados) => naoEnviados switch
     {
@@ -160,6 +239,31 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         1 => "Há 1 pedido que ainda não foi enviado. Sair apaga esse pedido deste computador. Continuar?",
         _ => $"Há {naoEnviados} pedidos que ainda não foram enviados. Sair apaga esses pedidos deste computador. Continuar?",
     };
+
+    /// <summary>
+    /// O aviso para o diálogo quando "Enviar agora e sair" não esvaziou a fila ou o servidor recusou algum pedido; <c>null</c> se pode sair.
+    /// </summary>
+    /// <param name="resultado">O resultado do ciclo.</param>
+    /// <returns>O aviso, ou <c>null</c>.</returns>
+    private string? AvisoDoEnvioAntesDeSair(ResultadoDoEnvio resultado)
+    {
+        if (resultado.Recusados > 0)
+        {
+            return resultado.Recusados == 1
+                ? "O servidor recusou 1 pedido, e ele seria apagado ao sair."
+                : $"O servidor recusou {resultado.Recusados} pedidos, e eles seriam apagados ao sair.";
+        }
+
+        var restam = Envio.LerAFila();
+        if (restam == 0)
+        {
+            return null;
+        }
+
+        var motivo = resultado.Mensagem is { Length: > 0 } mensagem ? " " + mensagem : string.Empty;
+
+        return (restam == 1 ? "1 pedido continua na fila." : $"{restam} pedidos continuam na fila.") + motivo;
+    }
 
     /// <summary>Abre a lista de pedidos.</summary>
     [RelayCommand]
@@ -181,6 +285,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Pedidos.Dispose();
+        Envio.Dispose();
         Clientes.Dispose();
         Produtos.Dispose();
         Sincronizacao.Dispose();
