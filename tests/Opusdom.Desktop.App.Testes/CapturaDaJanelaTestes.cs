@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 using Avalonia.Controls;
@@ -25,8 +26,8 @@ public sealed class FatoComCapturaAttribute : FactAttribute
 }
 
 /// <summary>
-/// As capturas de tela da A0: <c>a0-login.png</c> (a tela de login preenchida com dados fictícios) e <c>a0-inicial.png</c> (a tela inicial da usuária
-/// "Ana Souza" na "Loja Demonstração", conectada).
+/// As capturas de tela: <c>a0-login.png</c> (a tela de login preenchida com dados fictícios), <c>a0-inicial.png</c> (a tela inicial da usuária
+/// "Ana Souza" na "Loja Demonstração", conectada) e, da A1, <c>a1-clientes.png</c> e <c>a1-produtos.png</c> (as telas com os cadastros fictícios baixados).
 /// COMO RODAR (a pasta tem de ser um caminho absoluto: o teste roda dentro da pasta de saída do build):
 /// <c>OPUSDOM_DESKTOP_CAPTURAS_DIR=$PWD/docs/capturas dotnet test tests/Opusdom.Desktop.App.Testes -c Release --filter CapturaDaJanelaTestes</c>.
 /// </summary>
@@ -77,6 +78,50 @@ public sealed class CapturaDaJanelaTestes
             AuxiliarDeInterface.Assentar();
 
             janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a0-inicial.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tela_de_clientes()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+            janela.Width = 1100;
+            janela.Height = 720;
+            janela.Achar<ListBox>("ListaDeClientes").SelectedIndex = 0;
+            AuxiliarDeInterface.Assentar();
+            Assert.NotNull(inicial.Clientes.Detalhe);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a1-clientes.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tela_de_produtos()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+            janela.Width = 1100;
+            janela.Height = 720;
+            janela.Achar<Button>("BotaoNavegacaoProdutos").Command!.Execute(null);
+            AuxiliarDeInterface.Assentar();
+            janela.Achar<ListBox>("ListaDeProdutos").SelectedItem = inicial.Produtos.Resultados.First(item => item.Titulo.StartsWith("Café", StringComparison.Ordinal));
+            AuxiliarDeInterface.Assentar();
+            Assert.NotNull(inicial.Produtos.Detalhe);
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a1-produtos.png"), PngBitmapEncoderOptions.Default);
             janela.Close();
         });
     }

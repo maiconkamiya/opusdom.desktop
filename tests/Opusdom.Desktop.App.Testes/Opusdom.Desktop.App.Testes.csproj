@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- O servidor simulado, o cofre em memoria e o ambiente do Core, os mesmos dos testes do Core (tipos internos de teste). -->
     <Compile Include="..\Opusdom.Desktop.Core.Testes\Apoio.cs" Link="Apoio.cs" />
+    <Compile Include="..\Opusdom.Desktop.Core.Testes\ServidorFalso.cs" Link="ServidorFalso.cs" />
+    <Compile Include="..\Opusdom.Desktop.Core.Testes\ApoioDeCadastros.cs" Link="ApoioDeCadastros.cs" />
   </ItemGroup>
 
   <ItemGroup>

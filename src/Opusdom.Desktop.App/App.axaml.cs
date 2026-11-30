@@ -31,7 +31,7 @@ public sealed class App : Application
 
                 JanelaPrincipal? janela = null;
                 var dialogos = new ServicoDeDialogos(() => janela);
-                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
+                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
                 janela = new JanelaPrincipal(viewModel);
                 desktop.MainWindow = janela;
                 janela.Opened += async (_, _) => await viewModel.IniciarAsync();

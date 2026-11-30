@@ -68,7 +68,7 @@ public sealed class JanelaPrincipalTestes
     }
 
     [Fact]
-    public async Task Login_valido_leva_a_tela_inicial_com_empresa_usuario_conectado_e_o_estado_vazio_honesto()
+    public async Task Login_valido_leva_a_tela_inicial_com_empresa_usuario_conectado_e_a_navegacao_so_com_o_que_existe()
     {
         await SessaoDeInterface.Rodar(async () =>
         {
@@ -81,7 +81,10 @@ public sealed class JanelaPrincipalTestes
             Assert.Equal("Loja Demonstração", janela.Achar<TextBlock>("NomeDaEmpresa").Text);
             Assert.Equal("Ana Souza", janela.Achar<TextBlock>("NomeDoUsuario").Text);
             Assert.Equal("Conectado", janela.Achar<TextBlock>("TextoDaConexao").Text);
-            Assert.Equal("O módulo Pedido de venda chega nas próximas versões.", janela.Achar<TextBlock>("TextoDoEstadoVazio").Text);
+            Assert.True(janela.Achar<Button>("BotaoNavegacaoClientes").IsEffectivelyVisible);
+            Assert.True(janela.Achar<Button>("BotaoNavegacaoProdutos").IsEffectivelyVisible);
+            Assert.True(janela.Achar<Button>("BotaoSincronizarAgora").IsEffectivelyVisible);
+            Assert.False(janela.Existe<Button>("BotaoNavegacaoPedidos"));
             Assert.True(janela.Achar<Button>("BotaoSair").IsEffectivelyVisible);
             Assert.False(janela.Achar<Border>("FaixaSemConexao").IsEffectivelyVisible);
             Assert.False(janela.Achar<Border>("FaixaDeSessaoVencida").IsEffectivelyVisible);

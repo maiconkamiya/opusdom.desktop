@@ -1,25 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             xmlns:v="using:Opusdom.Desktop.App.Views"
              x:Class="Opusdom.Desktop.App.Views.InicialView"
              x:DataType="vm:InicialViewModel">
 
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:ClientesViewModel">
+      <v:ClientesView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ProdutosViewModel">
+      <v:ProdutosView />
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
   <DockPanel>
 
-    <!-- Cabecalho: empresa e usuario, indicador de conexao e Sair. -->
+    <!-- Cabecalho: empresa e usuario, estado dos dados com "Sincronizar agora", indicador de conexao e Sair. -->
     <Border DockPanel.Dock="Top" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,0,1" Padding="24,14">
-      <Grid ColumnDefinitions="*,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <StackPanel Grid.Column="0" Spacing="2">
           <TextBlock Name="NomeDaEmpresa" Classes="subtitulo" Text="{Binding EmpresaNome}" />
           <TextBlock Name="NomeDoUsuario" Classes="secundario" Text="{Binding UsuarioNome}" />
         </StackPanel>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,24,0">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="0,0,24,0" DataContext="{Binding Sincronizacao}"
+                    x:DataType="vm:SincronizacaoViewModel">
+          <TextBlock Name="TextoDoStatusDosDados" Classes="secundario" VerticalAlignment="Center" Text="{Binding TextoDoStatus}" />
+          <Button Name="BotaoSincronizarAgora" Command="{Binding SincronizarAgoraCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icone" Data="{StaticResource Icone.Sincronizar}" />
+              <TextBlock Text="Sincronizar agora" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,24,0">
           <Ellipse Name="BolinhaDaConexao" Classes="conexao" Classes.conectado="{Binding EstaConectado}" Classes.semconexao="{Binding EstaSemConexao}" />
           <TextBlock Name="TextoDaConexao" Text="{Binding TextoDaConexao}" VerticalAlignment="Center" />
         </StackPanel>
 
-        <Button Name="BotaoSair" Grid.Column="2" Command="{Binding SairCommand}">
+        <Button Name="BotaoSair" Grid.Column="3" Command="{Binding SairCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Path Classes="icone" Data="{StaticResource Icone.Sair}" />
             <TextBlock Text="Sair" VerticalAlignment="Center" />
@@ -27,6 +48,11 @@
         </Button>
       </Grid>
     </Border>
+
+    <!-- Barra fina de progresso: so aparece enquanto um ciclo de sincronizacao roda. -->
+    <ProgressBar Name="BarraDeProgressoDaSincronizacao" DockPanel.Dock="Top" Minimum="0" Maximum="100" DataContext="{Binding Sincronizacao}"
+                 x:DataType="vm:SincronizacaoViewModel" IsVisible="{Binding ProgressoVisivel}" IsIndeterminate="{Binding ProgressoIndeterminado}"
+                 Value="{Binding ValorDoProgresso}" />
 
     <!-- Faixas de aviso (aparecem so quando precisam). -->
     <StackPanel DockPanel.Dock="Top">
@@ -46,11 +72,44 @@
           <Button Name="BotaoEntrarDeNovo" Grid.Column="1" Classes="principal" Content="Entrar" Command="{Binding EntrarDeNovoCommand}" />
         </Grid>
       </Border>
+
+      <Border Name="FaixaDeDivergencia" Classes="faixa" DataContext="{Binding Sincronizacao}" x:DataType="vm:SincronizacaoViewModel"
+              IsVisible="{Binding MostrarAvisoDeDivergencia}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+          <TextBlock Name="TextoDaFaixaDeDivergencia" Text="{Binding TextoDoAvisoDeDivergencia}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+
+      <Border Name="FaixaDeMensagemDaSincronizacao" Classes="faixa" DataContext="{Binding Sincronizacao}" x:DataType="vm:SincronizacaoViewModel"
+              IsVisible="{Binding MostrarMensagemDaSincronizacao}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+          <TextBlock Name="TextoDaMensagemDaSincronizacao" Text="{Binding MensagemDaSincronizacao}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
     </StackPanel>
 
-    <!-- Corpo: estado vazio honesto, sem botoes que ainda nao existem. -->
-    <TextBlock Name="TextoDoEstadoVazio" Classes="secundario" FontSize="16" TextWrapping="Wrap" TextAlignment="Center"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Text="{Binding TextoDoEstadoVazio}" />
+    <!-- Navegacao lateral estreita: so as secoes que existem. -->
+    <Border DockPanel.Dock="Left" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,1,0" Padding="8,12">
+      <StackPanel Spacing="6">
+        <Button Name="BotaoNavegacaoClientes" Classes="nav" Classes.ativo="{Binding NaSecaoClientes}" Command="{Binding IrParaClientesCommand}">
+          <StackPanel Spacing="4">
+            <Path Classes="icone" Data="{StaticResource Icone.Clientes}" HorizontalAlignment="Center" />
+            <TextBlock Text="Clientes" FontSize="12" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BotaoNavegacaoProdutos" Classes="nav" Classes.ativo="{Binding NaSecaoProdutos}" Command="{Binding IrParaProdutosCommand}">
+          <StackPanel Spacing="4">
+            <Path Classes="icone" Data="{StaticResource Icone.Produtos}" HorizontalAlignment="Center" />
+            <TextBlock Text="Produtos" FontSize="12" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <!-- Corpo: a secao aberta. -->
+    <ContentControl Name="AreaDaSecao" Content="{Binding Secao}" />
 
   </DockPanel>
 

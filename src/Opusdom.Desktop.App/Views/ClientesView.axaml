@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             x:Class="Opusdom.Desktop.App.Views.ClientesView"
+             x:DataType="vm:ClientesViewModel">
+
+  <Grid>
+
+    <!-- Antes da primeira carga: nada para listar ainda, entao o estado vazio explica o que acontece. -->
+    <StackPanel Name="EstadoDaPrimeiraCargaDeClientes" IsVisible="{Binding MostrarEstadoDaPrimeiraCarga}" Spacing="12" Width="360"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock Name="TextoDaPrimeiraCargaDeClientes" Classes="secundario" FontSize="16" TextWrapping="Wrap" TextAlignment="Center"
+                 Text="{Binding TextoDaPrimeiraCarga}" />
+      <ProgressBar Name="BarraDaPrimeiraCargaDeClientes" Minimum="0" Maximum="100" IsVisible="{Binding PrimeiraCargaComProgresso}"
+                   IsIndeterminate="{Binding ProgressoIndeterminado}" Value="{Binding ValorDoProgresso}" />
+    </StackPanel>
+
+    <Grid Name="ConteudoDeClientes" ColumnDefinitions="400,*" IsVisible="{Binding !MostrarEstadoDaPrimeiraCarga}">
+
+      <!-- Coluna da lista: busca, total e as linhas (a lista e virtualizada, so desenha o que aparece). -->
+      <Border Grid.Column="0" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,1,0" Padding="16,16,8,16">
+        <DockPanel>
+          <TextBox Name="CampoDeBuscaDeClientes" DockPanel.Dock="Top" Text="{Binding TextoDaBusca}"
+                   PlaceholderText="Buscar por nome, documento ou código" />
+          <TextBlock Name="TextoDoTotalDeClientes" DockPanel.Dock="Top" Classes="secundario" FontSize="12" Margin="2,10,0,8" Text="{Binding TextoDoTotal}" />
+          <TextBlock Name="MensagemDeErroDeClientes" DockPanel.Dock="Top" Classes="erro" Margin="2,0,0,8" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
+          <Button Name="BotaoMostrarMaisClientes" DockPanel.Dock="Bottom" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Content="Mostrar mais" Command="{Binding MostrarMaisCommand}" IsVisible="{Binding PodeMostrarMais}" />
+          <TextBlock Name="TextoDeNenhumClienteEncontrado" DockPanel.Dock="Top" Classes="secundario" Margin="2,8,0,0" TextWrapping="Wrap"
+                     Text="{Binding TextoDeNenhumResultado}" IsVisible="{Binding NenhumResultado}" />
+          <ListBox Name="ListaDeClientes" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Selecionado}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ItemDeCliente">
+                <StackPanel Spacing="2">
+                  <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Coluna do detalhe. -->
+      <Grid Grid.Column="1">
+        <TextBlock Name="TextoSemClienteSelecionado" Classes="secundario" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="Selecione um cliente para ver os detalhes." IsVisible="{Binding SemDetalhe}" />
+
+        <ScrollViewer Name="DetalheDoCliente" IsVisible="{Binding TemDetalhe}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="28,24" Spacing="20" DataContext="{Binding Detalhe}" x:DataType="vm:DetalheDoClienteViewModel">
+
+            <StackPanel Spacing="4">
+              <TextBlock Name="NomeDoClienteSelecionado" Classes="titulo" TextWrapping="Wrap" Text="{Binding Nome}" />
+              <TextBlock Name="FantasiaDoClienteSelecionado" Classes="secundario" Text="{Binding NomeFantasia}" IsVisible="{Binding TemNomeFantasia}" />
+              <TextBlock Classes="secundario" Text="{Binding Situacao}" />
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Campos}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CampoDeDetalhe">
+                  <Grid ColumnDefinitions="220,*" Margin="0,0,0,8">
+                    <TextBlock Classes="secundario" Text="{Binding Rotulo}" />
+                    <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Valor}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Spacing="10">
+              <TextBlock Classes="subtitulo" Text="Endereços" />
+              <TextBlock Name="TextoSemEnderecos" Classes="secundario" Text="Nenhum endereço cadastrado." IsVisible="{Binding SemEnderecos}" />
+              <ItemsControl ItemsSource="{Binding Enderecos}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:EnderecoFormatado">
+                    <Border Classes="cartao" Padding="14,10" Margin="0,0,0,8">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Linha1}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Linha2}" TextWrapping="Wrap" />
+                        <TextBlock Classes="secundario" Text="{Binding Linha3}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+    </Grid>
+  </Grid>
+
+</UserControl>
