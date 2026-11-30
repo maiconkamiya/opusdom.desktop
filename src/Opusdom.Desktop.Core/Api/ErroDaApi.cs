@@ -12,15 +12,20 @@ namespace Opusdom.Desktop.Core.Api;
 /// <param name="Codigo">O campo <c>codigo</c> da resposta (identifica o erro para o app), se houver.</param>
 /// <param name="Erros">Os erros por campo (<c>errors</c> do Laravel); vazio se não houver.</param>
 /// <param name="EsperarPor">O <c>Retry-After</c> da resposta, se houver.</param>
+/// <param name="Extras">Os demais campos de texto ou número da resposta (por exemplo, <c>preco_minimo</c> e <c>preco_final</c> do preço abaixo do mínimo), em texto.</param>
 public sealed record ErroDaApi(
     int Status,
     string Mensagem,
     string? Codigo = null,
     IReadOnlyDictionary<string, IReadOnlyList<string>>? Erros = null,
-    TimeSpan? EsperarPor = null)
+    TimeSpan? EsperarPor = null,
+    IReadOnlyDictionary<string, string>? Extras = null)
 {
     /// <summary>Os erros por campo, nunca nulo.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ErrosPorCampo { get; } = Erros ?? new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>Os campos extras da resposta, nunca nulo.</summary>
+    public IReadOnlyDictionary<string, string> CamposExtras { get; } = Extras ?? new Dictionary<string, string>();
 
     /// <summary>O texto curto do erro, sem dado nenhum além do código e da mensagem.</summary>
     /// <returns>Por exemplo, <c>422: As credenciais não conferem.</c></returns>

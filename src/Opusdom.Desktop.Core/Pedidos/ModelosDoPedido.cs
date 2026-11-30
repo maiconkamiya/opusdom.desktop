@@ -6,23 +6,35 @@ namespace Opusdom.Desktop.Core.Pedidos;
 
 /// <summary>
 /// As situações de um pedido neste computador. A coluna é texto livre no banco: o código nunca quebra com um valor que não conhece (as fases
-/// seguintes acrescentam situações, como "enviando" e "enviado"), e o pedido de situação desconhecida é tratado como somente leitura.
+/// seguintes acrescentam situações), e o pedido de situação desconhecida é tratado como somente leitura.
 /// </summary>
 public static class SituacaoDoPedido
 {
     /// <summary>Em montagem: editável e salvo sozinho.</summary>
     public const string Rascunho = "rascunho";
 
-    /// <summary>Pronto para enviar: somente leitura, mas pode ser reaberto enquanto não foi enviado.</summary>
+    /// <summary>Na fila de envio: somente leitura, mas pode ser reaberto enquanto não foi enviado.</summary>
     public const string Fechado = "fechado";
+
+    /// <summary>Uma chamada ao servidor está em curso (ou o app caiu no meio dela): somente leitura, sem reabrir nem excluir.</summary>
+    public const string Enviando = "enviando";
+
+    /// <summary>O servidor respondeu com sucesso: somente leitura, para sempre.</summary>
+    public const string Enviado = "enviado";
+
+    /// <summary>O servidor recusou o pedido: sai da fila e só volta se o vendedor corrigir (reabrir).</summary>
+    public const string Recusado = "recusado";
 
     /// <summary>O texto da situação para o usuário.</summary>
     /// <param name="situacao">O valor gravado no banco.</param>
-    /// <returns>"Rascunho", "Fechado" ou, para um valor desconhecido, o próprio valor com a primeira letra maiúscula.</returns>
+    /// <returns>"Rascunho", "Na fila", "Enviando", "Enviado", "Recusado" ou, para um valor desconhecido, o próprio valor com a primeira letra maiúscula.</returns>
     public static string Texto(string situacao) => situacao switch
     {
         Rascunho => "Rascunho",
-        Fechado => "Fechado",
+        Fechado => "Na fila",
+        Enviando => "Enviando",
+        Enviado => "Enviado",
+        Recusado => "Recusado",
         { Length: > 0 } outra => char.ToUpperInvariant(outra[0]) + outra[1..],
         _ => string.Empty,
     };
@@ -117,8 +129,17 @@ public sealed record PedidoLocal(
     /// <summary>O pedido está em rascunho (a única situação editável).</summary>
     public bool EstaEmRascunho => Situacao == SituacaoDoPedido.Rascunho;
 
-    /// <summary>O pedido está fechado, pronto para enviar.</summary>
+    /// <summary>O pedido está fechado, na fila de envio.</summary>
     public bool EstaFechado => Situacao == SituacaoDoPedido.Fechado;
+
+    /// <summary>O pedido está sendo enviado.</summary>
+    public bool EstaEnviando => Situacao == SituacaoDoPedido.Enviando;
+
+    /// <summary>O servidor aceitou o pedido.</summary>
+    public bool EstaEnviado => Situacao == SituacaoDoPedido.Enviado;
+
+    /// <summary>O servidor recusou o pedido.</summary>
+    public bool EstaRecusado => Situacao == SituacaoDoPedido.Recusado;
 
     /// <summary>
     /// Nada foi preenchido além de um padrão (a empresa única e a região do cliente não contam): um rascunho assim não vale a pena guardar.
@@ -144,6 +165,9 @@ public sealed record PedidoLocal(
 /// <param name="TotalEstimado">O total estimado (sem imposto).</param>
 /// <param name="AtualizadoEm">Quando foi salvo pela última vez (UTC).</param>
 /// <param name="FechadoEm">Quando foi fechado (UTC), se foi.</param>
+/// <param name="ProximaTentativaEm">Quando o envio tenta de novo (UTC), se o pedido está na fila esperando.</param>
+/// <param name="ServidorStatus">O status que o servidor deu ao pedido enviado (<c>montado</c>, <c>pendente</c>, <c>bloqueado</c>, <c>orcamento</c>...).</param>
+/// <param name="ServidorMotivoBloqueio">O motivo do bloqueio de crédito, se o pedido foi aceito bloqueado.</param>
 public sealed record ResumoDoPedido(
     Guid Id,
     int NumeroLocal,
@@ -154,7 +178,10 @@ public sealed record ResumoDoPedido(
     int QuantidadeDeItens,
     decimal TotalEstimado,
     DateTimeOffset AtualizadoEm,
-    DateTimeOffset? FechadoEm);
+    DateTimeOffset? FechadoEm,
+    DateTimeOffset? ProximaTentativaEm = null,
+    string? ServidorStatus = null,
+    string? ServidorMotivoBloqueio = null);
 
 /// <summary>Um problema que impede fechar o pedido: o campo (<c>Cabecalho.Cliente</c>, <c>Itens[2].PrecoUnitario</c>) e o texto em português.</summary>
 /// <param name="Campo">O campo, no formato <c>Cabecalho.X</c>, <c>Itens</c> ou <c>Itens[i].X</c> (o índice começa em 0).</param>

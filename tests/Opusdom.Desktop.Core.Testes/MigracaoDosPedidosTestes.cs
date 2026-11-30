@@ -60,12 +60,12 @@ public sealed class MigracaoDosPedidosTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(3, atual.VersaoDoEsquema());
+        Assert.Equal(4, atual.VersaoDoEsquema());
         Assert.Equal("http://192.168.0.10:8000", atual.LerConfiguracao("servidor_url"));
         Assert.Equal(1, Contar(atual, "sessao"));
         Assert.Equal(1, Contar(atual, "regioes"));
         Assert.Equal(1, Contar(atual, "clientes"));
-        Assert.Equal(3, Contar(atual, "esquema_versao"));
+        Assert.Equal(4, Contar(atual, "esquema_versao"));
         Assert.Equal(0, Contar(atual, "pedidos_locais"));
         Assert.Equal(0, Contar(atual, "pedido_itens_locais"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
@@ -127,7 +127,7 @@ public sealed class MigracaoDosPedidosTestes
         using (var conexao = banco.CriarConexao())
         using (var comando = conexao.CreateCommand())
         {
-            comando.CommandText = $"INSERT INTO pedidos_locais (id, numero_local, situacao, criado_em, atualizado_em) VALUES ('{id}', 7, 'enviando', '2026-11-30T12:00:00.0000000Z', '2026-11-30T12:00:00.0000000Z');";
+            comando.CommandText = $"INSERT INTO pedidos_locais (id, numero_local, situacao, criado_em, atualizado_em) VALUES ('{id}', 7, 'em_analise', '2026-11-30T12:00:00.0000000Z', '2026-11-30T12:00:00.0000000Z');";
             comando.ExecuteNonQuery();
         }
 
@@ -137,9 +137,9 @@ public sealed class MigracaoDosPedidosTestes
         var pedido = repositorio.Obter(id);
 
         Assert.NotNull(pedido);
-        Assert.Equal("enviando", pedido.Situacao);
+        Assert.Equal("em_analise", pedido.Situacao);
         Assert.False(pedido.EstaEmRascunho);
-        Assert.Equal("Enviando", SituacaoDoPedido.Texto(pedido.Situacao));
+        Assert.Equal("Em_analise", SituacaoDoPedido.Texto(pedido.Situacao));
         Assert.Single(repositorio.Listar());
         Assert.Throws<InvalidOperationException>(() => repositorio.Salvar(pedido));
         Assert.False(repositorio.Excluir(id));

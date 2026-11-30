@@ -15,7 +15,8 @@ namespace Opusdom.Desktop.Core.Pedidos;
 /// Os pedidos de venda deste computador no banco local: criar, salvar (cabeçalho e itens numa transação), listar com busca, excluir, fechar e reabrir.
 /// Valores monetários ficam como texto decimal no banco e viram <see cref="decimal"/> aqui (nunca <c>double</c>). Cada operação abre a sua própria
 /// conexão, então a classe pode ser usada de várias threads. Salvar aceita pedido incompleto (rascunho); quem fecha passa pelo
-/// <see cref="ValidadorDoPedido"/>.
+/// <see cref="ValidadorDoPedido"/>. Fechar, reabrir e excluir avisam os ouvintes (<see cref="PedidoFechado"/> e <see cref="FilaAlterada"/>) para a fila de
+/// envio reagir; o envio em si fica no <see cref="FilaDeEnvio"/> e no <see cref="EnviadorDePedidos"/>.
 /// </summary>
 public sealed class RepositorioDePedidos
 {
@@ -39,6 +40,12 @@ public sealed class RepositorioDePedidos
         _validador = validador;
         _relogio = relogio ?? TimeProvider.System;
     }
+
+    /// <summary>Disparado depois que um pedido foi fechado (entrou na fila de envio). Pode vir de qualquer thread; o ouvinte não deve demorar.</summary>
+    public event Action<Guid>? PedidoFechado;
+
+    /// <summary>Disparado depois que um pedido entrou na fila, saiu dela (reaberto ou excluído) ou mudou de situação por aqui. Pode vir de qualquer thread.</summary>
+    public event Action? FilaAlterada;
 
     /// <summary>
     /// Devolve um rascunho vazio com um UUID novo. O pedido <b>ainda não está no banco</b>: ele entra no primeiro <see cref="Salvar"/>, e só então ganha o
@@ -193,7 +200,7 @@ public sealed class RepositorioDePedidos
         comando.CommandText =
             $"""
             SELECT p.id, p.numero_local, p.situacao, p.orcamento, c.nome, COALESCE(NULLIF(e.nome_fantasia, ''), e.razao_social),
-                   p.frete, p.desconto, p.atualizado_em, p.fechado_em
+                   p.frete, p.desconto, p.atualizado_em, p.fechado_em, p.proxima_tentativa_em, p.servidor_status, p.servidor_motivo_bloqueio
             FROM pedidos_locais p
             LEFT JOIN clientes c ON c.id = p.cliente_id
             LEFT JOIN empresas e ON e.id = p.empresa_id
@@ -209,7 +216,7 @@ public sealed class RepositorioDePedidos
         comando.Parameters.AddWithValue("$limite", Math.Max(0, limite));
         comando.Parameters.AddWithValue("$deslocamento", Math.Max(0, deslocamento));
 
-        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado)>();
+        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo)>();
         using (var leitor = comando.ExecuteReader())
         {
             while (leitor.Read())
@@ -224,7 +231,10 @@ public sealed class RepositorioDePedidos
                     LerDecimal(leitor.GetString(6)),
                     LerDecimal(leitor.GetString(7)),
                     LerInstante(leitor.GetString(8)),
-                    leitor.IsDBNull(9) ? null : LerInstante(leitor.GetString(9))));
+                    leitor.IsDBNull(9) ? null : LerInstante(leitor.GetString(9)),
+                    leitor.IsDBNull(10) ? null : LerInstante(leitor.GetString(10)),
+                    leitor.IsDBNull(11) ? null : leitor.GetString(11),
+                    leitor.IsDBNull(12) ? null : leitor.GetString(12)));
             }
         }
 
@@ -237,7 +247,7 @@ public sealed class RepositorioDePedidos
                 var itens = itensPorPedido.TryGetValue(linha.Id, out var doPedido) ? doPedido : [];
                 var totais = CalculoDoPedido.Totais(itens, linha.Frete, linha.Desconto);
 
-                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado);
+                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo);
             }),
         ];
     }
@@ -261,22 +271,35 @@ public sealed class RepositorioDePedidos
         return Convert.ToInt32(comando.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Exclui o pedido e os itens dele. Só rascunho e fechado se excluem; um pedido em outra situação fica como está.</summary>
+    /// <summary>
+    /// Exclui o pedido e os itens dele. Só rascunho, fechado (na fila) e recusado se excluem; um pedido enviando ou enviado (e qualquer situação que
+    /// esta versão não conhece) fica como está.
+    /// </summary>
     /// <param name="id">O UUID do pedido.</param>
     /// <returns><c>true</c> se excluiu.</returns>
     public bool Excluir(Guid id)
     {
-        using var conexao = _banco.CriarConexao();
-        using var comando = conexao.CreateCommand();
-        comando.CommandText = "DELETE FROM pedidos_locais WHERE id = $id AND situacao IN ('rascunho', 'fechado');";
-        comando.Parameters.AddWithValue("$id", TextoDoId(id));
+        bool excluiu;
+        using (var conexao = _banco.CriarConexao())
+        using (var comando = conexao.CreateCommand())
+        {
+            comando.CommandText = "DELETE FROM pedidos_locais WHERE id = $id AND situacao IN ('rascunho', 'fechado', 'recusado');";
+            comando.Parameters.AddWithValue("$id", TextoDoId(id));
+            excluiu = comando.ExecuteNonQuery() > 0;
+        }
 
-        return comando.ExecuteNonQuery() > 0;
+        if (excluiu)
+        {
+            FilaAlterada?.Invoke();
+        }
+
+        return excluiu;
     }
 
     /// <summary>
-    /// Fecha o pedido (pronto para enviar): confere as regras e, se não há problema, grava a situação "fechado" e o instante do fechamento (UTC), que
-    /// vira o <c>criado_offline_em</c> do envio. Com problema, nada muda e o resultado traz a lista.
+    /// Fecha o pedido (entra na fila de envio): confere as regras e, se não há problema, grava a situação "fechado", o instante do fechamento (UTC), que
+    /// vira o <c>criado_offline_em</c> do envio, e uma <b>chave de idempotência nova</b> (o corpo muda quando o vendedor corrige e fecha de novo; a mesma
+    /// chave vale para todas as tentativas deste fechamento). Com problema, nada muda e o resultado traz a lista.
     /// </summary>
     /// <param name="id">O UUID do pedido.</param>
     /// <returns>O resultado do fechamento.</returns>
@@ -303,27 +326,48 @@ public sealed class RepositorioDePedidos
         using (var conexao = _banco.CriarConexao())
         using (var comando = conexao.CreateCommand())
         {
-            comando.CommandText = "UPDATE pedidos_locais SET situacao = 'fechado', fechado_em = $agora, atualizado_em = $agora WHERE id = $id AND situacao = 'rascunho';";
+            comando.CommandText =
+                """
+                UPDATE pedidos_locais
+                SET situacao = 'fechado', fechado_em = $agora, atualizado_em = $agora, chave_idempotencia = $chave, tentativas = 0, proxima_tentativa_em = NULL,
+                    ultimo_erro = NULL, recusa_mensagem = NULL
+                WHERE id = $id AND situacao = 'rascunho';
+                """;
             comando.Parameters.AddWithValue("$id", TextoDoId(id));
             comando.Parameters.AddWithValue("$agora", agora);
+            comando.Parameters.AddWithValue("$chave", Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture));
             if (comando.ExecuteNonQuery() == 0)
             {
                 return new ResultadoDoFechamento(false, [new ProblemaDoPedido("Cabecalho", "O pedido mudou enquanto era fechado. Tente de novo.")], Obter(id));
             }
         }
 
-        return new ResultadoDoFechamento(true, [], Obter(id));
+        var fechado = Obter(id);
+        FilaAlterada?.Invoke();
+        PedidoFechado?.Invoke(id);
+
+        return new ResultadoDoFechamento(true, [], fechado);
     }
 
-    /// <summary>Reabre um pedido fechado (volta a rascunho, sem a data de fechamento). Só vale enquanto o pedido não foi enviado.</summary>
+    /// <summary>
+    /// Reabre um pedido fechado (na fila) ou recusado: volta a rascunho, <b>com o mesmo UUID</b>, sem a data de fechamento. No pedido recusado, o
+    /// código, os erros e os preços da recusa são apagados, mas o texto da última recusa (<c>recusa_mensagem</c>) fica para o editor mostrar até o
+    /// vendedor fechar de novo. Pedido enviando ou enviado não reabre.
+    /// </summary>
     /// <param name="id">O UUID do pedido.</param>
-    /// <returns>O pedido reaberto, ou <c>null</c> se ele não existe ou não está fechado.</returns>
+    /// <returns>O pedido reaberto, ou <c>null</c> se ele não existe ou não está fechado nem recusado.</returns>
     public PedidoLocal? Reabrir(Guid id)
     {
         using (var conexao = _banco.CriarConexao())
         using (var comando = conexao.CreateCommand())
         {
-            comando.CommandText = "UPDATE pedidos_locais SET situacao = 'rascunho', fechado_em = NULL, atualizado_em = $agora WHERE id = $id AND situacao = 'fechado';";
+            comando.CommandText =
+                """
+                UPDATE pedidos_locais
+                SET situacao = 'rascunho', fechado_em = NULL, atualizado_em = $agora, tentativas = 0, proxima_tentativa_em = NULL, ultimo_erro = NULL,
+                    recusa_codigo = NULL, recusa_erros_json = NULL, recusa_preco_minimo = NULL, recusa_preco_final = NULL
+                WHERE id = $id AND situacao IN ('fechado', 'recusado');
+                """;
             comando.Parameters.AddWithValue("$id", TextoDoId(id));
             comando.Parameters.AddWithValue("$agora", TextoDoInstante(_relogio.GetUtcNow()));
             if (comando.ExecuteNonQuery() == 0)
@@ -332,19 +376,20 @@ public sealed class RepositorioDePedidos
             }
         }
 
+        FilaAlterada?.Invoke();
+
         return Obter(id);
     }
 
     /// <summary>
-    /// Quantos pedidos ainda não foram enviados (rascunhos e fechados): os que o "Sair" apaga deste computador. As situações de envio chegam na
-    /// próxima fase e passam a contar aqui conforme o caso.
+    /// Quantos pedidos o servidor ainda não aceitou (rascunhos, na fila, enviando e recusados): os que o "Sair" apaga deste computador.
     /// </summary>
     /// <returns>A contagem.</returns>
     public int ContarNaoEnviados()
     {
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
-        comando.CommandText = "SELECT COUNT(*) FROM pedidos_locais WHERE situacao IN ('rascunho', 'fechado');";
+        comando.CommandText = "SELECT COUNT(*) FROM pedidos_locais WHERE situacao IN ('rascunho', 'fechado', 'enviando', 'recusado');";
 
         return Convert.ToInt32(comando.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
