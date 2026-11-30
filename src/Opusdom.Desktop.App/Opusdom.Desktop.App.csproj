@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OpusDom Desktop (Avalonia): janela, telas e tema. A versao vem do Directory.Build.props (fonte unica). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Opusdom.Desktop.App</RootNamespace>
+    <AssemblyName>OpusDomDesktop</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!--
+      CA1822: as propriedades de texto dos ViewModels sao membros de instancia de proposito, porque o binding compilado do XAML so
+      alcanca o DataContext, nunca um membro estatico.
+    -->
+    <NoWarn>$(NoWarn);CA1822</NoWarn>
+    <!--
+      AVLN3001: as janelas e os dialogos recebem o view model (ou o texto) no construtor e so sao criados por codigo, nunca pelo carregador
+      de XAML em tempo de execucao, entao nao precisam de construtor publico sem parametros.
+    -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Opusdom.Desktop.App.Testes" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Opusdom.Desktop.Core\Opusdom.Desktop.Core.csproj" />
+  </ItemGroup>
+
+</Project>

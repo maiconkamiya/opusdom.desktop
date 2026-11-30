@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             x:Class="Opusdom.Desktop.App.Views.LoginView"
+             x:DataType="vm:LoginViewModel">
+
+  <!-- Enter envia (primeira etapa: Entrar; segunda: Confirmar). O TextBox de uma linha nao consome o Enter, que sobe ate aqui. -->
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Enter" Command="{Binding EnviarCommand}" />
+  </UserControl.KeyBindings>
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <Border Classes="cartao" Width="420" Padding="32" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="16">
+
+        <StackPanel Spacing="4">
+          <TextBlock Name="TituloDoLogin" Classes="titulo" Text="{Binding Titulo}" />
+          <TextBlock Name="InstrucaoDoLogin" Classes="secundario" TextWrapping="Wrap" Text="{Binding Instrucao}" />
+        </StackPanel>
+
+        <!-- Primeira etapa. -->
+        <StackPanel Spacing="12" IsVisible="{Binding PrimeiraEtapa}">
+          <StackPanel>
+            <TextBlock Classes="rotulo" Text="Empresa" />
+            <TextBox Name="CampoEmpresa" Text="{Binding Empresa}" PlaceholderText="Código da empresa" IsEnabled="{Binding !Enviando}" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="rotulo" Text="E-mail" />
+            <TextBox Name="CampoEmail" Text="{Binding Email}" PlaceholderText="voce@empresa.com.br" IsEnabled="{Binding !Enviando}" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="rotulo" Text="Senha" />
+            <TextBox Name="CampoSenha" Text="{Binding Senha}" PasswordChar="●" IsEnabled="{Binding !Enviando}" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Segunda etapa (verificacao em duas etapas). -->
+        <StackPanel IsVisible="{Binding SegundaEtapa}">
+          <TextBlock Classes="rotulo" Text="Código de verificação" />
+          <TextBox Name="CampoCodigo" Text="{Binding Codigo}" PlaceholderText="000000" IsEnabled="{Binding !Enviando}" />
+        </StackPanel>
+
+        <TextBlock Name="MensagemDeErroDoLogin" Classes="erro" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
+
+        <Button Name="BotaoEnviar" Classes="principal" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                Command="{Binding EnviarCommand}" Content="{Binding TextoDoBotao}" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button Name="BotaoVoltarDaSegundaEtapa" Classes="link" Grid.Column="0" Content="Voltar"
+                  Command="{Binding VoltarParaCredenciaisCommand}" IsVisible="{Binding SegundaEtapa}" />
+          <Button Name="BotaoCancelarLogin" Classes="link" Grid.Column="0" Content="Cancelar"
+                  Command="{Binding CancelarCommand}" IsVisible="{Binding PodeCancelar}" />
+          <Button Name="BotaoServidor" Classes="link" Grid.Column="2" Content="Servidor" Command="{Binding EditarServidorCommand}" />
+        </Grid>
+
+        <TextBlock Name="TextoDoServidor" Classes="secundario" FontSize="12" HorizontalAlignment="Center" Text="{Binding ServidorAtual}" />
+
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+
+</UserControl>

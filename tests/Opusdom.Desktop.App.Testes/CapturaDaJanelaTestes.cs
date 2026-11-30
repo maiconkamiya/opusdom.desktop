@@ -1,0 +1,83 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+
+using Opusdom.Desktop.Core.Testes;
+
+using Xunit;
+
+namespace Opusdom.Desktop.App.Testes;
+
+/// <summary>Um teste que só gera arquivos quando <c>OPUSDOM_DESKTOP_CAPTURAS_DIR</c> aponta uma pasta; sem ela é PULADO, dito, nunca "passou" sem ter rodado.</summary>
+public sealed class FatoComCapturaAttribute : FactAttribute
+{
+    public FatoComCapturaAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(CapturaDaJanelaTestes.PastaDeSaida))
+        {
+            Skip = $"Gera a captura de tela só quando {CapturaDaJanelaTestes.VariavelDaPasta} aponta uma pasta.";
+        }
+    }
+}
+
+/// <summary>
+/// As capturas de tela da A0: <c>a0-login.png</c> (a tela de login preenchida com dados fictícios) e <c>a0-inicial.png</c> (a tela inicial da usuária
+/// "Ana Souza" na "Loja Demonstração", conectada).
+/// COMO RODAR (a pasta tem de ser um caminho absoluto: o teste roda dentro da pasta de saída do build):
+/// <c>OPUSDOM_DESKTOP_CAPTURAS_DIR=$PWD/docs/capturas dotnet test tests/Opusdom.Desktop.App.Testes -c Release --filter CapturaDaJanelaTestes</c>.
+/// </summary>
+public sealed class CapturaDaJanelaTestes
+{
+    /// <summary>O nome da variável de ambiente com a pasta de saída.</summary>
+    public const string VariavelDaPasta = "OPUSDOM_DESKTOP_CAPTURAS_DIR";
+
+    public static string? PastaDeSaida => Environment.GetEnvironmentVariable(VariavelDaPasta);
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tela_de_login()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(() =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = ambiente.Abrir();
+            janela.Width = 1100;
+            janela.Height = 720;
+            janela.Achar<TextBox>("CampoEmpresa").Text = "loja-demo";
+            janela.Achar<TextBox>("CampoEmail").Text = "ana@demonstracao.test";
+            janela.Achar<TextBox>("CampoSenha").Text = "senha-ficticia";
+            AuxiliarDeInterface.Assentar();
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a0-login.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tela_inicial()
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Nucleo.ConfigurarLoginNormal();
+            await ambiente.Nucleo.EntrarComoAnaAsync();
+            var janela = ambiente.Abrir();
+            janela.Width = 1100;
+            janela.Height = 720;
+            await janela.ViewModelDaJanela.IniciarAsync();
+            AuxiliarDeInterface.Assentar();
+
+            janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a0-inicial.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+}

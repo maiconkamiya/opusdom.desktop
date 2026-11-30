@@ -1,0 +1,22 @@
+<Project>
+
+  <!--
+    Propriedades comuns a todos os projetos do OpusDom Desktop.
+
+    FONTE UNICA DA VERSAO: a propriedade Version abaixo. O rodape, o Sobre e o User-Agent derivam dela (AssemblyInformationalVersion).
+    Nao repetir a versao em nenhum .csproj. Regra de subida: CLAUDE.md, secao "Versao e CHANGELOG".
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>0.1.0</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+  </PropertyGroup>
+
+</Project>

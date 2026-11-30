@@ -1,0 +1,21 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Icones do OpusDom Desktop, desenhados para este app: traco unico de 1,5 px, grade de 20 x 20, pontas e juncoes arredondadas.
+    Usados com <Path Classes="icone" Data="{StaticResource Icone.Sair}" /> (o estilo "icone" define traco e tamanho).
+  -->
+
+  <!-- Porta aberta com a seta saindo. -->
+  <StreamGeometry x:Key="Icone.Sair">M8.5,3.5 L4.5,3.5 L4.5,16.5 L8.5,16.5 M7.5,10 L16,10 M13,7 L16,10 L13,13</StreamGeometry>
+
+  <!-- Triangulo com exclamacao. -->
+  <StreamGeometry x:Key="Icone.Aviso">M10,3.5 L17,16 L3,16 Z M10,8 L10,11.5 M10,13.7 L10,13.8</StreamGeometry>
+
+  <!-- Dois servidores empilhados. -->
+  <StreamGeometry x:Key="Icone.Servidor">M3.5,4.5 L16.5,4.5 L16.5,8.5 L3.5,8.5 Z M3.5,11.5 L16.5,11.5 L16.5,15.5 L3.5,15.5 Z M6,6.5 L6.1,6.5 M6,13.5 L6.1,13.5</StreamGeometry>
+
+  <!-- Seta que volta. -->
+  <StreamGeometry x:Key="Icone.Voltar">M16.5,10 L4,10 M8.5,5.5 L4,10 L8.5,14.5</StreamGeometry>
+
+</ResourceDictionary>

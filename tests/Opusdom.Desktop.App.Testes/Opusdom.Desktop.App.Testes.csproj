@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Opusdom.Desktop.App.Testes</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- O servidor simulado, o cofre em memoria e o ambiente do Core, os mesmos dos testes do Core (tipos internos de teste). -->
+    <Compile Include="..\Opusdom.Desktop.Core.Testes\Apoio.cs" Link="Apoio.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Opusdom.Desktop.App\Opusdom.Desktop.App.csproj" />
+  </ItemGroup>
+
+</Project>
