@@ -43,12 +43,12 @@ public sealed class MigracaoDosCadastrosTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(4, atual.VersaoDoEsquema());
+        Assert.Equal(5, atual.VersaoDoEsquema());
         Assert.Equal("http://192.168.0.10:8000", atual.LerConfiguracao("servidor_url"));
         Assert.Equal(1, Contar(atual, "sessao"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
         Assert.Equal(0, Contar(atual, "clientes"));
-        Assert.Equal(4, Contar(atual, "esquema_versao"));
+        Assert.Equal(5, Contar(atual, "esquema_versao"));
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using Opusdom.Desktop.Core.Dados;
 
 namespace Opusdom.Desktop.Core.Pedidos;
 
-/// <summary>O módulo Pedido de venda ligado ao banco local e aos cadastros: o repositório de pedidos, o validador e a fila de envio no banco.</summary>
+/// <summary>O módulo Pedido de venda ligado ao banco local e aos cadastros: o repositório de pedidos, o validador, a fila de envio e o acompanhamento dos enviados no banco.</summary>
 public sealed class PedidosLocais
 {
     /// <summary>Liga o módulo ao banco e à consulta de cadastros e preços.</summary>
@@ -25,6 +25,7 @@ public sealed class PedidosLocais
         Validador = new ValidadorDoPedido(catalogo, precos, Relogio);
         Repositorio = new RepositorioDePedidos(banco, Validador, Relogio);
         Fila = new FilaDeEnvio(banco);
+        Acompanhamento = new RepositorioDoAcompanhamento(banco);
     }
 
     /// <summary>O relógio do módulo.</summary>
@@ -44,4 +45,7 @@ public sealed class PedidosLocais
 
     /// <summary>A fila de envio no banco local (estado de envio, recusa e resposta do servidor de cada pedido).</summary>
     public FilaDeEnvio Fila { get; }
+
+    /// <summary>O que o acompanhamento guarda dos pedidos enviados (status mais novo, mudança não vista, pedido não encontrado).</summary>
+    public RepositorioDoAcompanhamento Acompanhamento { get; }
 }

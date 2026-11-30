@@ -50,6 +50,7 @@ internal sealed record RequisicaoRegistrada(string Metodo, string Caminho, IRead
 internal sealed class ManipuladorSimulado : HttpMessageHandler
 {
     private readonly Dictionary<string, Func<RequisicaoRegistrada, CancellationToken, Task<HttpResponseMessage>>> _rotas = new(StringComparer.Ordinal);
+    private readonly List<(string Metodo, string Prefixo, Func<RequisicaoRegistrada, CancellationToken, Task<HttpResponseMessage>> Acao)> _rotasPorPrefixo = [];
 
     public List<RequisicaoRegistrada> Requisicoes { get; } = [];
 
@@ -61,6 +62,10 @@ internal sealed class ManipuladorSimulado : HttpMessageHandler
 
     public void Responder(string metodo, string caminho, Func<RequisicaoRegistrada, CancellationToken, Task<HttpResponseMessage>> acao) =>
         _rotas[Chave(metodo, caminho)] = acao;
+
+    /// <summary>Responde a qualquer caminho que comece com o prefixo (rotas com id no meio, como <c>/pedidos-venda/1001</c>). A rota exata, se houver, vence.</summary>
+    public void ResponderPorPrefixo(string metodo, string prefixo, Func<RequisicaoRegistrada, CancellationToken, Task<HttpResponseMessage>> acao) =>
+        _rotasPorPrefixo.Add((metodo, prefixo, acao));
 
     public int Quantidade(string metodo, string caminho) => Requisicoes.FindAll(r => r.Metodo == metodo && r.Caminho == caminho).Count;
 
@@ -98,6 +103,14 @@ internal sealed class ManipuladorSimulado : HttpMessageHandler
         if (_rotas.TryGetValue(Chave(registro.Metodo, registro.Caminho), out var acao))
         {
             return await acao(registro, cancellationToken);
+        }
+
+        foreach (var (metodo, prefixo, porPrefixo) in _rotasPorPrefixo)
+        {
+            if (metodo == registro.Metodo && registro.Caminho.StartsWith(prefixo, StringComparison.Ordinal))
+            {
+                return await porPrefixo(registro, cancellationToken);
+            }
         }
 
         return Resposta(HttpStatusCode.NotFound, "{\"message\":\"No query results.\"}");

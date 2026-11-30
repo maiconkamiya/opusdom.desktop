@@ -39,7 +39,8 @@ public sealed class FilaDeEnvio
         comando.CommandText =
             """
             SELECT chave_idempotencia, tentativas, proxima_tentativa_em, ultimo_erro, enviado_em, servidor_pedido_id, servidor_status, servidor_motivo_bloqueio,
-                   servidor_total, recusa_codigo, recusa_mensagem, recusa_erros_json, recusa_preco_minimo, recusa_preco_final
+                   servidor_total, recusa_codigo, recusa_mensagem, recusa_erros_json, recusa_preco_minimo, recusa_preco_final,
+                   servidor_status_anterior, servidor_status_mudou_em, servidor_status_atualizado_em, servidor_nao_encontrado, servidor_status_visto
             FROM pedidos_locais WHERE id = $id;
             """;
         comando.Parameters.AddWithValue("$id", TextoDoId(id));
@@ -63,7 +64,12 @@ public sealed class FilaDeEnvio
             TextoOuNulo(leitor, 10),
             LerErros(TextoOuNulo(leitor, 11)),
             DecimalOuNulo(leitor, 12),
-            DecimalOuNulo(leitor, 13));
+            DecimalOuNulo(leitor, 13),
+            TextoOuNulo(leitor, 14),
+            InstanteOuNulo(leitor, 15),
+            InstanteOuNulo(leitor, 16),
+            leitor.GetInt64(17) != 0,
+            leitor.GetInt64(18) != 0);
     }
 
     /// <summary>Quantos pedidos estão na fila: os fechados (esperando a vez) e os que estão sendo enviados.</summary>

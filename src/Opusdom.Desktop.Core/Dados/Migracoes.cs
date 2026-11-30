@@ -202,5 +202,17 @@ public static class Migracoes
                                            || substr('89ab', abs(random()) % 4 + 1, 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6)))
             WHERE situacao = 'fechado' AND chave_idempotencia IS NULL;
             """),
+        new(
+            5,
+            "acompanhamento dos pedidos enviados (A4): status anterior, quando mudou, ultima consulta, nao encontrado e mudanca ainda nao vista",
+            """
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_status_anterior TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_status_mudou_em TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_status_atualizado_em TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_nao_encontrado INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE pedidos_locais ADD COLUMN servidor_status_visto INTEGER NOT NULL DEFAULT 1;
+
+            CREATE INDEX IF NOT EXISTS ix_pedidos_locais_acompanhamento ON pedidos_locais (situacao, servidor_status_atualizado_em);
+            """),
     ];
 }

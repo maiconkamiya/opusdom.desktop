@@ -124,6 +124,8 @@ public static class TextosDoEnvio
             StatusDoServidor.Pendente => "Pendente por falta de saldo",
             StatusDoServidor.Bloqueado => string.IsNullOrEmpty(motivo) ? "Bloqueado" : $"Bloqueado: {motivo}",
             StatusDoServidor.Orcamento => "Orçamento",
+            StatusDoServidor.Concluido => "Concluído",
+            StatusDoServidor.Cancelado => "Cancelado",
             { Length: > 0 } outro => char.ToUpperInvariant(outro[0]) + outro[1..],
             _ => string.Empty,
         };
@@ -145,6 +147,8 @@ public static class TextosDoEnvio
                 ? "Aceito, mas bloqueado. A área de crédito precisa liberar."
                 : $"Aceito, mas bloqueado: {motivo}. A área de crédito precisa liberar.",
             StatusDoServidor.Orcamento => "Registrado como orçamento.",
+            StatusDoServidor.Concluido => "Pedido concluído.",
+            StatusDoServidor.Cancelado => "Pedido cancelado no servidor.",
             _ => "Pedido aceito pelo servidor.",
         };
     }
@@ -169,7 +173,7 @@ public static class TextosDoEnvio
             : $"{Math.Ceiling(espera.TotalHours).ToString("0", CultureInfo.InvariantCulture)} h";
     }
 
-    private static string Normalizar(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant();
+    private static string Normalizar(string? status) => StatusDoServidor.Normalizar(status);
 
     private static string Limpar(string? motivo) => (motivo ?? string.Empty).Trim().TrimEnd('.').Trim();
 }
