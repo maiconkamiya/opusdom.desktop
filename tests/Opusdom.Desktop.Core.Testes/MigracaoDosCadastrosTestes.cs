@@ -129,12 +129,12 @@ public sealed class MigracaoDosCadastrosTestes
         using var ambiente = await AmbienteDeCadastros.CriarAsync();
         await ambiente.Sincronizador.SincronizarAsync();
 
-        var bytes = File.ReadAllBytes(ambiente.Nucleo.Banco.CaminhoDoArquivo);
+        var bytes = LeituraDeArquivoDoBanco.LerBytes(ambiente.Nucleo.Banco.CaminhoDoArquivo);
         var textos = System.Text.Encoding.Latin1.GetString(bytes);
         var wal = ambiente.Nucleo.Banco.CaminhoDoArquivo + "-wal";
         if (File.Exists(wal))
         {
-            textos += System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(wal));
+            textos += System.Text.Encoding.Latin1.GetString(LeituraDeArquivoDoBanco.LerBytes(wal));
         }
 
         Assert.DoesNotContain(Ambiente.TokenDeTeste, textos, StringComparison.Ordinal);

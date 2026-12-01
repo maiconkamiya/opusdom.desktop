@@ -628,7 +628,7 @@ public sealed class SincronizadorDeCadastrosTestes
 
         Assert.DoesNotContain(Ambiente.TokenDeTeste, resultado.Mensagem ?? string.Empty, StringComparison.Ordinal);
         Assert.DoesNotContain(Ambiente.TokenDeTeste, resultado.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain(Ambiente.TokenDeTeste, System.IO.File.ReadAllText(ambiente.Nucleo.Banco.CaminhoDoArquivo, System.Text.Encoding.Latin1), StringComparison.Ordinal);
+        Assert.DoesNotContain(Ambiente.TokenDeTeste, System.Text.Encoding.Latin1.GetString(LeituraDeArquivoDoBanco.LerBytes(ambiente.Nucleo.Banco.CaminhoDoArquivo)), StringComparison.Ordinal);
     }
 
     private sealed class ProgressoSincrono(Action<ProgressoDaSincronizacao> tratador) : IProgress<ProgressoDaSincronizacao>

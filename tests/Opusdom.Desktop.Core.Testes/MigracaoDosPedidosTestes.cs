@@ -189,12 +189,12 @@ public sealed class MigracaoDosPedidosTestes
         using var ambiente = await AmbienteDePedidos.CriarAsync();
         ambiente.Repositorio.Salvar(ambiente.PedidoValido());
 
-        var bytes = File.ReadAllBytes(ambiente.Cadastros.Nucleo.Banco.CaminhoDoArquivo);
+        var bytes = LeituraDeArquivoDoBanco.LerBytes(ambiente.Cadastros.Nucleo.Banco.CaminhoDoArquivo);
         var textos = System.Text.Encoding.Latin1.GetString(bytes);
         var wal = ambiente.Cadastros.Nucleo.Banco.CaminhoDoArquivo + "-wal";
         if (File.Exists(wal))
         {
-            textos += System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(wal));
+            textos += System.Text.Encoding.Latin1.GetString(LeituraDeArquivoDoBanco.LerBytes(wal));
         }
 
         Assert.DoesNotContain(Ambiente.TokenDeTeste, textos, StringComparison.Ordinal);
