@@ -7,6 +7,7 @@
     <AssemblyName>OpusDomDesktop</AssemblyName>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Recursos\icone.ico</ApplicationIcon>
     <!--
       CA1822: as propriedades de texto dos ViewModels sao membros de instancia de proposito, porque o binding compilado do XAML so
       alcanca o DataContext, nunca um membro estatico.
@@ -24,6 +25,11 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- O icone (gerado por tools/gerar-icone.mjs) tambem vai como recurso, para o Icon das janelas. -->
+    <AvaloniaResource Include="Recursos\icone.ico" />
   </ItemGroup>
 
   <ItemGroup>

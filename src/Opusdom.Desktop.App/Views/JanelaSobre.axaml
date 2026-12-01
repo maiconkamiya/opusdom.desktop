@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Opusdom.Desktop.App.Views.JanelaSobre"
-        Title="Sobre o OpusDom Desktop" Width="420" SizeToContent="Height" CanResize="False"
+        Title="Sobre o OpusDom Desktop" Icon="avares://OpusDomDesktop/Recursos/icone.ico" Width="420" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
 
   <StackPanel Margin="32" Spacing="6">

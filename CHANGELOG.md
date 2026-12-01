@@ -3,6 +3,21 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.6.0] – 2026-12-01
+
+O OpusDom Desktop agora tem **instalador** e **ícone próprio**.
+
+### Adicionado
+
+- **Instalador do Windows**: instala o aplicativo em Arquivos de Programas, com atalho no Menu Iniciar e na Área de Trabalho (este você pode desmarcar) e entrada em "Aplicativos" do Windows.
+- **Atualização sobre a versão anterior**: ao instalar uma versão nova, o instalador fecha o aplicativo e troca a versão sem pedir que você desinstale antes.
+- **Desinstalação que preserva os seus dados**: os pedidos e os cadastros guardados neste computador não são apagados. Para apagá-los, saia da conta no aplicativo antes de desinstalar.
+- **Ícone do OpusDom Desktop** na janela, na barra de tarefas e nos atalhos.
+
+### Corrigido
+
+- **Sair da conta ficou mais seguro**: o aplicativo apaga os dados deste computador de uma vez só, sem deixar o banco incompleto por um instante. Antes, uma tela que relia os dados nessa fração de segundo podia encontrar o banco sem tabelas e mostrar erro.
+
 ## [0.5.0] – 2026-11-30
 
 Agora o aplicativo **acompanha o andamento dos pedidos enviados**. Um pedido que ficou bloqueado por crédito ou pendente por falta de saldo é consultado de tempos em tempos, e você vê na lista quando ele é liberado, concluído ou cancelado, mesmo depois de ficar um tempo sem internet.

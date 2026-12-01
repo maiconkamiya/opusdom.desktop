@@ -163,6 +163,68 @@ public sealed class BancoLocalTestes
     }
 
     [Fact]
+    public void Apagar_com_arquivo_danificado_apaga_o_arquivo_e_recria_o_esquema()
+    {
+        using var pasta = new PastaTemporaria();
+        var banco = new BancoLocal(pasta.Caminho);
+        banco.Abrir();
+        SqliteConnection.ClearAllPools();
+        File.WriteAllText(banco.CaminhoDoArquivo, new string('x', 4096));
+
+        banco.Apagar();
+
+        Assert.Equal(Migracoes.Todas.Count, banco.VersaoDoEsquema());
+        Assert.Equal(TabelasDoApp, Tabelas(banco));
+        Assert.Null(banco.LerConfiguracao("chave"));
+    }
+
+    /// <summary>
+    /// Quem lê o banco enquanto "Sair" o apaga (uma tela atualizando o estado, um ciclo que ainda não parou) nunca pode achar o arquivo sem o esquema
+    /// nem dado da conta que saiu: o apagar e o recriar são uma troca só, do ponto de vista de quem abre uma conexão no meio.
+    /// </summary>
+    [Fact]
+    public async System.Threading.Tasks.Task Apagar_com_leitor_concorrente_nunca_expoe_banco_sem_esquema_nem_dado_antigo()
+    {
+        using var pasta = new PastaTemporaria();
+        var banco = new BancoLocal(pasta.Caminho);
+        banco.Abrir();
+        using var parar = new System.Threading.CancellationTokenSource();
+        var falhas = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var leituras = 0;
+        var leitores = Enumerable.Range(0, 4).Select(_ => System.Threading.Tasks.Task.Run(() =>
+        {
+            while (!parar.IsCancellationRequested)
+            {
+                try
+                {
+                    banco.LerConfiguracao("chave");
+                    System.Threading.Interlocked.Increment(ref leituras);
+                }
+                catch (SqliteException excecao)
+                {
+                    falhas.Enqueue(excecao.Message);
+                }
+            }
+        })).ToArray();
+
+        for (var rodada = 0; rodada < 200; rodada++)
+        {
+            banco.GravarConfiguracao("chave", "valor");
+            banco.Apagar();
+            if (banco.LerConfiguracao("chave") is not null)
+            {
+                falhas.Enqueue("o dado da conta que saiu sobreviveu ao Apagar (rodada " + rodada + ")");
+            }
+        }
+
+        await parar.CancelAsync();
+        await System.Threading.Tasks.Task.WhenAll(leitores);
+
+        Assert.True(leituras > 0);
+        Assert.Empty(falhas.Distinct());
+    }
+
+    [Fact]
     public void Configuracao_grava_troca_e_le()
     {
         using var pasta = new PastaTemporaria();

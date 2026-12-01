@@ -12,6 +12,13 @@ dotnet build -c Release
 dotnet test -c Release
 ```
 
+Para gerar o instalador do Windows (precisa do .NET 10 SDK e do NSIS 3 no PC que compila; `--dry-run` só mostra o comando):
+
+```
+node tools/empacotar.mjs --exigir-limpa
+node --test tools/*.test.mjs
+```
+
 Para gerar as capturas de tela da interface (headless, sem display):
 
 ```

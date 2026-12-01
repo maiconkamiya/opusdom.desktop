@@ -82,22 +82,7 @@ public sealed class BancoLocal
                 using var transacao = conexao.BeginTransaction();
                 try
                 {
-                    using (var comando = conexao.CreateCommand())
-                    {
-                        comando.Transaction = transacao;
-                        comando.CommandText = migracao.Sql;
-                        comando.ExecuteNonQuery();
-                    }
-
-                    using (var registro = conexao.CreateCommand())
-                    {
-                        registro.Transaction = transacao;
-                        registro.CommandText = "INSERT INTO esquema_versao (versao, aplicada_em) VALUES ($versao, $em);";
-                        registro.Parameters.AddWithValue("$versao", migracao.Versao);
-                        registro.Parameters.AddWithValue("$em", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
-                        registro.ExecuteNonQuery();
-                    }
-
+                    AplicarMigracao(conexao, transacao, migracao);
                     transacao.Commit();
                 }
                 catch
@@ -174,26 +159,135 @@ public sealed class BancoLocal
     }
 
     /// <summary>
-    /// Apaga o banco inteiro (o <c>dados.db</c> e os arquivos <c>-wal</c> e <c>-shm</c>) e recria um vazio, só com o esquema. É o que "Sair" faz.
+    /// Apaga todos os dados do banco e deixa só o esquema vazio. É o que "Sair" faz. Tudo (apagar as tabelas e recriar o esquema) acontece numa única
+    /// transação, com o arquivo no lugar: quem abre uma conexão no meio, de qualquer thread (uma tela relendo o estado, um ciclo que ainda não parou),
+    /// vê o banco de antes ou o vazio já com o esquema, nunca um arquivo sem tabelas nem um arquivo novo reanimado pelo diário (<c>-wal</c>) velho.
+    /// Apagar o arquivo e recriá-lo, em dois passos, não tem essa garantia (e no Windows nem apaga com uma conexão aberta). O que sobrou nas páginas
+    /// livres e no diário é zerado em seguida (<c>secure_delete</c>, <c>VACUUM</c>, <c>wal_checkpoint</c>).
     /// </summary>
     public void Apagar()
     {
         lock (_trava)
         {
-            // Solta as conexões guardadas no pool, senão o Windows não deixa apagar o arquivo.
-            SqliteConnection.ClearAllPools();
-
-            foreach (var sufixo in new[] { string.Empty, "-wal", "-shm", "-journal" })
+            try
             {
-                var arquivo = CaminhoDoArquivo + sufixo;
-                if (File.Exists(arquivo))
+                LimparEmUmaTransacao();
+            }
+            catch (SqliteException excecao) when (excecao.SqliteErrorCode is SqliteCorrompido or SqliteNaoEUmBanco)
+            {
+                // Arquivo danificado: não há o que limpar por dentro, e sair da conta não pode ficar preso nele. Só aqui se apaga o arquivo.
+                ApagarOsArquivos();
+                Abrir();
+            }
+        }
+    }
+
+    private const int SqliteCorrompido = 11;
+    private const int SqliteNaoEUmBanco = 26;
+
+    private void LimparEmUmaTransacao()
+    {
+        Directory.CreateDirectory(_pasta);
+
+        using var conexao = CriarConexao();
+        Executar(conexao, "PRAGMA secure_delete=ON;");
+        Executar(conexao, "PRAGMA foreign_keys=OFF;");
+
+        using (var transacao = conexao.BeginTransaction(deferred: false))
+        {
+            try
+            {
+                foreach (var (tipo, nome) in ListarObjetos(conexao, transacao))
                 {
-                    File.Delete(arquivo);
+                    using var comando = conexao.CreateCommand();
+                    comando.Transaction = transacao;
+                    comando.CommandText = $"DROP {tipo} IF EXISTS \"{nome.Replace("\"", "\"\"", StringComparison.Ordinal)}\";";
+                    comando.ExecuteNonQuery();
                 }
+
+                CriarTabelaDeVersao(conexao, transacao);
+                foreach (var migracao in _migracoes)
+                {
+                    AplicarMigracao(conexao, transacao, migracao);
+                }
+
+                transacao.Commit();
+            }
+            catch
+            {
+                transacao.Rollback();
+                throw;
             }
         }
 
-        Abrir();
+        try
+        {
+            Executar(conexao, "VACUUM;");
+            Executar(conexao, "PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+        catch (SqliteException excecao) when (excecao.SqliteErrorCode is SqliteOcupado or SqliteBloqueado)
+        {
+            // Outra conexão está no meio de uma operação: a limpeza já valeu (os dados saíram e as páginas livres foram zeradas); o encolhimento
+            // do arquivo e do diário fica para o próximo checkpoint do SQLite.
+        }
+    }
+
+    private const int SqliteOcupado = 5;
+    private const int SqliteBloqueado = 6;
+
+    private void ApagarOsArquivos()
+    {
+        SqliteConnection.ClearAllPools();
+
+        foreach (var sufixo in new[] { string.Empty, "-wal", "-shm", "-journal" })
+        {
+            var arquivo = CaminhoDoArquivo + sufixo;
+            if (File.Exists(arquivo))
+            {
+                File.Delete(arquivo);
+            }
+        }
+    }
+
+    private static List<(string Tipo, string Nome)> ListarObjetos(SqliteConnection conexao, SqliteTransaction transacao)
+    {
+        // Índices e gatilhos caem junto com a tabela deles; as tabelas internas do SQLite (sqlite_sequence...) não são nossas.
+        using var comando = conexao.CreateCommand();
+        comando.Transaction = transacao;
+        comando.CommandText = "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%';";
+        using var leitor = comando.ExecuteReader();
+        var objetos = new List<(string, string)>();
+        while (leitor.Read())
+        {
+            objetos.Add((leitor.GetString(0).ToUpperInvariant(), leitor.GetString(1)));
+        }
+
+        return objetos;
+    }
+
+    private static void CriarTabelaDeVersao(SqliteConnection conexao, SqliteTransaction? transacao)
+    {
+        using var comando = conexao.CreateCommand();
+        comando.Transaction = transacao;
+        comando.CommandText = "CREATE TABLE IF NOT EXISTS esquema_versao (versao INTEGER NOT NULL PRIMARY KEY, aplicada_em TEXT NOT NULL);";
+        comando.ExecuteNonQuery();
+    }
+
+    private static void AplicarMigracao(SqliteConnection conexao, SqliteTransaction transacao, Migracao migracao)
+    {
+        using (var comando = conexao.CreateCommand())
+        {
+            comando.Transaction = transacao;
+            comando.CommandText = migracao.Sql;
+            comando.ExecuteNonQuery();
+        }
+
+        using var registro = conexao.CreateCommand();
+        registro.Transaction = transacao;
+        registro.CommandText = "INSERT INTO esquema_versao (versao, aplicada_em) VALUES ($versao, $em);";
+        registro.Parameters.AddWithValue("$versao", migracao.Versao);
+        registro.Parameters.AddWithValue("$em", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        registro.ExecuteNonQuery();
     }
 
     private static int LerVersaoDoEsquema(SqliteConnection conexao)
