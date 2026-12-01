@@ -20,6 +20,12 @@ namespace Opusdom.Desktop.Core.Pedidos;
 /// </summary>
 public sealed class RepositorioDePedidos
 {
+    /// <summary>
+    /// O valor de filtro "Aguardando liberação" (no lugar de uma situação): pedidos enviados que o servidor deixou Bloqueados ou Pendentes e que ainda
+    /// são acompanhados.
+    /// </summary>
+    public const string FiltroAguardandoLiberacao = "aguardando-liberacao";
+
     private const string ChaveDoUltimoNumero = "pedidos_ultimo_numero_local";
     private const int TamanhoDoLoteDeIds = 400;
 
@@ -186,7 +192,7 @@ public sealed class RepositorioDePedidos
     }
 
     /// <summary>Lista os pedidos, do mais recentemente salvo para o mais antigo.</summary>
-    /// <param name="situacao">Só desta situação (<see cref="SituacaoDoPedido"/>); <c>null</c> traz todas.</param>
+    /// <param name="situacao">Só desta situação (<see cref="SituacaoDoPedido"/>) ou o filtro <see cref="FiltroAguardandoLiberacao"/>; <c>null</c> traz todas.</param>
     /// <param name="texto">Busca pelo nome do cliente (sem caixa e sem acento, como nos cadastros) e pelo número local; vazio traz todos.</param>
     /// <param name="limite">Quantos pedidos devolver.</param>
     /// <param name="deslocamento">Quantos pedidos pular (paginação).</param>
@@ -200,7 +206,8 @@ public sealed class RepositorioDePedidos
         comando.CommandText =
             $"""
             SELECT p.id, p.numero_local, p.situacao, p.orcamento, c.nome, COALESCE(NULLIF(e.nome_fantasia, ''), e.razao_social),
-                   p.frete, p.desconto, p.atualizado_em, p.fechado_em, p.proxima_tentativa_em, p.servidor_status, p.servidor_motivo_bloqueio
+                   p.frete, p.desconto, p.atualizado_em, p.fechado_em, p.proxima_tentativa_em, p.servidor_status, p.servidor_motivo_bloqueio,
+                   p.servidor_status_visto, p.servidor_nao_encontrado
             FROM pedidos_locais p
             LEFT JOIN clientes c ON c.id = p.cliente_id
             LEFT JOIN empresas e ON e.id = p.empresa_id
@@ -216,7 +223,7 @@ public sealed class RepositorioDePedidos
         comando.Parameters.AddWithValue("$limite", Math.Max(0, limite));
         comando.Parameters.AddWithValue("$deslocamento", Math.Max(0, deslocamento));
 
-        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo)>();
+        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo, bool Visto, bool NaoEncontrado)>();
         using (var leitor = comando.ExecuteReader())
         {
             while (leitor.Read())
@@ -234,7 +241,9 @@ public sealed class RepositorioDePedidos
                     leitor.IsDBNull(9) ? null : LerInstante(leitor.GetString(9)),
                     leitor.IsDBNull(10) ? null : LerInstante(leitor.GetString(10)),
                     leitor.IsDBNull(11) ? null : leitor.GetString(11),
-                    leitor.IsDBNull(12) ? null : leitor.GetString(12)));
+                    leitor.IsDBNull(12) ? null : leitor.GetString(12),
+                    leitor.GetInt64(13) != 0,
+                    leitor.GetInt64(14) != 0));
             }
         }
 
@@ -247,7 +256,7 @@ public sealed class RepositorioDePedidos
                 var itens = itensPorPedido.TryGetValue(linha.Id, out var doPedido) ? doPedido : [];
                 var totais = CalculoDoPedido.Totais(itens, linha.Frete, linha.Desconto);
 
-                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo);
+                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo, linha.Visto, linha.NaoEncontrado);
             }),
         ];
     }
@@ -563,7 +572,12 @@ public sealed class RepositorioDePedidos
     {
         var condicoes = new List<string>();
         var parametros = new List<(string, object)>();
-        if (!string.IsNullOrEmpty(situacao))
+        if (situacao == FiltroAguardandoLiberacao)
+        {
+            condicoes.Add(
+                "(p.situacao = 'enviado' AND p.servidor_nao_encontrado = 0 AND lower(trim(COALESCE(p.servidor_status, ''))) IN ('bloqueado', 'pendente'))");
+        }
+        else if (!string.IsNullOrEmpty(situacao))
         {
             condicoes.Add("p.situacao = $situacao");
             parametros.Add(("$situacao", situacao));

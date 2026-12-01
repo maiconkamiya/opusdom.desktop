@@ -39,6 +39,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private const string PadraoDoCliente = "Padrão do cliente";
 
     private readonly PedidosLocais _modulo;
+    private readonly AcompanhamentoViewModel? _acompanhamento;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action _aoSair;
     private readonly TimeSpan _atrasoDoSalvamento;
@@ -73,13 +74,15 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <param name="aoSair">Avisado quando o editor deve fechar (voltar ou excluir): a lista reaparece.</param>
     /// <param name="atrasoDoSalvamento">O atraso do salvamento automático; <c>null</c> usa 500 ms.</param>
     /// <param name="atrasoDaBusca">O atraso das buscas; <c>null</c> usa 250 ms.</param>
+    /// <param name="acompanhamento">O acompanhamento dos pedidos enviados (botão "Atualizar status"); <c>null</c> não mostra o botão.</param>
     public EditorDoPedidoViewModel(
         PedidosLocais modulo,
         PedidoLocal pedido,
         IServicoDeDialogos dialogos,
         Action aoSair,
         TimeSpan? atrasoDoSalvamento = null,
-        TimeSpan? atrasoDaBusca = null)
+        TimeSpan? atrasoDaBusca = null,
+        AcompanhamentoViewModel? acompanhamento = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(pedido);
@@ -87,6 +90,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         ArgumentNullException.ThrowIfNull(aoSair);
 
         _modulo = modulo;
+        _acompanhamento = acompanhamento;
         _pedido = pedido;
         _dialogos = dialogos;
         _aoSair = aoSair;
@@ -182,6 +186,101 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     /// <summary>O resultado que o servidor deu ao pedido enviado: "Pedido aceito.", "Aceito, aguardando estoque." e as demais frases.</summary>
     public string TextoDoResultadoDoEnvio => _estadoDoEnvio is { } estado ? TextosDoEnvio.ResultadoDoServidor(estado.ServidorStatus, estado.ServidorMotivoBloqueio) : string.Empty;
+
+    /// <summary>"Mudou de Bloqueado para Montado em 30/11/2026 14:10" quando o status mudou depois do envio; vazio se não mudou.</summary>
+    public string TextoDaMudanca => _estadoDoEnvio is { ServidorStatusAnterior: { Length: > 0 } anterior } estado
+        ? TextosDoAcompanhamento.Mudanca(anterior, estado.ServidorStatus, estado.ServidorStatusMudouEm, _modulo.Relogio.LocalTimeZone)
+        : string.Empty;
+
+    /// <summary>O status mudou depois do envio.</summary>
+    public bool TemMudanca => TextoDaMudanca.Length > 0;
+
+    /// <summary>"Atualizado há 5 min" (relógio vivo) a partir da última consulta, ou do envio se o app ainda não consultou.</summary>
+    public string TextoDaAtualizacao => _estadoDoEnvio is { } estado
+        ? TextosDoAcompanhamento.Atualizacao(estado.ServidorStatusAtualizadoEm ?? estado.EnviadoEm, _modulo.Relogio.GetUtcNow())
+        : string.Empty;
+
+    /// <summary>O servidor deixou de mostrar o pedido: "Não encontrado no servidor".</summary>
+    public bool MostrarNaoEncontrado => _estadoDoEnvio?.ServidorNaoEncontrado == true;
+
+    /// <summary>"Não encontrado no servidor".</summary>
+    public string TextoDoNaoEncontrado => TextosDoAcompanhamento.NaoEncontradoNoServidor;
+
+    /// <summary>Por que o app parou de consultar o pedido que o servidor não mostra mais.</summary>
+    public string TextoDaExplicacaoDoNaoEncontrado => TextosDoAcompanhamento.ExplicacaoDoNaoEncontrado;
+
+    /// <summary>O pedido já terminou no servidor (concluído ou cancelado): o app não o consulta mais.</summary>
+    public bool MostrarPedidoTerminal => !MostrarNaoEncontrado && StatusDoServidor.EhTerminal(_estadoDoEnvio?.ServidorStatus);
+
+    /// <summary>Por que o app não consulta mais o pedido que já terminou.</summary>
+    public string TextoDoPedidoTerminal => TextosDoAcompanhamento.ExplicacaoDoPedidoTerminal;
+
+    /// <summary>"Para cancelar este pedido, use o OpusDom na web.": o app não cancela pedidos.</summary>
+    public string TextoDeComoCancelar => TextosDoAcompanhamento.ComoCancelar;
+
+    /// <summary>O botão "Atualizar status" existe nesta tela.</summary>
+    public bool MostrarBotaoAtualizarStatus => _acompanhamento is not null;
+
+    /// <summary>
+    /// Por que "Atualizar status" está desabilitado: o pedido já terminou ou sumiu do servidor, ou o acompanhamento não pode rodar (sessão vencida,
+    /// sem permissão, sem conexão). Vazio quando pode atualizar.
+    /// </summary>
+    public string MotivoDeNaoAtualizarStatus =>
+        _acompanhamento is null
+            ? string.Empty
+            : MostrarNaoEncontrado
+                ? TextosDoAcompanhamento.ExplicacaoDoNaoEncontrado
+                : MostrarPedidoTerminal
+                    ? TextosDoAcompanhamento.ExplicacaoDoPedidoTerminal
+                    : _acompanhamento.MotivoDeNaoAtualizar;
+
+    /// <summary>"Atualizar status" pode ser usado agora.</summary>
+    public bool PodeAtualizarStatus => _acompanhamento is not null && !_acompanhamento.EmAndamento && MotivoDeNaoAtualizarStatus.Length == 0;
+
+    /// <summary>Mostra a explicação do botão desabilitado.</summary>
+    public bool MostrarMotivoDeNaoAtualizarStatus => _acompanhamento is not null && !_acompanhamento.EmAndamento && MotivoDeNaoAtualizarStatus.Length > 0;
+
+    /// <summary>Um ciclo de acompanhamento está em andamento (o botão mostra o progresso).</summary>
+    public bool AtualizandoStatus => _acompanhamento?.EmAndamento == true;
+
+    /// <summary>O botão "Atualizar status": consulta já o servidor.</summary>
+    /// <returns>Conclui quando o ciclo terminou.</returns>
+    [RelayCommand(CanExecute = nameof(PodeAtualizarStatus))]
+    public async Task AtualizarStatusAsync()
+    {
+        if (_acompanhamento is null)
+        {
+            return;
+        }
+
+        await _acompanhamento.AtualizarStatusAsync();
+        AtualizarEnvio();
+    }
+
+    /// <summary>Refaz o "Atualizado há 5 min" e a explicação do botão: o relógio da tela inicial chama.</summary>
+    public void AtualizarTextosDeTempo()
+    {
+        if (_encerrado || !EstaEnviado)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(TextoDaAtualizacao));
+        NotificarAtualizacaoDoStatus();
+    }
+
+    private void NotificarAtualizacaoDoStatus()
+    {
+        foreach (var nome in new[]
+        {
+            nameof(MotivoDeNaoAtualizarStatus), nameof(PodeAtualizarStatus), nameof(MostrarMotivoDeNaoAtualizarStatus), nameof(AtualizandoStatus),
+        })
+        {
+            OnPropertyChanged(nome);
+        }
+
+        AtualizarStatusCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>"Número do pedido no servidor: 1001".</summary>
     public string TextoDoNumeroNoServidor => _estadoDoEnvio?.ServidorPedidoId is { } numero ? $"Número do pedido no servidor: {numero.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : string.Empty;
@@ -1131,11 +1230,14 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             nameof(NaFila), nameof(EstaEnviando), nameof(EstaEnviado), nameof(EstaRecusado), nameof(EmOutraSituacao), nameof(TextoDoResultadoDoEnvio),
             nameof(TextoDoNumeroNoServidor), nameof(TextoDaDataDoEnvio), nameof(TextoDoTotalDoServidor), nameof(TemTotalDoServidor), nameof(TextoDaRecusa),
             nameof(LinhasDaRecusa), nameof(TemLinhasDaRecusa), nameof(TextoDoPrecoDaRecusa), nameof(TemPrecoDaRecusa), nameof(TextoDaRecusaAnterior),
-            nameof(MostrarRecusaAnterior), nameof(MostrarPedidoPronto), nameof(MostrarUltimoErroDoEnvio), nameof(TextoDoUltimoErroDoEnvio),
+            nameof(MostrarRecusaAnterior), nameof(MostrarPedidoPronto), nameof(MostrarUltimoErroDoEnvio), nameof(TextoDoUltimoErroDoEnvio), nameof(TextoDaMudanca),
+            nameof(TemMudanca), nameof(TextoDaAtualizacao), nameof(MostrarNaoEncontrado), nameof(MostrarPedidoTerminal),
         })
         {
             OnPropertyChanged(nome);
         }
+
+        NotificarAtualizacaoDoStatus();
     }
 
     private void AoChegarAAnalise(ResultadoDaValidacao resultado, PedidoLocal entrada)

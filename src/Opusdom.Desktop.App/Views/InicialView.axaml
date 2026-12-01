@@ -71,6 +71,13 @@
                        Text="{Binding MotivoDeNaoEnviar}" IsVisible="{Binding MostrarMotivo}" />
           </Grid>
         </Border>
+
+        <!-- O que o servidor ainda nao liberou: pedidos enviados Bloqueados ou Pendentes. So aparece quando ha algum. -->
+        <StackPanel Name="BlocoDoAguardandoLiberacao" Orientation="Horizontal" Spacing="10" DataContext="{Binding Acompanhamento}" x:DataType="pd:AcompanhamentoViewModel"
+                    IsVisible="{Binding MostrarAguardandoLiberacao}">
+          <Ellipse Classes="destaque" />
+          <TextBlock Name="TextoDoAguardandoLiberacao" Text="{Binding TextoAguardandoLiberacao}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
       </StackPanel>
     </Border>
 
@@ -103,6 +110,27 @@
           <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
           <TextBlock Name="TextoDaMensagemDoEnvio" Text="{Binding MensagemDoEnvio}" VerticalAlignment="Center" />
         </StackPanel>
+      </Border>
+
+      <Border Name="FaixaDeMudancaDeStatus" Classes="faixa" DataContext="{Binding Acompanhamento}" x:DataType="pd:AcompanhamentoViewModel" IsVisible="{Binding MostrarFaixaDeMudanca}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
+            <Path Classes="icone" Data="{StaticResource Icone.Sincronizar}" />
+            <TextBlock Name="TextoDaFaixaDeMudancaDeStatus" Text="{Binding TextoDaFaixaDeMudanca}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button Name="BotaoFecharFaixaDeMudanca" Grid.Column="1" Classes="link" Content="Fechar" Command="{Binding FecharFaixaDeMudancaCommand}" />
+        </Grid>
+      </Border>
+
+      <Border Name="FaixaSemPermissaoParaAcompanhar" Classes="faixa" DataContext="{Binding Acompanhamento}" x:DataType="pd:AcompanhamentoViewModel"
+              IsVisible="{Binding MostrarAvisoSemPermissao}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10">
+            <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+            <TextBlock Name="TextoDaFaixaSemPermissaoParaAcompanhar" Text="{Binding TextoDoAvisoSemPermissao}" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Name="BotaoFecharAvisoSemPermissao" Grid.Column="1" Classes="link" Content="Fechar" Command="{Binding FecharAvisoSemPermissaoCommand}" />
+        </Grid>
       </Border>
 
       <Border Name="FaixaDeDivergencia" Classes="faixa" DataContext="{Binding Sincronizacao}" x:DataType="vm:SincronizacaoViewModel"

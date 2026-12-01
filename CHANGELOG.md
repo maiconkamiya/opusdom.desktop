@@ -3,6 +3,24 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] – 2026-11-30
+
+Agora o aplicativo **acompanha o andamento dos pedidos enviados**. Um pedido que ficou bloqueado por crédito ou pendente por falta de saldo é consultado de tempos em tempos, e você vê na lista quando ele é liberado, concluído ou cancelado, mesmo depois de ficar um tempo sem internet.
+
+### Adicionado
+
+- **Acompanhamento automático**: o aplicativo consulta o OpusDom logo depois de enviar um pedido, ao abrir, quando a internet volta e a cada 10 minutos. Só são acompanhados os pedidos enviados nos últimos 60 dias que ainda não terminaram, até 100 por vez. Pedido **Concluído** ou **Cancelado** deixa de ser consultado.
+- **Mudança de status na lista**: a situação do pedido enviado sempre mostra o status mais recente, e um **ponto de destaque** marca o pedido cujo status mudou e que você ainda não abriu. Abrir o pedido tira o ponto.
+- **Faixa de aviso**: quando algum pedido muda, uma faixa discreta diz o que aconteceu (**O pedido 4 foi liberado e está Montado.**) ou resume (**3 pedidos mudaram de status**). Dá para fechá-la.
+- **Aguardando liberação**: novo filtro da lista com os pedidos enviados **Bloqueados** ou **Pendentes**, e o alto da tela passa a mostrar **N aguardando liberação** quando houver algum. O contador **N pedidos na fila** continua como antes.
+- **Detalhe do pedido enviado**: mostra **Mudou de Bloqueado para Montado em 30/11/2026 14:10**, **Atualizado há 5 min** e o botão **Atualizar status**, que consulta o OpusDom na hora. Sem conexão, com a sessão vencida ou sem permissão, o botão fica desabilitado e a tela explica o motivo.
+- **Não encontrado no servidor**: se o OpusDom deixar de mostrar um pedido, ele aparece assim na lista e no detalhe e deixa de ser consultado. Nada é apagado deste computador.
+- **Cancelar**: o detalhe lembra que, para cancelar um pedido, é preciso usar o OpusDom na web.
+
+### Alterado
+
+- Se a sua conta não tiver permissão para consultar o andamento dos pedidos, o aplicativo mostra o último status que conhece e uma faixa avisando (**Peça a permissão de ver Pedidos de venda ao administrador.**), uma vez por sessão, sem mensagem de erro e sem insistir a cada ciclo.
+
 ## [0.4.0] – 2026-11-30
 
 Agora o pedido fechado **sai sozinho para o OpusDom**. Com internet, ele é enviado assim que você fecha; sem internet, espera na fila e segue quando a conexão volta, sem você precisar fazer nada e sem nunca duplicar o pedido.

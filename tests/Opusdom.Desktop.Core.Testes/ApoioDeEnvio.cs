@@ -56,15 +56,15 @@ internal sealed class PedidoNoServidor
 
     public JsonObject Corpo { get; init; } = [];
 
-    public string Status { get; init; } = "montado";
+    public string Status { get; set; } = "montado";
 
-    public string? MotivoBloqueio { get; init; }
+    public string? MotivoBloqueio { get; set; }
 
     public string Total { get; init; } = "0.00";
 }
 
 /// <summary>O que o servidor falso faz com a próxima requisição de envio.</summary>
-internal abstract record AcaoDoServidor
+public abstract record AcaoDoServidor
 {
     /// <summary>O servidor faz o que faria normalmente (cria o pedido ou reconhece o que já criou); serve para "pular" uma vez no roteiro.</summary>
     public sealed record Normal : AcaoDoServidor;
@@ -95,6 +95,9 @@ internal sealed class ServidorDePedidosFalso
     private readonly Queue<AcaoDoServidor> _roteiro = new();
     private readonly Queue<(string Status, string? Motivo)> _statusDosProximos = new();
     private readonly Dictionary<string, (int Status, string Json)> _porChave = new(StringComparer.Ordinal);
+    private readonly Queue<AcaoDoServidor> _roteiroDoShow = new();
+    private readonly Dictionary<long, AcaoDoServidor> _showForcado = [];
+    private readonly Queue<PausaNaPagina> _pausasDoShow = new();
     private long _proximoId = 1000;
 
     /// <summary>Os pedidos que o servidor criou.</summary>
@@ -154,10 +157,159 @@ internal sealed class ServidorDePedidosFalso
         }
     }
 
-    /// <summary>Instala a rota de envio no manipulador simulado.</summary>
-    public void Instalar(ManipuladorSimulado manipulador) => manipulador.Responder("POST", Rota, (requisicao, _) => Task.FromResult(Tratar(requisicao)));
+    /// <summary>Todas as consultas <c>GET /pedidos-venda/{id}</c> recebidas, na ordem.</summary>
+    public List<RequisicaoRegistrada> Consultas { get; } = [];
+
+    /// <summary>Os ids do servidor que o app consultou, na ordem.</summary>
+    public IReadOnlyList<long> IdsConsultados
+    {
+        get
+        {
+            lock (_trava)
+            {
+                return [.. Consultas.Select(consulta => long.Parse(consulta.Caminho[(Rota.Length + 1)..], CultureInfo.InvariantCulture))];
+            }
+        }
+    }
+
+    /// <summary>O que responder a toda consulta quando o roteiro e o pedido forçado não decidem (por padrão, o comportamento normal: o pedido ou 404).</summary>
+    public AcaoDoServidor? PadraoDoShow { get; set; }
+
+    /// <summary>Enfileira o que fazer com a próxima consulta (uma ação por consulta, na ordem).</summary>
+    public void EnfileirarConsultas(params AcaoDoServidor[] acoes)
+    {
+        lock (_trava)
+        {
+            foreach (var acao in acoes)
+            {
+                _roteiroDoShow.Enqueue(acao);
+            }
+        }
+    }
+
+    /// <summary>Toda consulta a este pedido do servidor recebe esta ação (até <see cref="DesforcarConsulta"/>).</summary>
+    public void ForcarConsulta(long servidorId, AcaoDoServidor acao)
+    {
+        lock (_trava)
+        {
+            _showForcado[servidorId] = acao;
+        }
+    }
+
+    /// <summary>Segura a próxima consulta (depois de registrá-la) até o teste liberar: o ciclo fica "em andamento" enquanto isso.</summary>
+    public PausaNaPagina PausarProximaConsulta()
+    {
+        var pausa = new PausaNaPagina();
+        lock (_trava)
+        {
+            _pausasDoShow.Enqueue(pausa);
+        }
+
+        return pausa;
+    }
+
+    /// <summary>Desfaz <see cref="ForcarConsulta"/>.</summary>
+    public void DesforcarConsulta(long servidorId)
+    {
+        lock (_trava)
+        {
+            _showForcado.Remove(servidorId);
+        }
+    }
+
+    /// <summary>O pedido do servidor que nasceu do pedido local de UUID <paramref name="idLocal"/>.</summary>
+    public PedidoNoServidor PedidoDe(Guid idLocal) => Pedidos.Single(pedido => pedido.ReferenciaExterna == idLocal.ToString("D", CultureInfo.InvariantCulture));
+
+    /// <summary>A retaguarda muda o status do pedido (liberou, concluiu, cancelou).</summary>
+    public void MudarStatus(Guid idLocal, string status, string? motivoBloqueio = null)
+    {
+        lock (_trava)
+        {
+            var pedido = PedidoDe(idLocal);
+            pedido.Status = status;
+            pedido.MotivoBloqueio = motivoBloqueio;
+        }
+    }
+
+    /// <summary>O pedido some do servidor (fora do escopo do usuário ou removido): a consulta passa a responder 404.</summary>
+    public void Remover(Guid idLocal)
+    {
+        lock (_trava)
+        {
+            Pedidos.Remove(PedidoDe(idLocal));
+        }
+    }
+
+    /// <summary>Instala a rota de envio e a de consulta (<c>GET /pedidos-venda/{id}</c>) no manipulador simulado.</summary>
+    public void Instalar(ManipuladorSimulado manipulador)
+    {
+        manipulador.Responder("POST", Rota, (requisicao, _) => Task.FromResult(Tratar(requisicao)));
+        manipulador.ResponderPorPrefixo("GET", Rota + "/", async (requisicao, cancelamento) => await TratarConsultaAsync(requisicao, cancelamento));
+    }
 
     private static HttpResponseMessage Resposta(HttpStatusCode status, string json, params (string Nome, string Valor)[] cabecalhos) => ManipuladorSimulado.Resposta(status, json, cabecalhos);
+
+    private async Task<HttpResponseMessage> TratarConsultaAsync(RequisicaoRegistrada requisicao, System.Threading.CancellationToken cancelamento)
+    {
+        PausaNaPagina? pausa;
+        lock (_trava)
+        {
+            Consultas.Add(requisicao);
+            pausa = _pausasDoShow.Count > 0 ? _pausasDoShow.Dequeue() : null;
+        }
+
+        if (pausa is not null)
+        {
+            await pausa.Aguardar().WaitAsync(cancelamento);
+        }
+
+        return ResponderConsulta(requisicao);
+    }
+
+    private HttpResponseMessage ResponderConsulta(RequisicaoRegistrada requisicao)
+    {
+        lock (_trava)
+        {
+            var id = long.Parse(requisicao.Caminho[(Rota.Length + 1)..], CultureInfo.InvariantCulture);
+            var acao = _roteiroDoShow.Count > 0 ? _roteiroDoShow.Dequeue() : _showForcado.GetValueOrDefault(id) ?? PadraoDoShow;
+            switch (acao)
+            {
+                case AcaoDoServidor.QuedaAntes:
+                    throw new HttpRequestException("Rede simulada fora do ar.");
+                case AcaoDoServidor.TempoEsgotado:
+                    throw new TaskCanceledException("Tempo esgotado simulado.");
+                case AcaoDoServidor.Responder forcada:
+                    return Resposta(forcada.Status, forcada.Json, forcada.Cabecalhos ?? []);
+            }
+
+            var pedido = Pedidos.FirstOrDefault(criado => criado.Id == id);
+
+            return pedido is null
+                ? Resposta(HttpStatusCode.NotFound, """{"message":"Pedido de venda não encontrado."}""")
+                : Resposta(HttpStatusCode.OK, SerializarDetalhe(pedido));
+        }
+    }
+
+    /// <summary>O detalhe como o <c>show</c> do servidor devolve (a parte que o app lê mais os blocos que ele ignora).</summary>
+    private static string SerializarDetalhe(PedidoNoServidor pedido) =>
+        JsonSerializer.Serialize(new
+        {
+            data = new
+            {
+                id = pedido.Id,
+                status = pedido.Status,
+                tipo = "saida_normal",
+                empresa_id = 1,
+                data_emissao = "2026-11-30",
+                vtotal_nfe = pedido.Total,
+                cliente = new { id = 1, nome = "Mercearia Boa Vista Ltda", nome_fantasia = "Mercearia Boa Vista" },
+                vendedor = new { id = 7, nome = "Ana Souza" },
+                nota_saida = (object?)null,
+                motivo_bloqueio = pedido.MotivoBloqueio,
+                cancelado_motivo = (string?)null,
+                itens = pedido.Corpo["itens"]!.AsArray().Select((_, indice) => new { id = indice + 1, numero_item = indice + 1 }).ToList(),
+            },
+        });
 
     private HttpResponseMessage Tratar(RequisicaoRegistrada requisicao)
     {

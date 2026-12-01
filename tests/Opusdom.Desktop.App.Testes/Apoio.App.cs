@@ -102,6 +102,12 @@ internal sealed class AmbienteDeApp : IDisposable
     /// <summary>O envio dos pedidos fechados: nasce em <see cref="Abrir"/>.</summary>
     public EnvioDePedidos Envio { get; private set; } = null!;
 
+    /// <summary>O acompanhamento dos pedidos enviados: nasce em <see cref="Abrir"/>.</summary>
+    public AcompanhamentoDePedidos Acompanhamento { get; private set; } = null!;
+
+    /// <summary>O agendador do ciclo de 10 minutos do acompanhamento (falso: só dispara quando o teste manda).</summary>
+    public AgendadorFalso AgendadorDoAcompanhamento { get; } = new();
+
     /// <summary>Os cadastros locais: nascem em <see cref="Abrir"/>.</summary>
     public CadastrosLocais Cadastros { get; private set; } = null!;
 
@@ -125,7 +131,8 @@ internal sealed class AmbienteDeApp : IDisposable
         Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
         Pedidos = new PedidosLocais(Nucleo.Banco, Cadastros.Catalogo, Cadastros.Precos, Nucleo.Relogio);
         Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme);
-        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Envio, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
+        Acompanhamento = new AcompanhamentoDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Envio, AgendadorDoAcompanhamento);
+        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Envio, Acompanhamento, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
         var janela = new JanelaPrincipal(_viewModel);
         janela.Show();
         Dispatcher.UIThread.RunJobs();
@@ -140,6 +147,13 @@ internal sealed class AmbienteDeApp : IDisposable
         AuxiliarDeInterface.Assentar();
     }
 
+    /// <summary>Espera o ciclo de acompanhamento em curso (se houver) terminar e deixa a interface assentar.</summary>
+    public async Task AguardarAcompanhamentoAsync()
+    {
+        await Acompanhamento.Agendamento.AguardarCicloAsync();
+        AuxiliarDeInterface.Assentar();
+    }
+
     /// <summary>Espera o ciclo de sincronização em curso (se houver) terminar e deixa a interface assentar.</summary>
     public async Task AguardarCicloAsync()
     {
@@ -151,6 +165,7 @@ internal sealed class AmbienteDeApp : IDisposable
     {
         // Primeiro as telas (param de ouvir os ciclos), depois os cadastros, o monitor e o banco: nada posta aviso para um banco já apagado.
         _viewModel?.Dispose();
+        Acompanhamento?.Dispose();
         Envio?.Dispose();
         Cadastros?.Dispose();
         Monitor?.Dispose();

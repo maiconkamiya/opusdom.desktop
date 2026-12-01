@@ -18,6 +18,30 @@ public static class StatusDoServidor
 
     /// <summary>Registrado como orçamento (não reserva estoque nem passa pelo crédito).</summary>
     public const string Orcamento = "orcamento";
+
+    /// <summary>Concluído pela retaguarda (status terminal: o app deixa de consultá-lo).</summary>
+    public const string Concluido = "concluido";
+
+    /// <summary>Cancelado pela retaguarda (status terminal: o app deixa de consultá-lo).</summary>
+    public const string Cancelado = "cancelado";
+
+    /// <summary>O status em minúsculas e sem espaços nas pontas, como o app compara e guarda; vazio se não há.</summary>
+    /// <param name="status">O status como veio do servidor.</param>
+    /// <returns>O status normalizado.</returns>
+    public static string Normalizar(string? status) => (status ?? string.Empty).Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// O status já não muda mais (<see cref="Concluido"/> e <see cref="Cancelado"/>). Qualquer valor que esta versão não conhece <b>não</b> é terminal: o
+    /// app continua consultando, porque um status novo do servidor não pode esconder um pedido que ainda anda.
+    /// </summary>
+    /// <param name="status">O status do servidor.</param>
+    /// <returns><c>true</c> se o pedido terminou.</returns>
+    public static bool EhTerminal(string? status) => Normalizar(status) is Concluido or Cancelado;
+
+    /// <summary>O pedido está esperando alguém liberá-lo ou ter saldo (<see cref="Bloqueado"/> ou <see cref="Pendente"/>).</summary>
+    /// <param name="status">O status do servidor.</param>
+    /// <returns><c>true</c> se aguarda liberação.</returns>
+    public static bool AguardaLiberacao(string? status) => Normalizar(status) is Bloqueado or Pendente;
 }
 
 /// <summary>O que o servidor respondeu ao aceitar um pedido (201 ou 200).</summary>
@@ -59,6 +83,11 @@ public sealed record RecusaDoServidor(
 /// <param name="RecusaErros">Os erros por campo da recusa; vazio se não houve.</param>
 /// <param name="RecusaPrecoMinimo">O preço mínimo informado na recusa de preço.</param>
 /// <param name="RecusaPrecoFinal">O preço de tabela informado na recusa de preço.</param>
+/// <param name="ServidorStatusAnterior">O status que o pedido tinha antes da última mudança que o acompanhamento viu; <c>null</c> se nunca mudou.</param>
+/// <param name="ServidorStatusMudouEm">Quando o acompanhamento viu o status mudar (UTC).</param>
+/// <param name="ServidorStatusAtualizadoEm">Quando o servidor foi consultado pela última vez com sucesso (UTC); <c>null</c> se nunca foi.</param>
+/// <param name="ServidorNaoEncontrado">O servidor respondeu 404 para este pedido: ele não é mais consultado.</param>
+/// <param name="ServidorStatusVisto"><c>false</c> enquanto o vendedor não viu a última mudança de status.</param>
 public sealed record EstadoDoEnvio(
     string? ChaveDeIdempotencia,
     int Tentativas,
@@ -73,7 +102,12 @@ public sealed record EstadoDoEnvio(
     string? RecusaMensagem,
     IReadOnlyDictionary<string, IReadOnlyList<string>> RecusaErros,
     decimal? RecusaPrecoMinimo,
-    decimal? RecusaPrecoFinal)
+    decimal? RecusaPrecoFinal,
+    string? ServidorStatusAnterior = null,
+    DateTimeOffset? ServidorStatusMudouEm = null,
+    DateTimeOffset? ServidorStatusAtualizadoEm = null,
+    bool ServidorNaoEncontrado = false,
+    bool ServidorStatusVisto = true)
 {
     /// <summary>O índice (começando em 0) do primeiro item citado nos erros da recusa, se algum.</summary>
     public int? IndiceDoItemRecusado => RecusaErros.Keys
