@@ -19,6 +19,11 @@ public sealed class AgendadorDeAcompanhamentoTestes
     {
         ambiente.Servidor.Enfileirar(Erro(HttpStatusCode.Unauthorized, """{"message":"Unauthenticated."}"""));
         ambiente.Envio.Fechar();
+
+        // Com a conexão conhecida, fechar o pedido já dispara o ciclo automático de envio, e o enviador só roda um ciclo por vez: se ele estiver com a
+        // vez, o envio direto abaixo volta na hora (JaEmAndamento) sem ter levado o 401. Esperar o ciclo é o sinal de que o 401 já foi tratado; o
+        // envio direto cobre o caso de o fechamento não ter disparado ciclo nenhum.
+        await ambiente.Envio.Agendamento.AguardarCicloAsync();
         await ambiente.Envio.Enviador.EnviarPendentesAsync();
         Assert.True(ambiente.Envio.Nucleo.Sessao.SessaoAtual!.Vencida);
     }
