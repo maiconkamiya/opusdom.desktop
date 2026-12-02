@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Opusdom.Desktop.App.Servicos;
+using Opusdom.Desktop.Core.Atualizacao;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
@@ -26,6 +27,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     private readonly EnvioDePedidos _envio;
     private readonly AcompanhamentoDePedidos _acompanhamento;
     private readonly ConfiguracaoDoServidor _servidor;
+    private readonly ServicoDeAtualizacao _servicoDeAtualizacao;
     private readonly IServicoDeDialogos _dialogos;
     private readonly Action<Action> _naInterface;
 
@@ -37,6 +39,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <param name="envio">O envio dos pedidos fechados ao servidor (enviador e agendador).</param>
     /// <param name="acompanhamento">O acompanhamento do andamento dos pedidos enviados.</param>
     /// <param name="servidor">A configuração do servidor.</param>
+    /// <param name="atualizacao">O serviço que avisa de versão nova e atualiza o app.</param>
     /// <param name="dialogos">Os diálogos.</param>
     /// <param name="naInterface">Leva um trecho à thread de interface; <c>null</c> roda direto.</param>
     public JanelaPrincipalViewModel(
@@ -47,6 +50,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         EnvioDePedidos envio,
         AcompanhamentoDePedidos acompanhamento,
         ConfiguracaoDoServidor servidor,
+        ServicoDeAtualizacao atualizacao,
         IServicoDeDialogos dialogos,
         Action<Action>? naInterface = null)
     {
@@ -57,6 +61,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         ArgumentNullException.ThrowIfNull(envio);
         ArgumentNullException.ThrowIfNull(acompanhamento);
         ArgumentNullException.ThrowIfNull(servidor);
+        ArgumentNullException.ThrowIfNull(atualizacao);
         ArgumentNullException.ThrowIfNull(dialogos);
 
         _sessao = sessao;
@@ -66,8 +71,10 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         _envio = envio;
         _acompanhamento = acompanhamento;
         _servidor = servidor;
+        _servicoDeAtualizacao = atualizacao;
         _dialogos = dialogos;
         _naInterface = naInterface ?? (acao => acao());
+        Atualizacao = new AtualizacaoViewModel(atualizacao, envio, modelo => _dialogos.MostrarAtualizacaoAsync(modelo), _naInterface);
         Tela = sessao.SessaoAtual is null ? CriarLogin(podeVoltar: false) : CriarInicial();
         _sessao.Alterada += AoMudarASessao;
     }
@@ -75,6 +82,9 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
     /// <summary>A tela em exibição: <see cref="LoginViewModel"/> ou <see cref="InicialViewModel"/>.</summary>
     [ObservableProperty]
     public partial object Tela { get; set; }
+
+    /// <summary>A faixa "Nova versão disponível", o diálogo de atualização e a linha do "Sobre".</summary>
+    public AtualizacaoViewModel Atualizacao { get; }
 
     /// <summary>O título da janela.</summary>
     public string Titulo => InformacoesDoProduto.Nome;
@@ -98,6 +108,7 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
             _ = _cadastros.Agendamento.AoAbrirOAppAsync();
             _ = _envio.Agendamento.AoAbrirOAppAsync();
             _ = _acompanhamento.Agendamento.AoAbrirOAppAsync();
+            _ = _servicoDeAtualizacao.IniciarAsync();
 
             return;
         }
@@ -114,17 +125,21 @@ public sealed partial class JanelaPrincipalViewModel : ObservableObject, IDispos
         _ = _cadastros.Agendamento.AoAbrirOAppAsync();
         _ = _envio.Agendamento.AoAbrirOAppAsync();
         _ = _acompanhamento.Agendamento.AoAbrirOAppAsync();
+
+        // Por último: a consulta da versão nunca atrasa a sessão nem os ciclos de dados; falha dela é silenciosa.
+        _ = _servicoDeAtualizacao.IniciarAsync();
     }
 
     /// <summary>Abre a janela "Sobre".</summary>
     /// <returns>Conclui quando a janela fecha.</returns>
     [RelayCommand]
-    public async Task MostrarSobreAsync() => await _dialogos.MostrarSobreAsync();
+    public async Task MostrarSobreAsync() => await _dialogos.MostrarSobreAsync(Atualizacao);
 
     /// <summary>Para de ouvir a sessão e solta a tela atual.</summary>
     public void Dispose()
     {
         _sessao.Alterada -= AoMudarASessao;
+        Atualizacao.Dispose();
         EncerrarTela(Tela);
     }
 

@@ -230,7 +230,7 @@ public sealed class BaixadorDoInstaladorTestes : IDisposable
         var travou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var manipulador = new ManipuladorDeDownload((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StreamContent(new FluxoQueTrava(new byte[4096], travou)),
+            Content = new StreamContent(new FluxoQueTrava(4096, travou)),
         }));
         var baixador = Criar(manipulador);
         using var cancelamento = new CancellationTokenSource();

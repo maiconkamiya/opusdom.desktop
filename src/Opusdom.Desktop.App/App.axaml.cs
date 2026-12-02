@@ -30,13 +30,15 @@ public sealed class App : Application
 
                 JanelaPrincipal? janela = null;
                 var dialogos = new ServicoDeDialogos(() => janela);
-                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Pedidos, contexto.Envio, contexto.Acompanhamento, contexto.Servidor, dialogos, ExecutorDeInterface.Executar);
+                var viewModel = new JanelaPrincipalViewModel(contexto.Sessao, contexto.Monitor, contexto.Cadastros, contexto.Pedidos, contexto.Envio, contexto.Acompanhamento, contexto.Servidor, contexto.Atualizacao, dialogos, ExecutorDeInterface.Executar);
                 // Primeiro as telas (o editor grava o que falta), depois os serviços e o banco.
                 desktop.Exit += (_, _) =>
                 {
                     viewModel.Dispose();
                     contexto.Dispose();
                 };
+                // Depois de o instalador abrir, o app encerra pelo mesmo caminho de fechar a janela: as telas gravam o que falta e os serviços param.
+                viewModel.Atualizacao.FecharAplicativo += () => desktop.Shutdown();
                 janela = new JanelaPrincipal(viewModel);
                 desktop.MainWindow = janela;
                 janela.Opened += async (_, _) => await viewModel.IniciarAsync();

@@ -55,6 +55,23 @@
     <Setter Property="Padding" Value="24,10" />
   </Style>
 
+  <!-- Faixa da versao nova no alto da janela: fundo da superficie, borda fina, sem sombra. -->
+  <Style Selector="Border.faixa-de-atualizacao">
+    <Setter Property="Background" Value="{StaticResource Marca.Superficie}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="24,10" />
+  </Style>
+
+  <!-- Caixa das notas da versao: fundo branco, borda fina. -->
+  <Style Selector="Border.notas">
+    <Setter Property="Background" Value="{StaticResource Marca.Branco}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+
   <Style Selector="TextBox">
     <Setter Property="Background" Value="{StaticResource Marca.Branco}" />
     <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />

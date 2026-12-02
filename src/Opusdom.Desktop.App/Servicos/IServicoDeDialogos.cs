@@ -28,9 +28,15 @@ public interface IServicoDeDialogos
     /// <returns><c>true</c> se a URL foi trocada.</returns>
     Task<bool> EditarServidorAsync(ConfiguracaoDoServidor configuracao);
 
-    /// <summary>Abre a janela "Sobre".</summary>
+    /// <summary>Abre a janela "Sobre", com a linha de atualização e o botão "Verificar atualizações".</summary>
+    /// <param name="atualizacao">O view model da atualização do app.</param>
     /// <returns>Conclui quando a janela fecha.</returns>
-    Task MostrarSobreAsync();
+    Task MostrarSobreAsync(AtualizacaoViewModel atualizacao);
+
+    /// <summary>Abre o diálogo de atualização: versão instalada e nova, notas, "Baixar e instalar", progresso e falhas.</summary>
+    /// <param name="atualizacao">O view model da atualização do app.</param>
+    /// <returns>Conclui quando o diálogo fecha.</returns>
+    Task MostrarAtualizacaoAsync(AtualizacaoViewModel atualizacao);
 
     /// <summary>Abre o formulário "Cadastrar cliente" (ou "Corrigir cadastro do cliente") sobre o view model dado.</summary>
     /// <param name="modelo">O view model do formulário, já com o texto digitado ou o cliente em correção.</param>

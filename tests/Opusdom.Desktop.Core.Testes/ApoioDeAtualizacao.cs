@@ -96,10 +96,10 @@ internal sealed class ManipuladorDeDownload : HttpMessageHandler
     }
 }
 
-/// <summary>Um fluxo que entrega alguns bytes e depois trava até o cancelamento (para testar "Cancelar" no meio do download).</summary>
-internal sealed class FluxoQueTrava(byte[] inicio, TaskCompletionSource travou) : Stream
+/// <summary>Um fluxo que entrega alguns bytes (zeros, gerados na hora) e depois trava até o cancelamento (para testar "Cancelar" e o progresso no meio do download).</summary>
+internal sealed class FluxoQueTrava(long bytesAEntregar, TaskCompletionSource travou) : Stream
 {
-    private int _entregues;
+    private long _entregues;
 
     public override bool CanRead => true;
 
@@ -123,10 +123,10 @@ internal sealed class FluxoQueTrava(byte[] inicio, TaskCompletionSource travou) 
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        if (_entregues < inicio.Length)
+        if (_entregues < bytesAEntregar)
         {
-            var quantos = Math.Min(buffer.Length, inicio.Length - _entregues);
-            inicio.AsMemory(_entregues, quantos).CopyTo(buffer);
+            var quantos = (int)Math.Min(buffer.Length, bytesAEntregar - _entregues);
+            buffer.Span[..quantos].Clear();
             _entregues += quantos;
 
             return quantos;

@@ -15,6 +15,7 @@
     <Compile Include="..\Opusdom.Desktop.Core.Testes\ApoioDeCadastros.cs" Link="ApoioDeCadastros.cs" />
     <Compile Include="..\Opusdom.Desktop.Core.Testes\ApoioDeEnvio.cs" Link="ApoioDeEnvio.cs" />
     <Compile Include="..\Opusdom.Desktop.Core.Testes\ApoioDeClientes.cs" Link="ApoioDeClientes.cs" />
+    <Compile Include="..\Opusdom.Desktop.Core.Testes\ApoioDeAtualizacao.cs" Link="ApoioDeAtualizacao.cs" />
   </ItemGroup>
 
   <ItemGroup>

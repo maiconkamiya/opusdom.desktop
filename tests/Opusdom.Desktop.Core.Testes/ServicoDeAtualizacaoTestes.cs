@@ -328,7 +328,7 @@ public sealed class ServicoDeAtualizacaoTestes
         ambiente.Publicar("0.9.0");
         await ambiente.Servico.VerificarAsync();
         var travou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var servidorDeArquivos = new ManipuladorDeDownload((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FluxoQueTrava(new byte[2048], travou)) }));
+        var servidorDeArquivos = new ManipuladorDeDownload((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FluxoQueTrava(2048, travou)) }));
         using var http = new HttpClient(servidorDeArquivos, disposeHandler: false);
         using var servico = new ServicoDeAtualizacao(ambiente.Consulta, new BaixadorDoInstalador(http, ambiente.PastaDeAtualizacoes), ambiente.Executor, ambiente.Nucleo.Sessao, new AgendadorFalso(), () => false, "0.8.0");
         await servico.VerificarAsync();
@@ -355,7 +355,7 @@ public sealed class ServicoDeAtualizacaoTestes
         ambiente.Publicar("0.9.0");
         await ambiente.Servico.VerificarAsync();
         var travou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var servidorDeArquivos = new ManipuladorDeDownload((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FluxoQueTrava(new byte[2048], travou)) }));
+        var servidorDeArquivos = new ManipuladorDeDownload((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FluxoQueTrava(2048, travou)) }));
         using var http = new HttpClient(servidorDeArquivos, disposeHandler: false);
         using var servico = new ServicoDeAtualizacao(ambiente.Consulta, new BaixadorDoInstalador(http, ambiente.PastaDeAtualizacoes), ambiente.Executor, ambiente.Nucleo.Sessao, new AgendadorFalso(), () => false, "0.8.0");
         await servico.VerificarAsync();

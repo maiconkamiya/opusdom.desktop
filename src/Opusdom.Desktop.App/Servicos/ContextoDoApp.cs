@@ -2,6 +2,7 @@ using System;
 
 using Opusdom.Desktop.Core;
 using Opusdom.Desktop.Core.Api;
+using Opusdom.Desktop.Core.Atualizacao;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
@@ -17,8 +18,9 @@ public sealed class ContextoDoApp : IDisposable
 {
     private readonly ClienteApi _api;
     private readonly NotificadorDeRedeDoSistema _rede;
+    private readonly System.Net.Http.HttpClient _httpDoDownload;
 
-    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, EnvioDePedidos envio, AcompanhamentoDePedidos acompanhamento, NotificadorDeRedeDoSistema rede)
+    private ContextoDoApp(BancoLocal banco, ConfiguracaoDoServidor servidor, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, CadastrosLocais cadastros, PedidosLocais pedidos, EnvioDePedidos envio, AcompanhamentoDePedidos acompanhamento, ServicoDeAtualizacao atualizacao, System.Net.Http.HttpClient httpDoDownload, NotificadorDeRedeDoSistema rede)
     {
         Banco = banco;
         Servidor = servidor;
@@ -29,6 +31,8 @@ public sealed class ContextoDoApp : IDisposable
         Pedidos = pedidos;
         Envio = envio;
         Acompanhamento = acompanhamento;
+        Atualizacao = atualizacao;
+        _httpDoDownload = httpDoDownload;
         _rede = rede;
     }
 
@@ -55,6 +59,9 @@ public sealed class ContextoDoApp : IDisposable
 
     /// <summary>O acompanhamento do andamento dos pedidos enviados (acompanhador e agendador).</summary>
     public AcompanhamentoDePedidos Acompanhamento { get; }
+
+    /// <summary>A atualização do app: consulta de versão, download conferido e abertura do instalador.</summary>
+    public ServicoDeAtualizacao Atualizacao { get; }
 
     /// <summary>Abre o banco, restaura a sessão gravada e liga tudo.</summary>
     /// <param name="pasta">A pasta de dados; <c>null</c> usa <c>%LOCALAPPDATA%\OpusDomDesktop</c>.</param>
@@ -85,17 +92,24 @@ public sealed class ContextoDoApp : IDisposable
 
         var acompanhamento = new AcompanhamentoDePedidos(pedidos, api, sessao, monitor, envio, new AgendadorComTemporizador());
 
-        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, envio, acompanhamento, rede);
+        // O download tem o próprio HttpClient (sem o token da sessão, sem redirecionamento automático): o instalador vem de outro endereço.
+        var httpDoDownload = BaixadorDoInstalador.CriarHttpClient();
+        var baixador = new BaixadorDoInstalador(httpDoDownload, pasta is null ? BaixadorDoInstalador.PastaPadrao() : System.IO.Path.Combine(pasta, BaixadorDoInstalador.NomeDaPasta));
+        var atualizacao = new ServicoDeAtualizacao(new ConsultaDeVersao(api), baixador, new ExecutorDoInstalador(), sessao, new AgendadorComTemporizador(), () => envio.Agendamento.EmAndamento);
+
+        return new ContextoDoApp(banco, servidor, api, sessao, monitor, cadastros, pedidos, envio, acompanhamento, atualizacao, httpDoDownload, rede);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
+        Atualizacao.Dispose();
         Acompanhamento.Dispose();
         Envio.Dispose();
         Cadastros.Dispose();
         Monitor.Dispose();
         _rede.Dispose();
         _api.Dispose();
+        _httpDoDownload.Dispose();
     }
 }
