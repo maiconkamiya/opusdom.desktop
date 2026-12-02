@@ -296,6 +296,105 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    /// <summary>Um pedido fictício completo da "Loja Demonstração", com os campos da A6, aberto no editor em abas.</summary>
+    private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoEmAbasAsync(AmbienteDeApp ambiente, double altura = 1260)
+    {
+        var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+        var pedido = PedidosTestes.GravarPedidoValido(ambiente, original => original with
+        {
+            TipoCobrancaId = 2,
+            PlanoPagamentoId = 2,
+            TransportadoraId = 5,
+            FreteModalidade = 1,
+            IndicadorPresenca = 1,
+            NaturezaOperacao = "Venda de mercadoria",
+            Especie = "Caixas",
+            Volume = 12,
+            PesoBruto = 148.5m,
+            PesoLiquido = 140m,
+            Frete = 35m,
+            Desconto = 50m,
+            DataPrevista = new DateOnly(2026, 12, 4),
+            Observacao = "Entregar no período da manhã.",
+            InfoAdicionais = "Pedido conferido com o cliente por telefone. Mercadoria com seguro contratado.",
+            Itens =
+            [
+                new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+                new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
+            ],
+        });
+        inicial.IrParaPedidos();
+        janela.Width = 1200;
+        janela.Height = altura;
+        var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+        Assert.Empty(editor.Problemas);
+
+        return (janela, editor);
+    }
+
+    private static void SalvarCaptura(Window janela, string nome)
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+        janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, nome), PngBitmapEncoderOptions.Default);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Cabecalho_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, 1750);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaCabecalho);
+            Assert.False(string.IsNullOrEmpty(editor.TransportadoraNome));
+            SalvarCaptura(janela, "a6-cabecalho.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Itens_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            SalvarCaptura(janela, "a6-itens.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Produto_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaProduto);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a6-produto.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Observacoes_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaObservacoes);
+            SalvarCaptura(janela, "a6-observacoes.png");
+            janela.Close();
+        });
+    }
+
     /// <summary>Quatro pedidos fictícios da "Loja Demonstração": dois rascunhos, um orçamento e um fechado, em dias diferentes.</summary>
     private static void GravarPedidosDeDemonstracao(AmbienteDeApp ambiente)
     {
