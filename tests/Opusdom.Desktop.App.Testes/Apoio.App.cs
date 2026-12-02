@@ -161,6 +161,23 @@ internal sealed class AmbienteDeApp : IDisposable
         AuxiliarDeInterface.Assentar();
     }
 
+    /// <summary>
+    /// Espera o estado final: nenhum ciclo em segundo plano (envio, acompanhamento e sincronização) em andamento. O fim de um ciclo dispara outro (o envio
+    /// que termina chama o acompanhamento, que consulta o servidor e avisa o monitor de conexão), então esperar só um deles deixa o seguinte rodando e ele
+    /// pode desfazer o que o teste acabou de registrar (a conexão volta sozinha). Repete até uma passada inteira sem encontrar nenhum em andamento.
+    /// </summary>
+    public async Task AguardarCiclosAsync()
+    {
+        do
+        {
+            await Envio.Agendamento.AguardarCicloAsync();
+            await Acompanhamento.Agendamento.AguardarCicloAsync();
+            await Cadastros.Agendamento.AguardarCicloAsync();
+            AuxiliarDeInterface.Assentar();
+        }
+        while (Envio.Agendamento.EmAndamento || Acompanhamento.Agendamento.EmAndamento || Cadastros.Agendamento.EmAndamento);
+    }
+
     public void Dispose()
     {
         // Primeiro as telas (param de ouvir os ciclos), depois os cadastros, o monitor e o banco: nada posta aviso para um banco já apagado.

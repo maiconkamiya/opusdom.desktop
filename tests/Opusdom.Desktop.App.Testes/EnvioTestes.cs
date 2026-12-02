@@ -81,7 +81,7 @@ public sealed class EnvioTestes
             Responder(HttpStatusCode.ServiceUnavailable, """{"message":"Servidor em manutenção."}"""));
 
         ambiente.Monitor.RegistrarResultado(alcancou: true);
-        await ambiente.AguardarEnvioAsync();
+        await ambiente.AguardarCiclosAsync();
         await AssentarAsync(inicial);
 
         return (janela, inicial, new CenarioDaFila(rascunho, montado, pendente, bloqueado, orcamento, recusado, emEspera));
@@ -128,7 +128,7 @@ public sealed class EnvioTestes
 
             // A conexão volta; o ciclo automático respeita a espera de 30 s e não envia nada. "Enviar agora" ignora a espera, e o 401 vence a sessão.
             ambiente.Monitor.RegistrarResultado(alcancou: true);
-            await ambiente.AguardarEnvioAsync();
+            await ambiente.AguardarCiclosAsync();
             ambiente.ServidorDePedidos.Enfileirar(Responder(HttpStatusCode.Unauthorized, """{"message":"Unauthenticated."}"""));
             await inicial.Envio.EnviarAgoraEEsperarAsync();
             await AssentarAsync(inicial);
