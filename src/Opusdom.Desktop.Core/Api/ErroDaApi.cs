@@ -13,13 +13,15 @@ namespace Opusdom.Desktop.Core.Api;
 /// <param name="Erros">Os erros por campo (<c>errors</c> do Laravel); vazio se não houver.</param>
 /// <param name="EsperarPor">O <c>Retry-After</c> da resposta, se houver.</param>
 /// <param name="Extras">Os demais campos de texto ou número da resposta (por exemplo, <c>preco_minimo</c> e <c>preco_final</c> do preço abaixo do mínimo), em texto.</param>
+/// <param name="MensagemDoServidor">O campo <c>message</c> como o servidor mandou, sem a troca por texto padrão que <paramref name="Mensagem"/> faz em 401, 404, 429 e 5xx; <c>null</c> se a resposta não trouxe.</param>
 public sealed record ErroDaApi(
     int Status,
     string Mensagem,
     string? Codigo = null,
     IReadOnlyDictionary<string, IReadOnlyList<string>>? Erros = null,
     TimeSpan? EsperarPor = null,
-    IReadOnlyDictionary<string, string>? Extras = null)
+    IReadOnlyDictionary<string, string>? Extras = null,
+    string? MensagemDoServidor = null)
 {
     /// <summary>Os erros por campo, nunca nulo.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ErrosPorCampo { get; } = Erros ?? new Dictionary<string, IReadOnlyList<string>>();
