@@ -29,6 +29,7 @@ public sealed class EnvioDePedidos : IDisposable
             EnviadorDeClientes = new EnviadorDeClientes(cadastros.ClientesPendentes, cadastros.Catalogo, cadastros.Sincronizador, api, sessao, pedidos.Relogio, pausa);
         }
 
+        ClientesPendentes = cadastros?.ClientesPendentes;
         Agendamento = new AgendadorDeEnvio(
             Enviador,
             pedidos.Repositorio,
@@ -49,6 +50,9 @@ public sealed class EnvioDePedidos : IDisposable
 
     /// <summary>O enviador dos clientes cadastrados offline, ou <c>null</c> se o envio foi ligado sem os cadastros.</summary>
     public EnviadorDeClientes? EnviadorDeClientes { get; }
+
+    /// <summary>Os clientes cadastrados offline que esperam o servidor, ou <c>null</c> se o envio foi ligado sem os cadastros.</summary>
+    public RepositorioDeClientesPendentes? ClientesPendentes { get; }
 
     /// <summary>O agendador dos ciclos.</summary>
     public AgendadorDeEnvio Agendamento { get; }

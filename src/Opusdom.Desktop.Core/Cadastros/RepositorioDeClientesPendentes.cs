@@ -203,6 +203,23 @@ public sealed class RepositorioDeClientesPendentes
         return Convert.ToInt32(comando.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Lê o registro do cliente que o servidor cadastrou ou vinculou (o histórico guarda 30 dias).</summary>
+    /// <param name="idServidor">O id do cliente no servidor.</param>
+    /// <returns>O registro mais recente, ou <c>null</c> se este computador não cadastrou esse cliente.</returns>
+    public ClientePendente? ObterPorIdServidor(long idServidor) =>
+        Ler("WHERE id_servidor = $chave AND situacao IN ('cadastrado', 'vinculado')", ("$chave", idServidor)).LastOrDefault();
+
+    /// <summary>Quantos clientes esperam para sair (pendentes e em envio; os recusados não saem sozinhos).</summary>
+    /// <returns>A contagem.</returns>
+    public int ContarNaFila()
+    {
+        using var conexao = _banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText = "SELECT COUNT(*) FROM clientes_pendentes WHERE situacao IN ('pendente', 'enviando');";
+
+        return Convert.ToInt32(comando.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
     /// <summary>
     /// Corrige um cliente pendente ou recusado (o mesmo UUID, a mesma chave de idempotência): confere as regras, regrava o cliente, o endereço e o
     /// corpo e, se estava recusado, volta para a fila com as tentativas zeradas.
