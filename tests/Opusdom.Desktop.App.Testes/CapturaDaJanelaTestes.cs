@@ -467,6 +467,89 @@ public sealed class CapturaDaJanelaTestes
     }
 
     [FatoComCaptura]
+    public async Task Gera_a_captura_da_consulta_de_CNPJ_no_formulario_de_cliente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            formulario.Uf = string.Empty;
+            await formulario.BuscarCnpjCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-cnpj.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_consulta_de_CEP_no_formulario_de_cliente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            ConsultasDoClienteTestes.IrParaAba(formulario, 1);
+            formulario.Cep = "69010-000";
+            await formulario.BuscarCepCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-cep.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_consulta_de_SEFAZ_no_formulario_de_cliente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            formulario.Uf = "AM";
+            await formulario.ConsultarSefazCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-sefaz.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_lista_de_ocorrencias_da_SEFAZ()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            formulario.Uf = "AM";
+            ambiente.Consultas.RespostaDaSefaz = (_, _) => ServidorDeConsultasFalso.Json(
+                System.Net.HttpStatusCode.OK,
+                ServidorDeConsultasFalso.CorpoDaSefaz(
+                    ServidorDeConsultasFalso.Ocorrencia("041234567", municipio: "Manaus"),
+                    ServidorDeConsultasFalso.Ocorrencia("049999999", habilitado: false, situacao: "Suspenso", municipio: "Itacoatiara")));
+            await formulario.ConsultarSefazCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            janela.Height = 820;
+            janela.Achar<Avalonia.Controls.ListBox>("ListaDeOcorrenciasDaSefaz").SelectedIndex = 0;
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-ocorrencias.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_formulario_de_cliente_sem_internet()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente, comConexao: false);
+            formulario.Uf = "AM";
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-offline.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
     public async Task Gera_a_captura_da_tela_de_clientes_com_o_cliente_pendente()
     {
         await SessaoDeInterface.Rodar(async () =>

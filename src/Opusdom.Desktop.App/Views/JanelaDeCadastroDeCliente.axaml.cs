@@ -41,6 +41,7 @@ public partial class JanelaDeCadastroDeCliente : Window
         {
             modelo.FecharSolicitado -= AoPedirParaFechar;
             modelo.FocoSolicitado -= AoPedirFoco;
+            modelo.Dispose();
         };
         KeyDown += (_, argumentos) =>
         {

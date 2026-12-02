@@ -119,7 +119,11 @@ internal sealed class AmbienteDeApp : IDisposable
         ServidorDePedidos.Instalar(Nucleo.Manipulador);
         Clientes = new ServidorDeClientesFalso(Servidor, Nucleo.Relogio);
         Clientes.Instalar(Nucleo.Manipulador);
+        Consultas = new ServidorDeConsultasFalso(Nucleo.Manipulador);
     }
+
+    /// <summary>O servidor de consultas falso (<c>GET /consultas/cnpj</c>, <c>/cep</c> e <c>/cadastro-sefaz</c>), com respostas de uma "Comercial Rio Negro Ltda" fictícia.</summary>
+    public ServidorDeConsultasFalso Consultas { get; }
 
     /// <summary>O servidor de clientes falso (<c>POST</c> e <c>GET /clientes</c>, <c>/clientes/padroes</c>), espelhado na sincronização.</summary>
     public ServidorDeClientesFalso Clientes { get; }

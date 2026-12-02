@@ -1993,7 +1993,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return;
         }
 
-        var formulario = new CadastroDoClienteViewModel(_cadastroDeCliente.Repositorio, _modulo.Catalogo, TextoDaBuscaDeCliente);
+        var formulario = new CadastroDoClienteViewModel(_cadastroDeCliente.Repositorio, _modulo.Catalogo, TextoDaBuscaDeCliente, consultas: _cadastroDeCliente.Consultas?.ComEmpresaDoPedido(() => EmpresaSelecionada?.Id));
         var resultado = await _dialogos.CadastrarClienteAsync(formulario);
         if (resultado.Desfecho == DesfechoDoFormularioDeCliente.Cancelado || _encerrado)
         {

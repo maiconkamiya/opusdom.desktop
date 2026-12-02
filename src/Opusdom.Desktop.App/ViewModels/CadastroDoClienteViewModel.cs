@@ -2,13 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 using Microsoft.Data.Sqlite;
 
+using Opusdom.Desktop.App.Pedidos;
 using Opusdom.Desktop.Core.Cadastros;
+using Opusdom.Desktop.Core.Conexao;
+using Opusdom.Desktop.Core.Consultas;
+using Opusdom.Desktop.Core.Pedidos;
 
 namespace Opusdom.Desktop.App.ViewModels;
 
@@ -34,6 +40,15 @@ public sealed record ResultadoDoFormularioDeCliente(DesfechoDoFormularioDeClient
     public static ResultadoDoFormularioDeCliente Cancelado { get; } = new(DesfechoDoFormularioDeCliente.Cancelado);
 }
 
+/// <summary>Uma inscrição estadual da lista que a SEFAZ devolveu, para o vendedor escolher.</summary>
+/// <param name="Ocorrencia">A inscrição.</param>
+/// <param name="Texto">"IE 041234567 · Habilitado · Manaus".</param>
+public sealed record LinhaDeOcorrenciaDaSefaz(OcorrenciaDoCadastroSefaz Ocorrencia, string Texto)
+{
+    /// <inheritdoc />
+    public override string ToString() => Texto;
+}
+
 /// <summary>Uma linha do resumo de problemas do formulário.</summary>
 /// <param name="Campo">O campo (ver <see cref="CamposDoClienteNovo"/>).</param>
 /// <param name="Texto">"Rótulo: mensagem".</param>
@@ -43,10 +58,18 @@ public sealed record ProblemaDoFormularioDeCliente(string Campo, string Texto);
 /// O formulário "Cadastrar cliente" (e a correção de um cliente que o servidor ainda não aceitou): três abas (Identificação, Contato e endereço,
 /// Configurações), com região, tipo de cobrança e plano já escolhidos pelos padrões do servidor. Confere as regras do <see cref="ValidadorDoClienteNovo"/>
 /// ao cadastrar, mostra o erro de cada campo e o resumo, e leva o vendedor à aba e ao campo do problema. Não grava nada no servidor: grava neste computador
-/// e o envio cuida do resto.
+/// e o envio cuida do resto. Com <see cref="AcessoAsConsultas"/>, os botões "Buscar" (CNPJ e CEP) e "Consultar SEFAZ" preenchem campos pelo servidor, só com
+/// internet: o formulário continua inteiro utilizável sem conexão, digitando tudo à mão. A consulta preenche só o que traz (valor vazio não apaga o digitado) e
+/// nunca mexe em região, tipo de cobrança nem plano; ela não grava nada, o vendedor revisa e usa "Cadastrar".
 /// </summary>
-public sealed partial class CadastroDoClienteViewModel : ObservableObject
+public sealed partial class CadastroDoClienteViewModel : ObservableObject, IDisposable
 {
+    /// <summary>A dica dos botões de consulta e o aviso do formulário quando não há conexão.</summary>
+    public const string TextoSemInternet = "Sem internet. A consulta precisa de conexão.";
+
+    /// <summary>A mensagem da consulta na SEFAZ que não achou o documento.</summary>
+    public const string TextoSemOcorrencias = ServicoDeConsultas.MensagemSemOcorrencias;
+
     private static readonly IReadOnlyDictionary<string, string> CampoDaPropriedade = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [nameof(PessoaFisica)] = CamposDoClienteNovo.Documento,
@@ -75,15 +98,21 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
     private readonly ClientePendente? _emEdicao;
     private readonly IReadOnlyList<TipoDeCobrancaLocal> _tipos;
     private readonly IReadOnlyList<PlanoDePagamentoLocal> _planos;
+    private readonly AcessoAsConsultas? _consultas;
+    private readonly Action<Action> _naInterface;
+    private readonly CancellationTokenSource _cancelamento = new();
     private Dictionary<string, string> _erros = [];
     private bool _montandoOpcoes;
+    private bool _encerrado;
+    private string? _documentoConsultado;
 
     /// <summary>Abre o formulário.</summary>
     /// <param name="repositorio">Os clientes cadastrados neste computador (valida e grava).</param>
     /// <param name="catalogo">Os cadastros locais (regiões, tipos de cobrança, planos e os padrões do cliente novo).</param>
     /// <param name="textoDigitado">O que o vendedor digitou na pesquisa: 11 ou 14 dígitos viram o CPF ou CNPJ (e escolhem o tipo); qualquer outro texto vira o nome.</param>
     /// <param name="emEdicao">O cliente pendente ou recusado que está sendo corrigido; <c>null</c> num cadastro novo.</param>
-    public CadastroDoClienteViewModel(RepositorioDeClientesPendentes repositorio, CatalogoLocal catalogo, string? textoDigitado = null, ClientePendente? emEdicao = null)
+    /// <param name="consultas">Liga os botões de consulta de CNPJ, CEP e SEFAZ; <c>null</c> deixa o formulário sem eles.</param>
+    public CadastroDoClienteViewModel(RepositorioDeClientesPendentes repositorio, CatalogoLocal catalogo, string? textoDigitado = null, ClientePendente? emEdicao = null, AcessoAsConsultas? consultas = null)
     {
         ArgumentNullException.ThrowIfNull(repositorio);
         ArgumentNullException.ThrowIfNull(catalogo);
@@ -91,6 +120,8 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
         _repositorio = repositorio;
         _catalogo = catalogo;
         _emEdicao = emEdicao;
+        _consultas = consultas;
+        _naInterface = consultas?.NaInterface ?? (acao => acao());
         _tipos = catalogo.ListarTiposDeCobranca();
         _planos = catalogo.ListarPlanos();
         Regioes = [.. catalogo.ListarRegioes().Select(regiao => new OpcaoDeFiltro(regiao.Id, regiao.Nome))];
@@ -110,6 +141,10 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
 
         _montandoOpcoes = false;
         ReconstruirPlanos(PlanoSelecionado?.Id);
+        if (consultas is not null)
+        {
+            consultas.Monitor.Alterado += AoMudarAConexao;
+        }
     }
 
     /// <summary>Disparado quando o formulário deve fechar, com o resultado.</summary>
@@ -152,7 +187,7 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
 
     /// <summary>Pessoa física (senão, jurídica).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PessoaJuridica), nameof(RotuloDoDocumento), nameof(RotuloDoNome), nameof(PlaceholderDoDocumento))]
+    [NotifyPropertyChangedFor(nameof(PessoaJuridica), nameof(RotuloDoDocumento), nameof(RotuloDoNome), nameof(PlaceholderDoDocumento), nameof(MostrarBuscaDeCnpj), nameof(PodeBuscarCnpj))]
     public partial bool PessoaFisica { get; set; } = true;
 
     /// <summary>O CPF ou CNPJ.</summary>
@@ -209,6 +244,7 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
 
     /// <summary>A UF.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoDoBotaoSefaz))]
     public partial string Uf { get; set; } = string.Empty;
 
     /// <summary>A região escolhida.</summary>
@@ -327,6 +363,423 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
     /// <summary>O erro do campo Observações.</summary>
     public string ErroObservacoes => ErroDe(CamposDoClienteNovo.Observacoes);
 
+    // ---- consultas de CNPJ, CEP e SEFAZ (A9) ----
+
+    /// <summary>Há consultas ligadas ao formulário (os botões aparecem).</summary>
+    public bool ConsultasDisponiveis => _consultas is not null;
+
+    /// <summary>Não há conexão com o servidor: os botões de consulta ficam desativados.</summary>
+    public bool EstaSemInternet => _consultas is not null && _consultas.Monitor.Estado == EstadoDeConexao.SemConexao;
+
+    /// <summary>Mostra o aviso "Sem internet. A consulta precisa de conexão." no alto do formulário.</summary>
+    public bool MostrarAvisoDeSemInternet => EstaSemInternet;
+
+    /// <summary>O botão "Buscar" do CNPJ aparece (pessoa jurídica).</summary>
+    public bool MostrarBuscaDeCnpj => ConsultasDisponiveis && PessoaJuridica;
+
+    /// <summary>"Buscar" do CNPJ pode ser usado: pessoa jurídica, com conexão e sem outra consulta de CNPJ em andamento.</summary>
+    public bool PodeBuscarCnpj => _consultas is not null && !EstaSemInternet && PessoaJuridica && !ConsultandoCnpj;
+
+    /// <summary>"Buscar" do CEP pode ser usado: com conexão e sem outra consulta de CEP em andamento.</summary>
+    public bool PodeBuscarCep => _consultas is not null && !EstaSemInternet && !ConsultandoCep;
+
+    /// <summary>"Consultar SEFAZ" pode ser usado: com conexão e sem outra consulta à SEFAZ em andamento.</summary>
+    public bool PodeConsultarSefaz => _consultas is not null && !EstaSemInternet && !ConsultandoSefaz;
+
+    /// <summary>O texto do botão do CNPJ.</summary>
+    public string TextoDoBotaoDeCnpj => ConsultandoCnpj ? "Consultando..." : "Buscar";
+
+    /// <summary>O texto do botão do CEP.</summary>
+    public string TextoDoBotaoDeCep => ConsultandoCep ? "Consultando..." : "Buscar";
+
+    /// <summary>O texto do botão da SEFAZ: "Consultar SEFAZ-AM" (a UF do endereço, se já foi digitada).</summary>
+    public string TextoDoBotaoSefaz => ConsultandoSefaz
+        ? "Consultando..."
+        : Uf.Trim().Length == 2 ? "Consultar SEFAZ-" + Uf.Trim().ToUpperInvariant() : "Consultar SEFAZ";
+
+    /// <summary>A dica do botão do CNPJ.</summary>
+    public string DicaDoBotaoDeCnpj => EstaSemInternet ? TextoSemInternet : "Buscar os dados do CNPJ na Receita Federal";
+
+    /// <summary>A dica do botão do CEP.</summary>
+    public string DicaDoBotaoDeCep => EstaSemInternet ? TextoSemInternet : "Buscar o endereço do CEP";
+
+    /// <summary>A dica do botão da SEFAZ.</summary>
+    public string DicaDoBotaoSefaz => EstaSemInternet ? TextoSemInternet : "Consultar o cadastro de contribuinte na SEFAZ da UF do endereço";
+
+    /// <summary>Há uma consulta de CNPJ em andamento.</summary>
+    [ObservableProperty]
+    public partial bool ConsultandoCnpj { get; set; }
+
+    /// <summary>Há uma consulta de CEP em andamento.</summary>
+    [ObservableProperty]
+    public partial bool ConsultandoCep { get; set; }
+
+    /// <summary>Há uma consulta à SEFAZ em andamento.</summary>
+    [ObservableProperty]
+    public partial bool ConsultandoSefaz { get; set; }
+
+    /// <summary>O erro da última consulta de CNPJ, mostrado abaixo do campo; vazio se não houve.</summary>
+    [ObservableProperty]
+    public partial string MensagemDoCnpj { get; set; } = string.Empty;
+
+    /// <summary>O erro da última consulta de CEP, mostrado abaixo do campo; vazio se não houve.</summary>
+    [ObservableProperty]
+    public partial string MensagemDoCep { get; set; } = string.Empty;
+
+    /// <summary>O erro (ou o "nenhuma ocorrência") da última consulta à SEFAZ, mostrado abaixo da inscrição estadual; vazio se não houve.</summary>
+    [ObservableProperty]
+    public partial string MensagemDaSefaz { get; set; } = string.Empty;
+
+    /// <summary>"Situação na Receita: ATIVA · Simples Nacional" do CNPJ consultado; vazio sem consulta. Só é exibida: não é gravada nem enviada.</summary>
+    [ObservableProperty]
+    public partial string SituacaoNaReceita { get; set; } = string.Empty;
+
+    /// <summary>A situação do CNPJ na Receita é diferente de ATIVA (o texto aparece em vermelho).</summary>
+    [ObservableProperty]
+    public partial bool SituacaoNaReceitaIrregular { get; set; }
+
+    /// <summary>O aviso do CNPJ irregular (a SEFAZ rejeita nota para ele); vazio se está ativo.</summary>
+    [ObservableProperty]
+    public partial string AvisoDaSituacaoNaReceita { get; set; } = string.Empty;
+
+    /// <summary>"Situação na SEFAZ-AM: Habilitado · Normal" da inscrição aplicada; vazio sem consulta. Só é exibida: não é gravada nem enviada.</summary>
+    [ObservableProperty]
+    public partial string SituacaoNaSefaz { get; set; } = string.Empty;
+
+    /// <summary>A inscrição não está habilitada (o texto aparece em vermelho).</summary>
+    [ObservableProperty]
+    public partial bool SituacaoNaSefazIrregular { get; set; }
+
+    /// <summary>"NF-e para este destinatário pode ser denegada" quando a inscrição não está habilitada; vazio se está.</summary>
+    [ObservableProperty]
+    public partial string AvisoDaSituacaoNaSefaz { get; set; } = string.Empty;
+
+    /// <summary>As inscrições que a SEFAZ devolveu quando são várias, para o vendedor escolher; vazia fora desse caso.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MostrarOcorrencias))]
+    public partial IReadOnlyList<LinhaDeOcorrenciaDaSefaz> OcorrenciasDaSefaz { get; set; } = [];
+
+    /// <summary>A inscrição escolhida na lista.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PodeUsarOcorrencia))]
+    public partial LinhaDeOcorrenciaDaSefaz? OcorrenciaSelecionada { get; set; }
+
+    /// <summary>A lista de inscrições está aberta.</summary>
+    public bool MostrarOcorrencias => OcorrenciasDaSefaz.Count > 0;
+
+    /// <summary>"Usar esta inscrição" pode ser usado: há uma escolhida.</summary>
+    public bool PodeUsarOcorrencia => OcorrenciaSelecionada is not null;
+
+    /// <summary>Busca o CNPJ na Receita Federal e preenche nome, fantasia, e-mail, telefone e endereço (só o que veio). Com UF, encadeia a consulta à SEFAZ em silêncio.</summary>
+    /// <returns>Conclui quando a consulta (e a cadeia) termina.</returns>
+    [RelayCommand]
+    public async Task BuscarCnpjAsync()
+    {
+        if (!PodeBuscarCnpj || _encerrado || _consultas is null)
+        {
+            return;
+        }
+
+        var documento = DocumentoDoConsumidor.Normalizar(Documento);
+        MensagemDoCnpj = string.Empty;
+        ConsultandoCnpj = true;
+        ResultadoDaConsulta<ConsultaDeCnpj> resultado;
+        try
+        {
+            resultado = await _consultas.Servico.ConsultarCnpjAsync(Documento, _cancelamento.Token);
+        }
+        finally
+        {
+            ConsultandoCnpj = false;
+        }
+
+        // O formulário fechou, ou o vendedor mudou o CNPJ enquanto a consulta corria: o resultado não vale mais.
+        if (_encerrado || resultado.Falha == FalhaDaConsulta.Cancelada || documento != DocumentoDoConsumidor.Normalizar(Documento))
+        {
+            return;
+        }
+
+        if (!resultado.Sucesso)
+        {
+            MensagemDoCnpj = resultado.Mensagem;
+
+            return;
+        }
+
+        var consulta = resultado.Valor;
+        AplicarCampos(AplicadorDeConsultas.AplicarConsultaDeCnpj(Montar(), consulta));
+        _documentoConsultado = documento;
+        SituacaoNaReceita = TextosDasConsultas.SituacaoNaReceita(consulta);
+        SituacaoNaReceitaIrregular = TextosDasConsultas.SituacaoIrregular(consulta.Situacao);
+        AvisoDaSituacaoNaReceita = TextosDasConsultas.AvisoDaSituacaoNaReceita(consulta.Situacao);
+
+        // Como no web: achou o CNPJ e há UF, tenta a SEFAZ sem interromper nem avisar (só preenche com uma ocorrência clara).
+        if (Uf.Trim().Length > 0)
+        {
+            await ConsultarSefazAsync(silencioso: true);
+        }
+    }
+
+    /// <summary>Busca o CEP e preenche logradouro, complemento (se vier), bairro, cidade e UF (só o que veio).</summary>
+    /// <returns>Conclui quando a consulta termina.</returns>
+    [RelayCommand]
+    public async Task BuscarCepAsync()
+    {
+        if (!PodeBuscarCep || _encerrado || _consultas is null)
+        {
+            return;
+        }
+
+        var cep = ServicoDeConsultas.NormalizarCep(Cep);
+        MensagemDoCep = string.Empty;
+        ConsultandoCep = true;
+        ResultadoDaConsulta<ConsultaDeCep> resultado;
+        try
+        {
+            resultado = await _consultas.Servico.ConsultarCepAsync(Cep, _cancelamento.Token);
+        }
+        finally
+        {
+            ConsultandoCep = false;
+        }
+
+        if (_encerrado || resultado.Falha == FalhaDaConsulta.Cancelada || cep != ServicoDeConsultas.NormalizarCep(Cep))
+        {
+            return;
+        }
+
+        if (!resultado.Sucesso)
+        {
+            MensagemDoCep = resultado.Mensagem;
+
+            return;
+        }
+
+        AplicarCampos(AplicadorDeConsultas.AplicarConsultaDeCep(Montar(), resultado.Valor));
+    }
+
+    /// <summary>Consulta o cadastro de contribuinte na SEFAZ da UF do endereço (o "Sintegra"): uma ocorrência preenche; várias abrem a lista para escolher.</summary>
+    /// <returns>Conclui quando a consulta termina.</returns>
+    [RelayCommand]
+    public async Task ConsultarSefazAsync()
+    {
+        if (!PodeConsultarSefaz)
+        {
+            return;
+        }
+
+        await ConsultarSefazAsync(silencioso: false);
+    }
+
+    /// <summary>Aplica a inscrição escolhida na lista e fecha a lista.</summary>
+    [RelayCommand]
+    public void UsarOcorrenciaSelecionada()
+    {
+        if (OcorrenciaSelecionada is not { } linha || _encerrado)
+        {
+            return;
+        }
+
+        AplicarOcorrencia(linha.Ocorrencia, Uf);
+    }
+
+    /// <summary>Fecha a lista de inscrições sem escolher nenhuma.</summary>
+    [RelayCommand]
+    public void DescartarOcorrencias()
+    {
+        OcorrenciaSelecionada = null;
+        OcorrenciasDaSefaz = [];
+    }
+
+    /// <summary>Cancela a consulta em andamento e para de ouvir a conexão (o formulário fechou).</summary>
+    public void Dispose()
+    {
+        Encerrar();
+        _cancelamento.Dispose();
+    }
+
+    partial void OnDocumentoChanged(string value)
+    {
+        MensagemDoCnpj = string.Empty;
+        MensagemDaSefaz = string.Empty;
+        if (_documentoConsultado is not null && DocumentoDoConsumidor.Normalizar(value) != _documentoConsultado)
+        {
+            // A situação vale para o documento que foi consultado: mudou o documento, o texto some.
+            _documentoConsultado = null;
+            SituacaoNaReceita = string.Empty;
+            SituacaoNaReceitaIrregular = false;
+            AvisoDaSituacaoNaReceita = string.Empty;
+            SituacaoNaSefaz = string.Empty;
+            SituacaoNaSefazIrregular = false;
+            AvisoDaSituacaoNaSefaz = string.Empty;
+        }
+
+        if (OcorrenciasDaSefaz.Count > 0)
+        {
+            DescartarOcorrencias();
+        }
+    }
+
+    partial void OnCepChanged(string value) => MensagemDoCep = string.Empty;
+
+    partial void OnConsultandoCnpjChanged(bool value) => NotificarBotoesDeConsulta();
+
+    partial void OnConsultandoCepChanged(bool value) => NotificarBotoesDeConsulta();
+
+    partial void OnConsultandoSefazChanged(bool value) => NotificarBotoesDeConsulta();
+
+    private async Task ConsultarSefazAsync(bool silencioso)
+    {
+        if (_consultas is null || _encerrado || ConsultandoSefaz)
+        {
+            return;
+        }
+
+        var documento = DocumentoDoConsumidor.Normalizar(Documento);
+        var uf = Uf;
+        var empresa = EmpresaDaConsulta();
+        if (!silencioso)
+        {
+            MensagemDaSefaz = string.Empty;
+            DescartarOcorrencias();
+        }
+
+        ConsultandoSefaz = true;
+        ResultadoDaConsulta<ResultadoDoCadastroSefaz> resultado;
+        try
+        {
+            resultado = await _consultas.Servico.ConsultarCadastroSefazAsync(uf, documento, empresa, _cancelamento.Token);
+        }
+        finally
+        {
+            ConsultandoSefaz = false;
+        }
+
+        if (_encerrado || resultado.Falha == FalhaDaConsulta.Cancelada || documento != DocumentoDoConsumidor.Normalizar(Documento) || uf != Uf)
+        {
+            return;
+        }
+
+        if (!resultado.Sucesso)
+        {
+            if (!silencioso)
+            {
+                MensagemDaSefaz = resultado.Mensagem;
+            }
+
+            return;
+        }
+
+        var ocorrencias = resultado.Valor.Ocorrencias;
+        if (ocorrencias.Count == 1)
+        {
+            AplicarOcorrencia(ocorrencias[0], uf);
+
+            return;
+        }
+
+        if (silencioso)
+        {
+            // Várias ocorrências ou nenhuma, em silêncio: não interrompe o preenchimento com uma pergunta que o vendedor não fez.
+            return;
+        }
+
+        if (ocorrencias.Count == 0)
+        {
+            MensagemDaSefaz = TextoSemOcorrencias;
+
+            return;
+        }
+
+        OcorrenciaSelecionada = null;
+        OcorrenciasDaSefaz = [.. ocorrencias.Select(ocorrencia => new LinhaDeOcorrenciaDaSefaz(ocorrencia, TextosDasConsultas.LinhaDaOcorrencia(ocorrencia)))];
+    }
+
+    private void AplicarOcorrencia(OcorrenciaDoCadastroSefaz ocorrencia, string ufConsultada)
+    {
+        AplicarCampos(AplicadorDeConsultas.AplicarOcorrenciaDaSefaz(Montar(), ocorrencia));
+        _documentoConsultado = DocumentoDoConsumidor.Normalizar(Documento);
+        SituacaoNaSefaz = TextosDasConsultas.SituacaoNaSefaz(ocorrencia, ufConsultada);
+        SituacaoNaSefazIrregular = !ocorrencia.Habilitado;
+        AvisoDaSituacaoNaSefaz = ocorrencia.Habilitado ? string.Empty : TextosDasConsultas.AvisoDeNaoHabilitado;
+        MensagemDaSefaz = string.Empty;
+        DescartarOcorrencias();
+    }
+
+    /// <summary>
+    /// Leva ao formulário só os campos que uma consulta pode preencher. Região, tipo de cobrança, plano, consumidor final, observações, tipo de pessoa e
+    /// documento ficam fora de propósito: as consultas nunca mexem neles.
+    /// </summary>
+    private void AplicarCampos(ClienteNovo cliente)
+    {
+        Nome = cliente.Nome ?? string.Empty;
+        NomeFantasia = cliente.NomeFantasia ?? string.Empty;
+        InscricaoEstadual = cliente.InscricaoEstadual ?? string.Empty;
+        Email = cliente.Email ?? string.Empty;
+        Telefone = cliente.Telefone ?? string.Empty;
+        Cep = cliente.Cep ?? string.Empty;
+        Logradouro = cliente.Logradouro ?? string.Empty;
+        Numero = cliente.Numero ?? string.Empty;
+        Complemento = cliente.Complemento ?? string.Empty;
+        Bairro = cliente.Bairro ?? string.Empty;
+        Cidade = cliente.Cidade ?? string.Empty;
+        Uf = cliente.Uf ?? string.Empty;
+        Contribuinte = cliente.Contribuinte;
+    }
+
+    /// <summary>A empresa cujo certificado faz a consulta na SEFAZ: a do pedido aberto; sem ela (tela Clientes), a primeira empresa do catálogo local.</summary>
+    private long? EmpresaDaConsulta()
+    {
+        if (_consultas?.EmpresaDoPedido?.Invoke() is { } doPedido)
+        {
+            return doPedido;
+        }
+
+        try
+        {
+            return _catalogo.ListarEmpresas().FirstOrDefault()?.Id;
+        }
+        catch (SqliteException)
+        {
+            return null;
+        }
+    }
+
+    private void Encerrar()
+    {
+        if (_encerrado)
+        {
+            return;
+        }
+
+        _encerrado = true;
+        _cancelamento.Cancel();
+        if (_consultas is not null)
+        {
+            _consultas.Monitor.Alterado -= AoMudarAConexao;
+        }
+    }
+
+    private void AoMudarAConexao() => _naInterface(() =>
+    {
+        if (!_encerrado)
+        {
+            NotificarBotoesDeConsulta();
+        }
+    });
+
+    private void NotificarBotoesDeConsulta()
+    {
+        foreach (var nome in new[]
+        {
+            nameof(EstaSemInternet), nameof(MostrarAvisoDeSemInternet), nameof(PodeBuscarCnpj), nameof(PodeBuscarCep), nameof(PodeConsultarSefaz),
+            nameof(TextoDoBotaoDeCnpj), nameof(TextoDoBotaoDeCep), nameof(TextoDoBotaoSefaz), nameof(DicaDoBotaoDeCnpj), nameof(DicaDoBotaoDeCep), nameof(DicaDoBotaoSefaz),
+        })
+        {
+            OnPropertyChanged(nome);
+        }
+    }
+
     /// <summary>Confere os campos; se estão certos, grava o cliente neste computador e fecha o formulário. Com problemas, mostra-os e leva ao primeiro.</summary>
     [RelayCommand]
     public void Cadastrar()
@@ -432,6 +885,7 @@ public sealed partial class CadastroDoClienteViewModel : ObservableObject
 
     private void Fechar(ResultadoDoFormularioDeCliente resultado)
     {
+        Encerrar();
         Resultado = resultado;
         FecharSolicitado?.Invoke(resultado);
     }

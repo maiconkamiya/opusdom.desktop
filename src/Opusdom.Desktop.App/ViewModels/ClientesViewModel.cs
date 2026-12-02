@@ -391,7 +391,7 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await _dialogos.CadastrarClienteAsync(new CadastroDoClienteViewModel(_cadastro.Repositorio, _catalogo, emEdicao: pendente));
+            await _dialogos.CadastrarClienteAsync(new CadastroDoClienteViewModel(_cadastro.Repositorio, _catalogo, emEdicao: pendente, consultas: _cadastro.Consultas));
         }
         catch (SqliteException)
         {
