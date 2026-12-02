@@ -94,6 +94,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>> _buscaDeTransportadoras;
     private readonly BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>> _buscaDaAbaProduto;
     private readonly string _vendedor;
+    private readonly AcessoAoCadastroDeCliente? _cadastroDeCliente;
+    private readonly SynchronizationContext? _contextoDaInterface = SynchronizationContext.Current;
+    private string _textoDosResultadosDeClientes = string.Empty;
     private CancellationTokenSource? _cancelamentoDoAviso;
     private long? _transportadoraId;
     private long? _empresaDoPedido;
@@ -126,6 +129,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <param name="atrasoDaBusca">O atraso das buscas; <c>null</c> usa 250 ms.</param>
     /// <param name="acompanhamento">O acompanhamento dos pedidos enviados (botão "Atualizar status"); <c>null</c> não mostra o botão.</param>
     /// <param name="vendedor">O nome do usuário conectado, mostrado como vendedor (somente leitura); <c>null</c> mostra um texto genérico.</param>
+    /// <param name="cadastroDeCliente">Liga o botão "Cadastrar cliente" da pesquisa de cliente; <c>null</c> não oferece o cadastro.</param>
     public EditorDoPedidoViewModel(
         PedidosLocais modulo,
         PedidoLocal pedido,
@@ -134,7 +138,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         TimeSpan? atrasoDoSalvamento = null,
         TimeSpan? atrasoDaBusca = null,
         AcompanhamentoViewModel? acompanhamento = null,
-        string? vendedor = null)
+        string? vendedor = null,
+        AcessoAoCadastroDeCliente? cadastroDeCliente = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(pedido);
@@ -142,6 +147,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         ArgumentNullException.ThrowIfNull(aoSair);
 
         _modulo = modulo;
+        _cadastroDeCliente = cadastroDeCliente;
         _acompanhamento = acompanhamento;
         _vendedor = string.IsNullOrWhiteSpace(vendedor) ? "Usuário conectado" : vendedor.Trim() + " (você)";
         _pedido = pedido;
@@ -167,7 +173,13 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             TimeSpan.Zero);
         _buscaDeClientes = new BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>>(
             texto => modulo.Catalogo.BuscarClientes(texto, null, LimiteDasBuscas),
-            (resultado, _) => ResultadosDeClientes = [.. resultado.Select(ItemDeCliente.De)],
+            (resultado, texto) =>
+            {
+                _textoDosResultadosDeClientes = texto;
+                ResultadosDeClientes = [.. resultado.Select(ItemDeCliente.De)];
+                OnPropertyChanged(nameof(TextoDeNenhumClienteNaBusca));
+                OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
+            },
             atrasoDasBuscas,
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
         _buscaDeProdutos = new BuscaEmSegundoPlano<string, IReadOnlyList<ProdutoLocal>>(
@@ -187,6 +199,11 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
 
         Itens.CollectionChanged += AoMudarOsItens;
+        if (cadastroDeCliente is not null)
+        {
+            cadastroDeCliente.Repositorio.Alterado += AoMudarOsClientesCadastrados;
+        }
+
         CarregarEstadoDoEnvio();
         Carregar(pedido);
     }
@@ -407,6 +424,11 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
                 return string.Empty;
             }
 
+            if (erro == TextosDoEnvio.AguardandoOCadastroDoCliente)
+            {
+                return TextosDoEnvio.AguardandoOCadastroDoCliente + ". O pedido sai assim que o servidor aceitar o cliente novo.";
+            }
+
             var agora = _modulo.Relogio.GetUtcNow();
 
             return estado.ProximaTentativaEm is { } quando && quando > agora
@@ -414,6 +436,33 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
                 : $"A última tentativa não deu certo: {erro}";
         }
     }
+
+    /// <summary>O usuário pode cadastrar cliente (mostra o botão "Cadastrar cliente" na pesquisa).</summary>
+    public bool PodeCadastrarClienteNaBusca => _cadastroDeCliente is { } cadastro && cadastro.TemPermissao();
+
+    /// <summary>A pesquisa não achou ninguém para o texto digitado (mostra o estado vazio).</summary>
+    public bool MostrarNenhumClienteNaBusca => BuscaDeClienteAberta && ResultadosDeClientes.Count == 0 && string.Equals(_textoDosResultadosDeClientes, TextoDaBuscaDeCliente, StringComparison.Ordinal);
+
+    /// <summary>O texto do estado vazio da pesquisa de cliente; oferece o cadastro se o usuário puder cadastrar.</summary>
+    public string TextoDeNenhumClienteNaBusca
+    {
+        get
+        {
+            var texto = TextoDaBuscaDeCliente.Trim();
+            if (texto.Length == 0)
+            {
+                return "Nenhum cliente cadastrado neste computador.";
+            }
+
+            return PodeCadastrarClienteNaBusca ? $"Nenhum cliente encontrado para \"{texto}\". Cadastrar este cliente?" : $"Nenhum cliente encontrado para \"{texto}\".";
+        }
+    }
+
+    /// <summary>O aviso sobre o cliente do pedido quando ele foi cadastrado neste computador ("Cliente novo...", "Cadastrado no servidor.").</summary>
+    public string AvisoDoClienteNovo { get; private set; } = string.Empty;
+
+    /// <summary>Existe aviso sobre o cliente novo.</summary>
+    public bool TemAvisoDoClienteNovo => AvisoDoClienteNovo.Length > 0;
 
     /// <summary>O texto de apoio do total.</summary>
     public string TextoDeApoioDoTotal => "O valor final é calculado pelo servidor ao enviar.";
@@ -995,6 +1044,11 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
         _encerrado = true;
         _analise.Dispose();
+        if (_cadastroDeCliente is not null)
+        {
+            _cadastroDeCliente.Repositorio.Alterado -= AoMudarOsClientesCadastrados;
+        }
+
         _buscaDeClientes.Dispose();
         _buscaDeProdutos.Dispose();
         _buscaDeTransportadoras.Dispose();
@@ -1204,6 +1258,16 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             _ = _buscaDeClientes.BuscarAgora(TextoDaBuscaDeCliente);
         }
+    }
+
+    /// <summary>Abre o formulário "Cadastrar cliente" com o que foi digitado na pesquisa e, gravado o cliente, escolhe-o no pedido.</summary>
+    /// <returns>Conclui quando o formulário fechou e o cliente foi escolhido (ou não).</returns>
+    [RelayCommand]
+    public Task CadastrarClienteAsync()
+    {
+        _ultimaOperacao = CadastrarEEscolherClienteAsync();
+
+        return _ultimaOperacao;
     }
 
     /// <summary>Abre ou fecha o painel de busca de produto ("Adicionar item").</summary>
@@ -1456,7 +1520,14 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     partial void OnDescontoTextoChanged(string value) => AoAlterar();
 
-    partial void OnTextoDaBuscaDeClienteChanged(string value) => _buscaDeClientes.Agendar(value);
+    partial void OnTextoDaBuscaDeClienteChanged(string value)
+    {
+        _buscaDeClientes.Agendar(value);
+        OnPropertyChanged(nameof(TextoDeNenhumClienteNaBusca));
+        OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
+    }
+
+    partial void OnBuscaDeClienteAbertaChanged(bool value) => OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
 
     partial void OnTextoDaBuscaDeProdutoChanged(string value) => _buscaDeProdutos.Agendar(value);
 
@@ -1574,6 +1645,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
 
         OnPropertyChanged(nameof(MostrarCpfCnpjConsumidor));
+        AtualizarAvisoDoClienteNovo();
         NotificarAbas();
     }
 
@@ -1728,7 +1800,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             Orcamento = Orcamento,
             EmpresaId = EmpresaSelecionada?.Id,
-            ClienteId = _clienteId,
+            ClienteId = ClienteIdAtual(),
             RegiaoId = RegiaoSelecionada?.Id,
             TipoCobrancaId = TipoSelecionado?.Id,
             PlanoPagamentoId = PlanoSelecionado?.Id,
@@ -1912,6 +1984,118 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             SolicitarFoco(Problemas[0].Campo);
         }
+    }
+
+    private async Task CadastrarEEscolherClienteAsync()
+    {
+        if (_cadastroDeCliente is null || _encerrado || !PodeTrocarEmpresaECliente || !_cadastroDeCliente.TemPermissao())
+        {
+            return;
+        }
+
+        var formulario = new CadastroDoClienteViewModel(_cadastroDeCliente.Repositorio, _modulo.Catalogo, TextoDaBuscaDeCliente);
+        var resultado = await _dialogos.CadastrarClienteAsync(formulario);
+        if (resultado.Desfecho == DesfechoDoFormularioDeCliente.Cancelado || _encerrado)
+        {
+            return;
+        }
+
+        await EscolherClienteAsync(resultado.IdDoCliente);
+    }
+
+    /// <summary>O id que vale para o pedido: o cliente cadastrado só aqui troca de id quando o servidor o aceita, e o editor aberto ainda pode ter o antigo.</summary>
+    private long? ClienteIdAtual()
+    {
+        if (_cadastroDeCliente is null || _clienteId is not { } id || id >= 0)
+        {
+            return _clienteId;
+        }
+
+        try
+        {
+            return _cadastroDeCliente.Repositorio.ObterPorIdLocal(id)?.IdServidor ?? id;
+        }
+        catch (SqliteException)
+        {
+            return id;
+        }
+    }
+
+    private void AoMudarOsClientesCadastrados()
+    {
+        if (_contextoDaInterface is null)
+        {
+            AtualizarClienteNovo();
+
+            return;
+        }
+
+        _contextoDaInterface.Post(_ => AtualizarClienteNovo(), null);
+    }
+
+    /// <summary>
+    /// O servidor aceitou (ou vinculou) o cliente novo do pedido aberto: troca o id do cliente e do endereço pelos do servidor e atualiza o aviso,
+    /// sem mexer no resto do que o vendedor digitou.
+    /// </summary>
+    private void AtualizarClienteNovo()
+    {
+        if (_encerrado || _cadastroDeCliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_clienteId is < 0 and { } idLocal
+                && _cadastroDeCliente.Repositorio.ObterPorIdLocal(idLocal) is { IdServidor: { } idDoServidor }
+                && _modulo.Catalogo.ObterCliente(idDoServidor) is { } cliente)
+            {
+                var atual = Montar();
+                var gravado = _persistido ? _modulo.Repositorio.Obter(_pedido.Id) : null;
+                var endereco = gravado?.ClienteEnderecoId ?? (atual.ClienteEnderecoId is < 0 ? null : atual.ClienteEnderecoId);
+                AplicarCabecalho(atual with { ClienteId = idDoServidor, ClienteEnderecoId = atual.EnderecoRetiradaEmpresaId is null ? endereco : null }, cliente);
+            }
+            else
+            {
+                AtualizarAvisoDoClienteNovo();
+            }
+        }
+        catch (SqliteException)
+        {
+            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+        }
+    }
+
+    private void AtualizarAvisoDoClienteNovo()
+    {
+        var aviso = string.Empty;
+        if (_cadastroDeCliente is not null && _clienteId is { } id)
+        {
+            try
+            {
+                var pendente = id < 0
+                    ? _cadastroDeCliente.Repositorio.ObterPorIdLocal(id)
+                    : _cadastroDeCliente.Repositorio.ObterPorIdServidor(id);
+                aviso = pendente?.Situacao switch
+                {
+                    SituacaoDoClientePendente.Pendente or SituacaoDoClientePendente.Enviando => "Cliente novo. Será cadastrado no servidor antes do envio do pedido.",
+                    SituacaoDoClientePendente.Recusado => "O servidor recusou o cadastro deste cliente" + (string.IsNullOrWhiteSpace(pendente.UltimoErro) ? "." : $": {pendente.UltimoErro.TrimEnd('.')}.")
+                        + " Corrija o cadastro na tela Clientes.",
+                    SituacaoDoClientePendente.Cadastrado => "Cadastrado no servidor.",
+                    SituacaoDoClientePendente.Vinculado => string.IsNullOrWhiteSpace(pendente.UltimoErro) ? "Cadastrado no servidor." : pendente.UltimoErro,
+                    _ => string.Empty,
+                };
+            }
+            catch (SqliteException)
+            {
+                aviso = string.Empty;
+            }
+        }
+
+        AvisoDoClienteNovo = aviso;
+        OnPropertyChanged(nameof(AvisoDoClienteNovo));
+        OnPropertyChanged(nameof(TemAvisoDoClienteNovo));
+        OnPropertyChanged(nameof(PodeCadastrarClienteNaBusca));
     }
 
     private async Task EscolherClienteAsync(long clienteId)

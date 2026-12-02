@@ -43,7 +43,13 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
         _monitor = monitor;
         _naInterface = naInterface ?? (acao => acao());
         NaFila = LerAFila();
+        ClientesNaFila = LerClientesNaFila();
         _envio.Agendamento.Alterado += AoMudar;
+        if (_envio.ClientesPendentes is { } clientes)
+        {
+            clientes.Alterado += AoMudar;
+        }
+
         _envio.Pedidos.Repositorio.FilaAlterada += AoMudar;
         _sessao.Alterada += AoMudar;
         _monitor.Alterado += AoMudar;
@@ -56,6 +62,10 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial int NaFila { get; set; }
 
+    /// <summary>Quantos clientes cadastrados neste computador esperam para sair (pendentes e em envio; os recusados esperam a correção).</summary>
+    [ObservableProperty]
+    public partial int ClientesNaFila { get; set; }
+
     /// <summary>Há um ciclo de envio em andamento.</summary>
     public bool EmAndamento => _envio.Agendamento.EmAndamento;
 
@@ -63,10 +73,10 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
     public string TextoDoCabecalho =>
         EmAndamento
             ? _envio.Agendamento.Progresso?.Texto ?? "Enviando pedidos"
-            : TextoDaFila(NaFila);
+            : TextoDaFila(NaFila, ClientesNaFila);
 
-    /// <summary>O cabeçalho mostra o estado do envio: há fila ou um ciclo em curso.</summary>
-    public bool MostrarFila => NaFila > 0 || EmAndamento;
+    /// <summary>O cabeçalho mostra o estado do envio: há fila (de pedidos ou de clientes) ou um ciclo em curso.</summary>
+    public bool MostrarFila => NaFila > 0 || ClientesNaFila > 0 || EmAndamento;
 
     /// <summary>Por que o botão "Enviar agora" está desabilitado; vazio quando pode enviar (ou quando não há fila).</summary>
     public string MotivoDeNaoEnviar
@@ -84,7 +94,14 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
                 return ResultadoDoEnvio.MensagemSessaoVencida;
             }
 
-            if (sessao is not null && !sessao.Permissoes.Contains(EnviadorDePedidos.PermissaoNecessaria, StringComparer.Ordinal))
+            var semPermissaoDePedido = sessao is not null && !sessao.Permissoes.Contains(EnviadorDePedidos.PermissaoNecessaria, StringComparer.Ordinal);
+            var semPermissaoDeCliente = ClientesNaFila > 0 && sessao is not null && !sessao.Permissoes.Contains(EnviadorDeClientes.PermissaoNecessaria, StringComparer.Ordinal);
+            if (semPermissaoDeCliente && !(semPermissaoDePedido && NaFila > 0))
+            {
+                return ResultadoDoEnvioDeClientes.MensagemSemPermissao;
+            }
+
+            if (semPermissaoDePedido)
             {
                 return ResultadoDoEnvio.MensagemSemPermissao;
             }
@@ -94,10 +111,10 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>"Enviar agora" pode ser usado: há fila, nenhum ciclo em curso, conexão, sessão em dia e permissão.</summary>
-    public bool PodeEnviarAgora => NaFila > 0 && !EmAndamento && MotivoDeNaoEnviar.Length == 0;
+    public bool PodeEnviarAgora => (NaFila > 0 || ClientesNaFila > 0) && !EmAndamento && MotivoDeNaoEnviar.Length == 0;
 
     /// <summary>Mostra a explicação do botão desabilitado.</summary>
-    public bool MostrarMotivo => NaFila > 0 && MotivoDeNaoEnviar.Length > 0;
+    public bool MostrarMotivo => (NaFila > 0 || ClientesNaFila > 0) && MotivoDeNaoEnviar.Length > 0;
 
     /// <summary>O aviso do último ciclo que não terminou limpo (pedido recusado, servidor com problema); vazio se não há.</summary>
     public string MensagemDoEnvio { get; private set; } = string.Empty;
@@ -116,6 +133,40 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
     /// <param name="quantidade">Quantos pedidos.</param>
     /// <returns>O texto.</returns>
     public static string TextoDaFila(int quantidade) => quantidade == 1 ? "1 pedido na fila" : $"{Formatacao.Inteiro(quantidade)} pedidos na fila";
+
+    /// <summary>"1 cliente e 2 pedidos na fila", "2 clientes na fila" ou, sem cliente, o texto de só pedidos.</summary>
+    /// <param name="pedidos">Quantos pedidos.</param>
+    /// <param name="clientes">Quantos clientes novos.</param>
+    /// <returns>O texto.</returns>
+    public static string TextoDaFila(int pedidos, int clientes)
+    {
+        if (clientes <= 0)
+        {
+            return TextoDaFila(pedidos);
+        }
+
+        var quantidadeDeClientes = clientes == 1 ? "1 cliente" : $"{Formatacao.Inteiro(clientes)} clientes";
+        if (pedidos <= 0)
+        {
+            return quantidadeDeClientes + " na fila";
+        }
+
+        return quantidadeDeClientes + " e " + (pedidos == 1 ? "1 pedido" : $"{Formatacao.Inteiro(pedidos)} pedidos") + " na fila";
+    }
+
+    /// <summary>Quantos clientes novos esperam para sair, lido agora do banco local.</summary>
+    /// <returns>A contagem; 0 se o banco não pôde ser lido ou o envio não cuida de clientes.</returns>
+    public int LerClientesNaFila()
+    {
+        try
+        {
+            return _envio.ClientesPendentes?.ContarNaFila() ?? 0;
+        }
+        catch (Exception excecao) when (excecao is SqliteException or System.IO.IOException)
+        {
+            return 0;
+        }
+    }
 
     /// <summary>Quantos pedidos esperam para sair, lido agora do banco local.</summary>
     /// <returns>A contagem; 0 se o banco não pôde ser lido.</returns>
@@ -168,6 +219,14 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
                 : $"O servidor recusou {Formatacao.Inteiro(resultado.Recusados)} pedidos. Abra cada pedido e use Corrigir.";
         }
 
+        var clientesRecusados = resultado.Clientes.Count(cliente => cliente.Situacao == SituacaoDoEnvioDoCliente.Recusado);
+        if (clientesRecusados > 0)
+        {
+            return clientesRecusados == 1
+                ? "O servidor recusou o cadastro de 1 cliente. Abra Clientes e corrija o cadastro."
+                : $"O servidor recusou o cadastro de {Formatacao.Inteiro(clientesRecusados)} clientes. Abra Clientes e corrija cada cadastro.";
+        }
+
         return resultado.Desfecho switch
         {
             DesfechoDoEnvio.SemPermissao => resultado.Mensagem ?? ResultadoDoEnvio.MensagemSemPermissao,
@@ -184,6 +243,11 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
         _descartado = true;
         _envio.Agendamento.Alterado -= AoMudar;
         _envio.Pedidos.Repositorio.FilaAlterada -= AoMudar;
+        if (_envio.ClientesPendentes is { } clientes)
+        {
+            clientes.Alterado -= AoMudar;
+        }
+
         _sessao.Alterada -= AoMudar;
         _monitor.Alterado -= AoMudar;
     }
@@ -207,6 +271,7 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
         }
 
         NaFila = LerAFila();
+        ClientesNaFila = LerClientesNaFila();
         OnPropertyChanged(nameof(EmAndamento));
         OnPropertyChanged(nameof(TextoDoCabecalho));
         OnPropertyChanged(nameof(MostrarFila));
@@ -219,6 +284,8 @@ public sealed partial class EnvioViewModel : ObservableObject, IDisposable
         EnviarAgoraCommand.NotifyCanExecuteChanged();
         Alterado?.Invoke();
     }
+
+    partial void OnClientesNaFilaChanged(int value) => OnNaFilaChanged(NaFila);
 
     partial void OnNaFilaChanged(int value)
     {

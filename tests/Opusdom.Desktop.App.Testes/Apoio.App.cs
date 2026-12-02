@@ -70,6 +70,24 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
 
         return Task.CompletedTask;
     }
+
+    /// <summary>Quantas vezes o formulário de cliente foi aberto.</summary>
+    public int AberturasDoFormularioDeCliente { get; private set; }
+
+    /// <summary>O view model do último formulário aberto (o teste confere o que veio preenchido).</summary>
+    public CadastroDoClienteViewModel? UltimoFormularioDeCliente { get; private set; }
+
+    /// <summary>O que o "usuário" faz no formulário: preenche campos e aciona <c>Cadastrar</c>. Sem ação, o formulário é cancelado.</summary>
+    public Action<CadastroDoClienteViewModel>? AoAbrirFormularioDeCliente { get; set; }
+
+    public Task<ResultadoDoFormularioDeCliente> CadastrarClienteAsync(CadastroDoClienteViewModel modelo)
+    {
+        AberturasDoFormularioDeCliente++;
+        UltimoFormularioDeCliente = modelo;
+        AoAbrirFormularioDeCliente?.Invoke(modelo);
+
+        return Task.FromResult(modelo.Resultado ?? ResultadoDoFormularioDeCliente.Cancelado);
+    }
 }
 
 /// <summary>

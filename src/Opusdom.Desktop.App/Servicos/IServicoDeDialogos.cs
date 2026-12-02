@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
+using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.Core.Configuracao;
 
 namespace Opusdom.Desktop.App.Servicos;
@@ -30,4 +31,9 @@ public interface IServicoDeDialogos
     /// <summary>Abre a janela "Sobre".</summary>
     /// <returns>Conclui quando a janela fecha.</returns>
     Task MostrarSobreAsync();
+
+    /// <summary>Abre o formulário "Cadastrar cliente" (ou "Corrigir cadastro do cliente") sobre o view model dado.</summary>
+    /// <param name="modelo">O view model do formulário, já com o texto digitado ou o cliente em correção.</param>
+    /// <returns>O desfecho; fechar a janela por qualquer outro meio conta como cancelado.</returns>
+    Task<ResultadoDoFormularioDeCliente> CadastrarClienteAsync(CadastroDoClienteViewModel modelo);
 }

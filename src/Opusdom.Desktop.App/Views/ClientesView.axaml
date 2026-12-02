@@ -22,6 +22,7 @@
         <DockPanel>
           <TextBox Name="CampoDeBuscaDeClientes" DockPanel.Dock="Top" Text="{Binding TextoDaBusca}"
                    PlaceholderText="Buscar por nome, documento ou código" />
+          <CheckBox Name="FiltroDeClientesPendentes" DockPanel.Dock="Top" Margin="0,8,0,0" Content="Pendentes" IsChecked="{Binding ApenasPendentes}" IsVisible="{Binding TemFiltroDePendentes}" />
           <TextBlock Name="TextoDoTotalDeClientes" DockPanel.Dock="Top" Classes="secundario" FontSize="12" Margin="2,10,0,8" Text="{Binding TextoDoTotal}" />
           <TextBlock Name="MensagemDeErroDeClientes" DockPanel.Dock="Top" Classes="erro" Margin="2,0,0,8" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
           <Button Name="BotaoMostrarMaisClientes" DockPanel.Dock="Bottom" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
@@ -34,6 +35,7 @@
                 <StackPanel Spacing="2">
                   <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Name="SeloDoClienteNaLista" Classes="secundario" Classes.erro="{Binding Recusado}" FontSize="12" FontWeight="SemiBold" Text="{Binding TextoDaSituacao}" IsVisible="{Binding TemSituacao}" />
                 </StackPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
@@ -42,11 +44,27 @@
       </Border>
 
       <!-- Coluna do detalhe. -->
-      <Grid Grid.Column="1">
-        <TextBlock Name="TextoSemClienteSelecionado" Classes="secundario" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+      <Grid Grid.Column="1" RowDefinitions="Auto,*">
+
+        <!-- Cliente cadastrado so neste computador: o selo, o motivo da recusa e as acoes. -->
+        <Border Name="PainelDoClientePendente" Grid.Row="0" Classes="cartao" Margin="28,24,28,0" Padding="16,12" IsVisible="{Binding SelecionadoEhPendente}">
+          <StackPanel Spacing="8">
+            <TextBlock Name="SituacaoDoClientePendente" FontWeight="SemiBold" Classes.erro="{Binding SelecionadoFoiRecusado}" Text="{Binding SituacaoDoSelecionado}" />
+            <TextBlock Name="TextoDoClientePendente" Classes="secundario" TextWrapping="Wrap"
+                       Text="Este cliente foi cadastrado neste computador e ainda não está no servidor. Ele é enviado antes dos pedidos que o usam." />
+            <TextBlock Name="MotivoDaRecusaDoCliente" Classes="erro" TextWrapping="Wrap" Text="{Binding MotivoDoSelecionado}" IsVisible="{Binding TemMotivoDoSelecionado}" />
+            <TextBlock Name="MensagemDaAcaoDoCliente" Classes="erro" TextWrapping="Wrap" Text="{Binding MensagemDaAcao}" IsVisible="{Binding TemMensagemDaAcao}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Name="BotaoCorrigirCliente" Content="Corrigir cadastro" Command="{Binding CorrigirSelecionadoCommand}" />
+              <Button Name="BotaoExcluirCliente" Content="Excluir" Command="{Binding ExcluirSelecionadoCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Name="TextoSemClienteSelecionado" Grid.Row="1" Classes="secundario" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Text="Selecione um cliente para ver os detalhes." IsVisible="{Binding SemDetalhe}" />
 
-        <ScrollViewer Name="DetalheDoCliente" IsVisible="{Binding TemDetalhe}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Name="DetalheDoCliente" Grid.Row="1" IsVisible="{Binding TemDetalhe}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="28,24" Spacing="20" DataContext="{Binding Detalhe}" x:DataType="vm:DetalheDoClienteViewModel">
 
             <StackPanel Spacing="4">

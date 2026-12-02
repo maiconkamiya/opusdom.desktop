@@ -9,6 +9,8 @@ using CommunityToolkit.Mvvm.Input;
 
 using Microsoft.Data.Sqlite;
 
+using Opusdom.Desktop.App.Pedidos;
+using Opusdom.Desktop.App.Servicos;
 using Opusdom.Desktop.Core.Cadastros;
 
 namespace Opusdom.Desktop.App.ViewModels;
@@ -17,8 +19,22 @@ namespace Opusdom.Desktop.App.ViewModels;
 /// <param name="Id">O id do cliente.</param>
 /// <param name="Titulo">O nome.</param>
 /// <param name="Subtitulo">A fantasia, o documento e a cidade, separados por " · ".</param>
-public sealed record ItemDeCliente(long Id, string Titulo, string Subtitulo)
+/// <param name="SituacaoDoCadastro">"pendente", "enviando" ou "recusado" no cliente cadastrado só neste computador; <c>null</c> nos demais.</param>
+/// <param name="MotivoDaRecusa">Por que o servidor recusou o cadastro (só no recusado).</param>
+public sealed record ItemDeCliente(long Id, string Titulo, string Subtitulo, string? SituacaoDoCadastro = null, string? MotivoDaRecusa = null)
 {
+    /// <summary>O cliente ainda não foi aceito pelo servidor (mostra o selo).</summary>
+    public bool TemSituacao => SituacaoDoCadastro is not null;
+
+    /// <summary>O selo: "Pendente" (também no que está sendo enviado) ou "Recusado".</summary>
+    public string TextoDaSituacao => SituacaoDoCadastro == SituacaoDoClientePendente.Recusado ? "Recusado" : "Pendente";
+
+    /// <summary>O servidor recusou o cadastro.</summary>
+    public bool Recusado => SituacaoDoCadastro == SituacaoDoClientePendente.Recusado;
+
+    /// <summary>Existe motivo de recusa para mostrar.</summary>
+    public bool TemMotivoDaRecusa => Recusado && !string.IsNullOrWhiteSpace(MotivoDaRecusa);
+
     /// <summary>Monta a linha a partir do resumo do catálogo.</summary>
     /// <param name="resumo">O cliente.</param>
     /// <returns>A linha.</returns>
@@ -40,7 +56,7 @@ public sealed record ItemDeCliente(long Id, string Titulo, string Subtitulo)
             partes.Add(resumo.Cidade.Trim());
         }
 
-        return new ItemDeCliente(resumo.Id, resumo.Nome, string.Join(" · ", partes));
+        return new ItemDeCliente(resumo.Id, resumo.Nome, string.Join(" · ", partes), resumo.SituacaoDoCadastro, resumo.MotivoDaRecusa);
     }
 }
 
@@ -165,6 +181,9 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
     private readonly CatalogoLocal _catalogo;
     private readonly SincronizacaoViewModel _sincronizacao;
     private readonly TimeSpan _atraso;
+    private readonly AcessoAoCadastroDeCliente? _cadastro;
+    private readonly IServicoDeDialogos? _dialogos;
+    private readonly SynchronizationContext? _contextoDaInterface = SynchronizationContext.Current;
     private CancellationTokenSource? _cancelamentoDaBusca;
     private Task _ultimaBusca = Task.CompletedTask;
     private bool _descartado;
@@ -173,7 +192,9 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
     /// <param name="catalogo">A consulta local.</param>
     /// <param name="sincronizacao">O estado da sincronização (estado vazio e relida da lista).</param>
     /// <param name="atrasoDaBusca">O atraso entre a última tecla e a busca; <c>null</c> usa 250 ms.</param>
-    public ClientesViewModel(CatalogoLocal catalogo, SincronizacaoViewModel sincronizacao, TimeSpan? atrasoDaBusca = null)
+    /// <param name="cadastro">Os clientes cadastrados neste computador (filtro "Pendentes", corrigir e excluir); <c>null</c> esconde tudo isso.</param>
+    /// <param name="dialogos">Os diálogos (o formulário de correção e a confirmação de excluir).</param>
+    public ClientesViewModel(CatalogoLocal catalogo, SincronizacaoViewModel sincronizacao, TimeSpan? atrasoDaBusca = null, AcessoAoCadastroDeCliente? cadastro = null, IServicoDeDialogos? dialogos = null)
     {
         ArgumentNullException.ThrowIfNull(catalogo);
         ArgumentNullException.ThrowIfNull(sincronizacao);
@@ -181,6 +202,13 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
         _catalogo = catalogo;
         _sincronizacao = sincronizacao;
         _atraso = atrasoDaBusca ?? AtrasoPadraoDaBusca;
+        _cadastro = cadastro;
+        _dialogos = dialogos;
+        if (cadastro is not null)
+        {
+            cadastro.Repositorio.Alterado += AoMudarOsClientesCadastrados;
+        }
+
         _sincronizacao.DadosAtualizados += AoAtualizarOsDados;
         _sincronizacao.EstadoAlterado += AoMudarOEstado;
         Resultados = [];
@@ -190,6 +218,15 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
     /// <summary>O texto da busca.</summary>
     [ObservableProperty]
     public partial string TextoDaBusca { get; set; } = string.Empty;
+
+    /// <summary>Mostra só os clientes cadastrados neste computador que o servidor ainda não aceitou (pendentes e recusados).</summary>
+    [ObservableProperty]
+    public partial bool ApenasPendentes { get; set; }
+
+    /// <summary>O aviso do último "Excluir" que não excluiu (por exemplo, o cliente está em pedido).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemMensagemDaAcao))]
+    public partial string MensagemDaAcao { get; set; } = string.Empty;
 
     /// <summary>A lista (até a página atual).</summary>
     [ObservableProperty]
@@ -220,6 +257,27 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
     /// <summary>Nenhum cliente selecionado.</summary>
     public bool SemDetalhe => Detalhe is null;
 
+    /// <summary>O filtro "Pendentes" existe (este computador cadastra clientes).</summary>
+    public bool TemFiltroDePendentes => _cadastro is not null;
+
+    /// <summary>Existe aviso do último "Excluir".</summary>
+    public bool TemMensagemDaAcao => MensagemDaAcao.Length > 0;
+
+    /// <summary>O cliente selecionado ainda não foi aceito pelo servidor (mostra o selo, o motivo e os botões "Corrigir cadastro" e "Excluir").</summary>
+    public bool SelecionadoEhPendente => _cadastro is not null && Selecionado is { TemSituacao: true };
+
+    /// <summary>O texto do selo do cliente selecionado: "Pendente" ou "Recusado".</summary>
+    public string SituacaoDoSelecionado => Selecionado?.TextoDaSituacao ?? string.Empty;
+
+    /// <summary>O motivo da recusa do cliente selecionado, ou vazio.</summary>
+    public string MotivoDoSelecionado => Selecionado?.MotivoDaRecusa ?? string.Empty;
+
+    /// <summary>O cliente selecionado foi recusado pelo servidor.</summary>
+    public bool SelecionadoFoiRecusado => Selecionado is { Recusado: true };
+
+    /// <summary>Existe motivo de recusa para mostrar.</summary>
+    public bool TemMotivoDoSelecionado => Selecionado is { TemMotivoDaRecusa: true };
+
     /// <summary>Existe mensagem de erro.</summary>
     public bool TemMensagemDeErro => !string.IsNullOrEmpty(MensagemDeErro);
 
@@ -235,7 +293,9 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
     public bool NenhumResultado => TotalEncontrado == 0 && !MostrarEstadoDaPrimeiraCarga;
 
     /// <summary>O texto de "nenhum resultado".</summary>
-    public string TextoDeNenhumResultado => string.IsNullOrWhiteSpace(TextoDaBusca) ? "Nenhum cliente cadastrado." : "Nenhum cliente encontrado para essa busca.";
+    public string TextoDeNenhumResultado => ApenasPendentes && string.IsNullOrWhiteSpace(TextoDaBusca)
+        ? "Nenhum cliente pendente."
+        : string.IsNullOrWhiteSpace(TextoDaBusca) ? "Nenhum cliente cadastrado." : "Nenhum cliente encontrado para essa busca.";
 
     /// <summary>Mostra o estado vazio da primeira carga no lugar da lista.</summary>
     public bool MostrarEstadoDaPrimeiraCarga => _sincronizacao.PrimeiraCargaPendente(Entidades.Clientes);
@@ -283,6 +343,11 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
         _descartado = true;
         _sincronizacao.DadosAtualizados -= AoAtualizarOsDados;
         _sincronizacao.EstadoAlterado -= AoMudarOEstado;
+        if (_cadastro is not null)
+        {
+            _cadastro.Repositorio.Alterado -= AoMudarOsClientesCadastrados;
+        }
+
         _cancelamentoDaBusca?.Cancel();
     }
 
@@ -293,7 +358,98 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
         _ultimaBusca = BuscarComAtrasoAsync(value, cancelamento.Token);
     }
 
-    partial void OnSelecionadoChanged(ItemDeCliente? value) => AtualizarDetalhe();
+    partial void OnSelecionadoChanged(ItemDeCliente? value)
+    {
+        AtualizarDetalhe();
+        NotificarOSelecionado();
+    }
+
+    partial void OnApenasPendentesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(TextoDeNenhumResultado));
+        var cancelamento = RenovarCancelamento();
+        _ultimaBusca = ExecutarBuscaAsync(TextoDaBusca, 0, anexar: false, cancelamento.Token);
+    }
+
+    /// <summary>Abre o formulário para corrigir o cadastro do cliente selecionado (pendente ou recusado). Ao salvar, o cliente volta à fila.</summary>
+    /// <returns>Conclui quando o formulário fechou.</returns>
+    [RelayCommand]
+    public async Task CorrigirSelecionadoAsync()
+    {
+        if (_cadastro is null || _dialogos is null || Selecionado is not { TemSituacao: true } item)
+        {
+            return;
+        }
+
+        MensagemDaAcao = string.Empty;
+        try
+        {
+            if (_cadastro.Repositorio.ObterPorIdLocal(item.Id) is not { PodeEditar: true } pendente)
+            {
+                MensagemDaAcao = "Este cliente já está sendo enviado ou já foi cadastrado no servidor. Não dá para corrigi-lo aqui.";
+
+                return;
+            }
+
+            await _dialogos.CadastrarClienteAsync(new CadastroDoClienteViewModel(_cadastro.Repositorio, _catalogo, emEdicao: pendente));
+        }
+        catch (SqliteException)
+        {
+            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+        }
+    }
+
+    /// <summary>Exclui o cadastro do cliente selecionado (pendente ou recusado), se nenhum pedido deste computador o usa.</summary>
+    /// <returns>Conclui quando terminou.</returns>
+    [RelayCommand]
+    public async Task ExcluirSelecionadoAsync()
+    {
+        if (_cadastro is null || _dialogos is null || Selecionado is not { TemSituacao: true } item)
+        {
+            return;
+        }
+
+        MensagemDaAcao = string.Empty;
+        if (!await _dialogos.ConfirmarAsync($"Excluir o cadastro de {item.Titulo}? Ele ainda não foi enviado ao servidor.", "Excluir", "Cancelar"))
+        {
+            return;
+        }
+
+        try
+        {
+            var resultado = _cadastro.Repositorio.Excluir(item.Id);
+            if (!resultado.Excluiu)
+            {
+                MensagemDaAcao = resultado.Mensagem ?? "Não foi possível excluir este cliente.";
+            }
+        }
+        catch (SqliteException)
+        {
+            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+        }
+    }
+
+    private void NotificarOSelecionado()
+    {
+        MensagemDaAcao = string.Empty;
+        OnPropertyChanged(nameof(SelecionadoEhPendente));
+        OnPropertyChanged(nameof(SituacaoDoSelecionado));
+        OnPropertyChanged(nameof(MotivoDoSelecionado));
+        OnPropertyChanged(nameof(SelecionadoFoiRecusado));
+        OnPropertyChanged(nameof(TemMotivoDoSelecionado));
+    }
+
+    private void AoMudarOsClientesCadastrados()
+    {
+        if (_contextoDaInterface is null)
+        {
+            AoAtualizarOsDados();
+
+            return;
+        }
+
+        _contextoDaInterface.Post(_ => AoAtualizarOsDados(), null);
+    }
 
     partial void OnResultadosChanged(IReadOnlyList<ItemDeCliente> value)
     {
@@ -335,8 +491,9 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
     {
         try
         {
+            var apenasPendentes = ApenasPendentes;
             var (itens, total) = await Task.Run(
-                () => (_catalogo.BuscarClientes(texto, null, TamanhoDaPagina, deslocamento), _catalogo.ContarClientes(texto)),
+                () => (_catalogo.BuscarClientes(texto, null, TamanhoDaPagina, deslocamento, apenasPendentes: apenasPendentes), _catalogo.ContarClientes(texto, apenasPendentes: apenasPendentes)),
                 cancelamento);
             if (cancelamento.IsCancellationRequested || _descartado)
             {
@@ -351,6 +508,10 @@ public sealed partial class ClientesViewModel : ObservableObject, IDisposable
             if (selecionadoId is { } id && Resultados.FirstOrDefault(item => item.Id == id) is { } igual)
             {
                 Selecionado = igual;
+            }
+            else if (Selecionado is { TemSituacao: true })
+            {
+                Selecionado = null;
             }
 
             OnPropertyChanged(nameof(NenhumResultado));

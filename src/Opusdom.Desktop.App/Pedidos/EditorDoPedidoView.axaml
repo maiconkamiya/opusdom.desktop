@@ -153,20 +153,25 @@
                       </Button>
                     </Grid>
                     <TextBlock Name="TextoDaTravaDeEmpresaECliente" Classes="secundario" FontSize="12" Text="{Binding TextoDaTravaDeEmpresaECliente}" IsVisible="{Binding TemTravaDeEmpresaECliente}" />
+                    <TextBlock Name="AvisoDoClienteNovoDoPedido" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding AvisoDoClienteNovo}" IsVisible="{Binding TemAvisoDoClienteNovo}" />
                     <TextBlock Name="ErroDoClienteDoPedido" Classes="erro" Text="{Binding ErroDoCliente}" IsVisible="{Binding ErroDoCliente, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <Border Name="PainelDeBuscaDeCliente" Classes="cartao" Padding="12" IsVisible="{Binding BuscaDeClienteAberta}">
                       <StackPanel Spacing="8">
                         <TextBox Name="CampoDeBuscaDeClienteDoPedido" Text="{Binding TextoDaBuscaDeCliente}" PlaceholderText="Buscar por nome, documento ou código" />
+                        <TextBlock Name="TextoDeNenhumClienteNaBusca" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDeNenhumClienteNaBusca}" IsVisible="{Binding MostrarNenhumClienteNaBusca}" />
                         <ListBox Name="ListaDeBuscaDeClientesDoPedido" MaxHeight="220" ItemsSource="{Binding ResultadosDeClientes}" SelectedItem="{Binding ClienteEscolhido}">
                           <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ItemDeCliente">
                               <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="secundario" Classes.erro="{Binding Recusado}" FontSize="12" FontWeight="SemiBold" Text="{Binding TextoDaSituacao}" IsVisible="{Binding TemSituacao}" />
                               </StackPanel>
                             </DataTemplate>
                           </ListBox.ItemTemplate>
                         </ListBox>
+                        <Button Name="BotaoCadastrarClienteNaBusca" HorizontalAlignment="Left" Content="Cadastrar cliente" Command="{Binding CadastrarClienteCommand}"
+                                IsVisible="{Binding PodeCadastrarClienteNaBusca}" />
                       </StackPanel>
                     </Border>
                   </StackPanel>

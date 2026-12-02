@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -72,8 +73,9 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         Sincronizacao = new SincronizacaoViewModel(cadastros, sessao, monitor, _naInterface);
         Envio = new EnvioViewModel(envio, sessao, monitor, _naInterface);
         Acompanhamento = new AcompanhamentoViewModel(acompanhamento, sessao, monitor, _naInterface);
-        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos, acompanhamento: Acompanhamento, nomeDoVendedor: () => UsuarioNome);
-        Clientes = new ClientesViewModel(cadastros.Catalogo, Sincronizacao);
+        var acessoAoCadastro = new AcessoAoCadastroDeCliente(cadastros.ClientesPendentes, PodeCadastrarCliente);
+        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos, acompanhamento: Acompanhamento, nomeDoVendedor: () => UsuarioNome, cadastroDeCliente: acessoAoCadastro);
+        Clientes = new ClientesViewModel(cadastros.Catalogo, Sincronizacao, cadastro: acessoAoCadastro, dialogos: dialogos);
         Produtos = new ProdutosViewModel(cadastros.Catalogo, cadastros.Precos, Sincronizacao);
         Secao = Pedidos;
         _sessao.Alterada += AoMudar;
@@ -114,6 +116,9 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
 
     /// <summary>O nome da empresa.</summary>
     public string EmpresaNome => _sessao.SessaoAtual?.TenantNome ?? string.Empty;
+
+    /// <summary>O usuário conectado pode cadastrar cliente (<c>tenant.clientes.gerenciar</c>).</summary>
+    public bool PodeCadastrarCliente() => _sessao.SessaoAtual?.Permissoes.Contains(SincronizadorDeCadastros.PermissaoParaCadastrarCliente, StringComparer.Ordinal) == true;
 
     /// <summary>O nome do usuário.</summary>
     public string UsuarioNome => _sessao.SessaoAtual?.UsuarioNome ?? string.Empty;
@@ -166,9 +171,11 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         {
             var naoEnviados = Pedidos.ContarNaoEnviados();
             var naFila = Envio.LerAFila();
-            if (naFila > 0 && Envio.MotivoDeNaoEnviar.Length == 0)
+            var clientesNaFila = Envio.LerClientesNaFila();
+            var clientesNaoCadastrados = ContarClientesNaoCadastrados();
+            if ((naFila > 0 || clientesNaFila > 0) && Envio.MotivoDeNaoEnviar.Length == 0)
             {
-                var escolha = await _dialogos.EscolherAsync(TextoDoDialogoDeSair(naFila, naoEnviados, aviso), [TextoDeEnviarEIr, TextoDeSairMesmoAssim], "Cancelar");
+                var escolha = await _dialogos.EscolherAsync(TextoDoDialogoDeSair(naFila, naoEnviados, aviso, clientesNaFila, clientesNaoCadastrados), [TextoDeEnviarEIr, TextoDeSairMesmoAssim], "Cancelar");
                 if (escolha == 1)
                 {
                     break;
@@ -190,7 +197,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
             }
 
             // O aviso da tentativa de "Enviar agora e sair" que não terminou limpa (um pedido recusado, por exemplo) vai junto da confirmação.
-            var pergunta = TextoDaConfirmacaoDeSair(naoEnviados);
+            var pergunta = TextoDaConfirmacaoDeSair(naoEnviados, clientesNaoCadastrados);
             if (!await _dialogos.ConfirmarAsync(aviso is null ? pergunta : aviso + " " + pergunta, "Sair", "Cancelar"))
             {
                 return;
@@ -221,7 +228,9 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
     /// <param name="naoEnviados">Quantos pedidos o servidor ainda não aceitou (rascunhos, na fila e recusados): os que "Sair mesmo assim" apaga.</param>
     /// <param name="aviso">O motivo de a tentativa anterior de enviar e sair não ter saído; <c>null</c> na primeira vez.</param>
     /// <returns>O texto da pergunta.</returns>
-    public static string TextoDoDialogoDeSair(int naFila, int naoEnviados, string? aviso)
+    /// <param name="clientesNaFila">Quantos clientes novos esperam para sair.</param>
+    /// <param name="clientesNaoCadastrados">Quantos clientes novos o servidor ainda não aceitou (pendentes e recusados): os que "Sair mesmo assim" apaga.</param>
+    public static string TextoDoDialogoDeSair(int naFila, int naoEnviados, string? aviso, int clientesNaFila = 0, int clientesNaoCadastrados = 0)
     {
         var partes = new List<string>();
         if (!string.IsNullOrWhiteSpace(aviso))
@@ -229,29 +238,86 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
             partes.Add(aviso);
         }
 
-        partes.Add(naFila == 1 ? "Há 1 pedido na fila de envio." : $"Há {Formatacao.Inteiro(naFila)} pedidos na fila de envio.");
-        partes.Add("\"Enviar agora e sair\" leva os pedidos ao servidor antes de sair.");
-        partes.Add(naoEnviados == 1
-            ? "\"Sair mesmo assim\" apaga esse pedido deste computador sem enviar."
-            : $"\"Sair mesmo assim\" apaga os {Formatacao.Inteiro(naoEnviados)} pedidos que ainda não foram enviados deste computador, sem enviar.");
+        if (naFila > 0 || clientesNaFila == 0)
+        {
+            partes.Add(naFila == 1 ? "Há 1 pedido na fila de envio." : $"Há {Formatacao.Inteiro(naFila)} pedidos na fila de envio.");
+        }
+
+        if (clientesNaFila > 0)
+        {
+            partes.Add(clientesNaFila == 1 ? "Há 1 cliente na fila de envio." : $"Há {Formatacao.Inteiro(clientesNaFila)} clientes na fila de envio.");
+        }
+
+        partes.Add(clientesNaFila > 0
+            ? "\"Enviar agora e sair\" leva os clientes e os pedidos ao servidor antes de sair."
+            : "\"Enviar agora e sair\" leva os pedidos ao servidor antes de sair.");
+        if (naoEnviados > 0 || clientesNaFila == 0)
+        {
+            partes.Add(naoEnviados == 1
+                ? "\"Sair mesmo assim\" apaga esse pedido deste computador sem enviar."
+                : $"\"Sair mesmo assim\" apaga os {Formatacao.Inteiro(naoEnviados)} pedidos que ainda não foram enviados deste computador, sem enviar.");
+        }
 
         if (naoEnviados > naFila)
         {
             partes.Add("Os rascunhos e os pedidos recusados, que não saem sozinhos, são apagados nas duas opções.");
         }
 
+        if (clientesNaoCadastrados > 0)
+        {
+            partes.Add(FraseDosClientesNaoCadastrados(clientesNaoCadastrados));
+        }
+
         return string.Join(" ", partes);
     }
+
+    /// <summary>"Há 1 cliente que ainda não foi cadastrado no servidor. Sair apaga esse cliente deste computador."</summary>
+    /// <param name="quantidade">Quantos clientes novos o servidor ainda não aceitou.</param>
+    /// <returns>A frase.</returns>
+    public static string FraseDosClientesNaoCadastrados(int quantidade) => quantidade == 1
+        ? "Há 1 cliente que ainda não foi cadastrado no servidor. Sair apaga esse cliente deste computador."
+        : $"Há {Formatacao.Inteiro(quantidade)} clientes que ainda não foram cadastrados no servidor. Sair apaga esses clientes deste computador.";
 
     /// <summary>A pergunta do diálogo de "Sair": avisa quantos pedidos ainda não enviados serão apagados deste computador.</summary>
     /// <param name="naoEnviados">Quantos pedidos (rascunhos, na fila, enviando e recusados) o servidor ainda não aceitou.</param>
     /// <returns>O texto da pergunta.</returns>
-    public static string TextoDaConfirmacaoDeSair(int naoEnviados) => naoEnviados switch
+    /// <param name="clientesNaoCadastrados">Quantos clientes novos o servidor ainda não aceitou.</param>
+    public static string TextoDaConfirmacaoDeSair(int naoEnviados, int clientesNaoCadastrados = 0)
     {
-        <= 0 => "Sair apaga os dados deste computador. Continuar?",
-        1 => "Há 1 pedido que ainda não foi enviado. Sair apaga esse pedido deste computador. Continuar?",
-        _ => $"Há {naoEnviados} pedidos que ainda não foram enviados. Sair apaga esses pedidos deste computador. Continuar?",
-    };
+        if (naoEnviados <= 0 && clientesNaoCadastrados <= 0)
+        {
+            return "Sair apaga os dados deste computador. Continuar?";
+        }
+
+        var partes = new List<string>();
+        if (naoEnviados > 0)
+        {
+            partes.Add(naoEnviados == 1
+                ? "Há 1 pedido que ainda não foi enviado. Sair apaga esse pedido deste computador."
+                : $"Há {naoEnviados} pedidos que ainda não foram enviados. Sair apaga esses pedidos deste computador.");
+        }
+
+        if (clientesNaoCadastrados > 0)
+        {
+            partes.Add(FraseDosClientesNaoCadastrados(clientesNaoCadastrados));
+        }
+
+        partes.Add("Continuar?");
+
+        return string.Join(" ", partes);
+    }
+
+    private int ContarClientesNaoCadastrados()
+    {
+        try
+        {
+            return _cadastros.ClientesPendentes.ContarNaoEnviados();
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            return 0;
+        }
+    }
 
     /// <summary>
     /// O aviso para o diálogo quando "Enviar agora e sair" não esvaziou a fila ou o servidor recusou algum pedido; <c>null</c> se pode sair.
@@ -267,15 +333,34 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
                 : $"O servidor recusou {resultado.Recusados} pedidos, e eles seriam apagados ao sair.";
         }
 
+        var clientesRecusados = resultado.Clientes.Count(cliente => cliente.Situacao == SituacaoDoEnvioDoCliente.Recusado);
+        if (clientesRecusados > 0)
+        {
+            return clientesRecusados == 1
+                ? "O servidor recusou o cadastro de 1 cliente, e ele seria apagado ao sair."
+                : $"O servidor recusou o cadastro de {clientesRecusados} clientes, e eles seriam apagados ao sair.";
+        }
+
         var restam = Envio.LerAFila();
-        if (restam == 0)
+        var restamClientes = Envio.LerClientesNaFila();
+        if (restam == 0 && restamClientes == 0)
         {
             return null;
         }
 
         var motivo = resultado.Mensagem is { Length: > 0 } mensagem ? " " + mensagem : string.Empty;
+        var restantes = new List<string>();
+        if (restamClientes > 0)
+        {
+            restantes.Add(restamClientes == 1 ? "1 cliente continua na fila." : $"{restamClientes} clientes continuam na fila.");
+        }
 
-        return (restam == 1 ? "1 pedido continua na fila." : $"{restam} pedidos continuam na fila.") + motivo;
+        if (restam > 0)
+        {
+            restantes.Add(restam == 1 ? "1 pedido continua na fila." : $"{restam} pedidos continuam na fila.");
+        }
+
+        return string.Join(" ", restantes) + motivo;
     }
 
     /// <summary>Abre a lista de pedidos.</summary>

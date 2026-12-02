@@ -55,4 +55,19 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
             await new JanelaSobre().ShowDialog(dona);
         }
     }
+
+    /// <inheritdoc />
+    public async Task<ResultadoDoFormularioDeCliente> CadastrarClienteAsync(CadastroDoClienteViewModel modelo)
+    {
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        if (_dona() is not { } dona)
+        {
+            return ResultadoDoFormularioDeCliente.Cancelado;
+        }
+
+        var janela = new JanelaDeCadastroDeCliente(modelo);
+
+        return await janela.ShowDialog<ResultadoDoFormularioDeCliente?>(dona) ?? ResultadoDoFormularioDeCliente.Cancelado;
+    }
 }
