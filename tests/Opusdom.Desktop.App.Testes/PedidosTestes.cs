@@ -26,9 +26,9 @@ public sealed class PedidosTestes
     /// espera na fila em vez de seguir sozinho para o servidor falso, e os testes da edição ficam determinísticos. Os testes do envio passam
     /// <paramref name="comConexao"/>.
     /// </summary>
-    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirEmPedidosAsync(AmbienteDeApp ambiente, bool comConexao = false)
+    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirEmPedidosAsync(AmbienteDeApp ambiente, bool comConexao = false, bool comPermissaoDeClientes = false)
     {
-        var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+        var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente, comPermissaoDeClientes);
 
         // Nenhum ciclo em segundo plano pode terminar depois de a conexão ser "derrubada" aqui e a religar.
         await ambiente.AguardarCicloAsync();

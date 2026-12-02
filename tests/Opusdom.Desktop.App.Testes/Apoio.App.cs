@@ -103,7 +103,12 @@ internal sealed class AmbienteDeApp : IDisposable
     {
         Servidor.Instalar(Nucleo.Manipulador);
         ServidorDePedidos.Instalar(Nucleo.Manipulador);
+        Clientes = new ServidorDeClientesFalso(Servidor, Nucleo.Relogio);
+        Clientes.Instalar(Nucleo.Manipulador);
     }
+
+    /// <summary>O servidor de clientes falso (<c>POST</c> e <c>GET /clientes</c>, <c>/clientes/padroes</c>), espelhado na sincronização.</summary>
+    public ServidorDeClientesFalso Clientes { get; }
 
     public Ambiente Nucleo { get; } = new();
 
@@ -148,7 +153,7 @@ internal sealed class AmbienteDeApp : IDisposable
         Monitor = new MonitorDeConexao(Nucleo.Api, Agendador, Rede, Nucleo.Relogio);
         Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
         Pedidos = new PedidosLocais(Nucleo.Banco, Cadastros.Catalogo, Cadastros.Precos, Nucleo.Relogio);
-        Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme);
+        Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme, Cadastros);
         Acompanhamento = new AcompanhamentoDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Envio, AgendadorDoAcompanhamento);
         _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Envio, Acompanhamento, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
         var janela = new JanelaPrincipal(_viewModel);

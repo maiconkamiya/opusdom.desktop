@@ -141,17 +141,17 @@
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Classes="rotulo" Text="Região" />
                 <ComboBox Name="SeletorDeRegiaoDoCliente" Width="260" PlaceholderText="Escolha a região" ItemsSource="{Binding Regioes}" SelectedItem="{Binding RegiaoSelecionada}" />
-                <TextBlock Name="ErroeRegiaoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroRegiao}" IsVisible="{Binding ErroRegiao, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="ErroRegiaoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroRegiao}" IsVisible="{Binding ErroRegiao, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Classes="rotulo" Text="Tipo de cobrança padrão" />
                 <ComboBox Name="SeletorDeTipoDoCliente" Width="260" ItemsSource="{Binding TiposDeCobranca}" SelectedItem="{Binding TipoSelecionado}" />
-                <TextBlock Name="ErroeTipoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroTipoCobranca}" IsVisible="{Binding ErroTipoCobranca, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="ErroTipoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroTipoCobranca}" IsVisible="{Binding ErroTipoCobranca, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Classes="rotulo" Text="Plano de pagamento padrão" />
                 <ComboBox Name="SeletorDePlanoDoCliente" Width="260" ItemsSource="{Binding Planos}" SelectedItem="{Binding PlanoSelecionado}" />
-                <TextBlock Name="ErroePlanoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroPlanoPagamento}" IsVisible="{Binding ErroPlanoPagamento, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="ErroPlanoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroPlanoPagamento}" IsVisible="{Binding ErroPlanoPagamento, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </WrapPanel>
             <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,0,0,12">
