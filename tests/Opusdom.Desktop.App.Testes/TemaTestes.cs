@@ -15,7 +15,7 @@ namespace Opusdom.Desktop.App.Testes;
 
 public sealed class TemaTestes
 {
-    private static readonly string[] NomesDosIcones = ["Icone.Sair", "Icone.Aviso", "Icone.Servidor", "Icone.Voltar", "Icone.Clientes", "Icone.Produtos", "Icone.Sincronizar", "Icone.Busca", "Icone.Pedidos", "Icone.Adicionar", "Icone.Excluir", "Icone.Confirmar", "Icone.Reabrir", "Icone.Enviar"];
+    private static readonly string[] NomesDosIcones = ["Icone.Sair", "Icone.Aviso", "Icone.Servidor", "Icone.Voltar", "Icone.Clientes", "Icone.Produtos", "Icone.Sincronizar", "Icone.Busca", "Icone.Pedidos", "Icone.Adicionar", "Icone.Excluir", "Icone.Confirmar", "Icone.Reabrir", "Icone.Enviar", "Icone.Baixar"];
 
     private static object? Recurso(string chave)
     {

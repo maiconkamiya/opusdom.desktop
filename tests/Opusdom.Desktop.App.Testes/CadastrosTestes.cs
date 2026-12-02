@@ -22,10 +22,10 @@ namespace Opusdom.Desktop.App.Testes;
 public sealed class CadastrosTestes
 {
     /// <summary>Abre a janela com a sessão da Ana já gravada, o cenário padrão no servidor falso e o primeiro ciclo concluído.</summary>
-    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirComDadosAsync(AmbienteDeApp ambiente)
+    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial)> AbrirComDadosAsync(AmbienteDeApp ambiente, bool comPermissaoDeClientes = false)
     {
         Cenario.Padrao(ambiente.Servidor);
-        ambiente.Nucleo.ConfigurarLoginNormal();
+        ambiente.Nucleo.ConfigurarLoginNormal(comPermissaoDeClientes);
         await ambiente.Nucleo.EntrarComoAnaAsync();
         var janela = ambiente.Abrir();
         await janela.ViewModelDaJanela.IniciarAsync();

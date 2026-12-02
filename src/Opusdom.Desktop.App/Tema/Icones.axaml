@@ -48,4 +48,7 @@
   <!-- Seta para cima saindo de uma bandeja, para enviar. -->
   <StreamGeometry x:Key="Icone.Enviar">M10,12.5 L10,3.8 M6.5,7.2 L10,3.8 L13.5,7.2 M4,12 L4,16 L16,16 L16,12</StreamGeometry>
 
+  <!-- Seta para baixo entrando numa bandeja, para baixar e atualizar. -->
+  <StreamGeometry x:Key="Icone.Baixar">M10,3.8 L10,12.5 M6.5,9.1 L10,12.5 L13.5,9.1 M4,12 L4,16 L16,16 L16,12</StreamGeometry>
+
 </ResourceDictionary>

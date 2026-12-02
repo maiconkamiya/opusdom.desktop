@@ -325,6 +325,7 @@ public sealed class EnvioTestes
                 Assert.False(janela.Achar<Button>("BotaoReabrirPedido").IsEffectivelyVisible);
                 Assert.False(janela.Achar<Button>("BotaoCorrigirPedido").IsEffectivelyVisible);
                 Assert.False(janela.Achar<Button>("BotaoFecharPedido").IsEffectivelyVisible);
+                PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
                 Assert.False(janela.Achar<TextBox>("CampoQuantidade").IsEffectivelyEnabled);
 
                 await editor.ExcluirCommand.ExecuteAsync(null);
@@ -393,6 +394,7 @@ public sealed class EnvioTestes
             Assert.Equal(SituacaoDoPedido.Rascunho, ambiente.Pedidos.Repositorio.Obter(cenario.Recusado.Id)!.Situacao);
 
             // O vendedor ajusta o preço para cima do mínimo do servidor e fecha de novo: o mesmo pedido (mesmo UUID) é enviado com chave nova.
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
             janela.Achar<TextBox>("CampoPreco").Text = "130";
             await editor.AguardarAsync();
             ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromMinutes(1));

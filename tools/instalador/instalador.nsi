@@ -16,6 +16,8 @@
 ;      instrucao deste instalador nem do desinstalador apaga, move ou grava fora da pasta do programa, dos atalhos e das chaves do registro. Sair da
 ;      conta, dentro do aplicativo, e o jeito de apagar esses dados.
 ;
+;   5. Aceita "/S /REABRIR" (usado pelo proprio aplicativo ao se atualizar): ao fim, com sucesso, abre o programa sem privilegio de administrador.
+;
 ; Exige Windows 10 ou 11 de 64 bits. Sem assinatura Authenticode ate o dono providenciar o certificado: o SmartScreen avisara.
 
 Unicode true
@@ -57,6 +59,8 @@ ManifestSupportedOS all
 !include "FileFunc.nsh"
 !include "Sections.nsh"
 !insertmacro GetParent
+!insertmacro GetParameters
+!insertmacro GetOptions
 
 !include "identidade.nsh"
 
@@ -344,6 +348,17 @@ FunctionEnd
 ; Abre o programa como o usuario comum (o instalador roda elevado; o explorer.exe lanca sem elevacao).
 Function AbrirPrograma
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE_PRINCIPAL}"'
+FunctionEnd
+
+; Atualizacao feita pelo proprio aplicativo (A8): o app abre este instalador elevado com "/S /REABRIR". Ao terminar com sucesso, abre o programa
+; de novo SEM privilegio de administrador (o explorer.exe lanca sem elevacao). Sem /REABRIR (instalacao normal), nada muda aqui.
+Function .onInstSuccess
+  ClearErrors
+  ${GetParameters} $tmpA
+  ${GetOptions} $tmpA "/REABRIR" $tmpB
+  ${IfNot} ${Errors}
+    Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE_PRINCIPAL}"'
+  ${EndIf}
 FunctionEnd
 
 ; ----------------------------------------------------------------------------------------------------------------------------------

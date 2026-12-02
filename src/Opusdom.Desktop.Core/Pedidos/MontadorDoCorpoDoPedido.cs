@@ -62,6 +62,61 @@ public static class MontadorDoCorpoDoPedido
             corpo["cliente_endereco_id"] = endereco;
         }
 
+        if (pedido.TransportadoraId is { } transportadora)
+        {
+            corpo["transportadora_id"] = transportadora;
+        }
+
+        if (pedido.EnderecoRetiradaEmpresaId is { } retirada)
+        {
+            corpo["endereco_retirada_empresa_id"] = retirada;
+        }
+
+        if (pedido.FreteModalidade is { } modalidade)
+        {
+            corpo["frete_modalidade"] = modalidade;
+        }
+
+        if (pedido.IndicadorPresenca is { } presenca)
+        {
+            corpo["indicador_presenca"] = presenca;
+        }
+
+        if (!string.IsNullOrWhiteSpace(pedido.NaturezaOperacao))
+        {
+            corpo["natureza_operacao"] = pedido.NaturezaOperacao.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(pedido.Especie))
+        {
+            corpo["especie"] = pedido.Especie.Trim();
+        }
+
+        if (pedido.Volume is { } volume)
+        {
+            corpo["volume"] = volume;
+        }
+
+        if (pedido.PesoBruto is { } pesoBruto)
+        {
+            corpo["peso_bruto"] = Casas(pesoBruto, 3);
+        }
+
+        if (pedido.PesoLiquido is { } pesoLiquido)
+        {
+            corpo["peso_liquido"] = Casas(pesoLiquido, 3);
+        }
+
+        if (DocumentoDoConsumidor.Normalizar(pedido.CpfCnpjConsumidor) is { Length: > 0 } documento)
+        {
+            corpo["cpf_cnpj_consumidor"] = documento;
+        }
+
+        if (!string.IsNullOrWhiteSpace(pedido.InfoAdicionais))
+        {
+            corpo["info_adicionais"] = pedido.InfoAdicionais.Trim();
+        }
+
         if (pedido.DataPrevista is { } data)
         {
             corpo["data_prevista"] = data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -82,13 +137,7 @@ public static class MontadorDoCorpoDoPedido
         corpo["criado_offline_em"] = fechadoEm.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         corpo["itens"] = new JsonArray(
             [
-                .. pedido.Itens.Select(item => (JsonNode)new JsonObject
-                {
-                    ["produto_id"] = item.ProdutoId,
-                    ["quantidade"] = Casas(item.Quantidade, 4),
-                    ["preco_unitario"] = Casas(item.PrecoUnitario, 4),
-                    ["desconto"] = Casas(item.Desconto, 2),
-                }),
+                .. pedido.Itens.Select(MontarItem),
             ]);
 
         return corpo;
@@ -99,6 +148,24 @@ public static class MontadorDoCorpoDoPedido
     /// <returns>O JSON do corpo.</returns>
     /// <exception cref="InvalidOperationException">O pedido não está fechado ou está incompleto.</exception>
     public static string MontarTexto(PedidoLocal pedido) => Montar(pedido).ToJsonString(OpcoesDoTexto);
+
+    private static JsonNode MontarItem(ItemDoPedidoLocal item)
+    {
+        var json = new JsonObject
+        {
+            ["produto_id"] = item.ProdutoId,
+            ["quantidade"] = Casas(item.Quantidade, 4),
+            ["preco_unitario"] = Casas(item.PrecoUnitario, 4),
+            ["desconto"] = Casas(item.Desconto, 2),
+        };
+
+        if (!string.IsNullOrWhiteSpace(item.DescricaoEditada))
+        {
+            json["descricao"] = item.DescricaoEditada.Trim();
+        }
+
+        return json;
+    }
 
     private static string Casas(decimal valor, int casas) =>
         Math.Round(valor, casas, MidpointRounding.AwayFromZero).ToString("F" + casas.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);

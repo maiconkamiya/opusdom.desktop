@@ -26,8 +26,8 @@ internal static class Cenario
         servidor.Adicionar(Entidades.Regioes, 2, Base.AddMinutes(20), new { nome = "Interior", acres_desc = "10.00" });
         servidor.Adicionar(Entidades.Regioes, 3, Base.AddMinutes(30), new { nome = "Litoral", acres_desc = "-5.00" });
 
-        servidor.Adicionar(Entidades.PlanosPagamento, 1, Base.AddMinutes(10), new { nome = "À vista", num_parcelas = 1, primeiro_vencimento_dias = 0 });
-        servidor.Adicionar(Entidades.PlanosPagamento, 2, Base.AddMinutes(20), new { nome = "30 e 60 dias", num_parcelas = 2, primeiro_vencimento_dias = 30 });
+        servidor.Adicionar(Entidades.PlanosPagamento, 1, Base.AddMinutes(10), new { nome = "À vista", num_parcelas = 1, primeiro_vencimento_dias = 0, intervalo_dias = 0 });
+        servidor.Adicionar(Entidades.PlanosPagamento, 2, Base.AddMinutes(20), new { nome = "30 e 60 dias", num_parcelas = 2, primeiro_vencimento_dias = 30, intervalo_dias = 30 });
 
         servidor.Adicionar(Entidades.TiposCobranca, 1, Base.AddMinutes(10), new { nome = "Dinheiro", empresa_ids = Array.Empty<long>(), plano_ids = new long[] { 1 } });
         servidor.Adicionar(Entidades.TiposCobranca, 2, Base.AddMinutes(20), new { nome = "Boleto", empresa_ids = new long[] { 1 }, plano_ids = new long[] { 1, 2 } });
@@ -101,6 +101,8 @@ internal static class Cenario
                 tipo_cobranca_id = 2,
                 plano_pagamento_id = 2,
                 consumidor_final = false,
+                transportadora = false,
+                fornecedor = true,
                 enderecos = new object[]
                 {
                     new { id = 104, apelido = "Loja", logradouro = "Rua do Porto", numero = "300", complemento = (string?)null, bairro = "Beira Mar", cidade = "Itacoatiara", uf = "AM", cep = "69100000" },
@@ -120,6 +122,8 @@ internal static class Cenario
                 tipo_cobranca_id = 2,
                 plano_pagamento_id = 2,
                 consumidor_final = false,
+                transportadora = true,
+                fornecedor = false,
                 enderecos = Array.Empty<object>(),
             });
 
@@ -175,6 +179,8 @@ internal sealed class AmbienteDeCadastros : IDisposable
     private AmbienteDeCadastros()
     {
         Servidor.Instalar(Nucleo.Manipulador);
+        Clientes = new ServidorDeClientesFalso(Servidor, Nucleo.Relogio);
+        Clientes.Instalar(Nucleo.Manipulador);
         Nucleo.ConfigurarLoginNormal();
         Catalogo = new CatalogoLocal(Nucleo.Banco);
         Precos = new PrecoLocal(Nucleo.Banco);
@@ -185,6 +191,9 @@ internal sealed class AmbienteDeCadastros : IDisposable
     public Ambiente Nucleo { get; } = new();
 
     public ServidorFalso Servidor { get; } = new();
+
+    /// <summary>O servidor de clientes (POST e GET de <c>/clientes</c> e <c>/clientes/padroes</c>), espelhado na sincronização.</summary>
+    public ServidorDeClientesFalso Clientes { get; private set; } = null!;
 
     public AgendadorFalso AgendadorDoMonitor { get; } = new();
 
@@ -208,9 +217,14 @@ internal sealed class AmbienteDeCadastros : IDisposable
     /// Cria o ambiente; <paramref name="entrar"/> faz o login da "Ana Souza" (com a permissão de pedidos de venda) <b>antes</b> de ligar o monitor e o
     /// agendador (<paramref name="comAgendamento"/>), como ao abrir o app com a sessão gravada. Sem <paramref name="entrar"/>, o login fica por conta do teste.
     /// </summary>
-    public static async Task<AmbienteDeCadastros> CriarAsync(bool entrar = true, bool comAgendamento = false, bool cenarioPadrao = true)
+    public static async Task<AmbienteDeCadastros> CriarAsync(bool entrar = true, bool comAgendamento = false, bool cenarioPadrao = true, bool comPermissaoDeClientes = false)
     {
         var ambiente = new AmbienteDeCadastros();
+        if (comPermissaoDeClientes)
+        {
+            ambiente.Nucleo.ConfigurarLoginNormal(permissaoDeClientes: true);
+        }
+
         if (cenarioPadrao)
         {
             Cenario.Padrao(ambiente.Servidor);

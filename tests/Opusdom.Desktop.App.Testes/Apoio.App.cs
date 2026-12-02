@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
 using System.Threading.Tasks;
 
 using Avalonia.Threading;
@@ -7,6 +9,7 @@ using Avalonia.Threading;
 using Opusdom.Desktop.App.Servicos;
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
+using Opusdom.Desktop.Core.Atualizacao;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Configuracao;
@@ -64,11 +67,39 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
         return Task.FromResult(false);
     }
 
-    public Task MostrarSobreAsync()
+    public Task MostrarSobreAsync(AtualizacaoViewModel atualizacao)
     {
         AberturasDoSobre++;
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>Quantas vezes o diálogo de atualização foi aberto.</summary>
+    public int AberturasDaAtualizacao { get; private set; }
+
+    public Task MostrarAtualizacaoAsync(AtualizacaoViewModel atualizacao)
+    {
+        AberturasDaAtualizacao++;
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Quantas vezes o formulário de cliente foi aberto.</summary>
+    public int AberturasDoFormularioDeCliente { get; private set; }
+
+    /// <summary>O view model do último formulário aberto (o teste confere o que veio preenchido).</summary>
+    public CadastroDoClienteViewModel? UltimoFormularioDeCliente { get; private set; }
+
+    /// <summary>O que o "usuário" faz no formulário: preenche campos e aciona <c>Cadastrar</c>. Sem ação, o formulário é cancelado.</summary>
+    public Action<CadastroDoClienteViewModel>? AoAbrirFormularioDeCliente { get; set; }
+
+    public Task<ResultadoDoFormularioDeCliente> CadastrarClienteAsync(CadastroDoClienteViewModel modelo)
+    {
+        AberturasDoFormularioDeCliente++;
+        UltimoFormularioDeCliente = modelo;
+        AoAbrirFormularioDeCliente?.Invoke(modelo);
+
+        return Task.FromResult(modelo.Resultado ?? ResultadoDoFormularioDeCliente.Cancelado);
     }
 }
 
@@ -80,12 +111,18 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
 internal sealed class AmbienteDeApp : IDisposable
 {
     private JanelaPrincipalViewModel? _viewModel;
+    private HttpClient? _httpDoDownload;
 
     public AmbienteDeApp()
     {
         Servidor.Instalar(Nucleo.Manipulador);
         ServidorDePedidos.Instalar(Nucleo.Manipulador);
+        Clientes = new ServidorDeClientesFalso(Servidor, Nucleo.Relogio);
+        Clientes.Instalar(Nucleo.Manipulador);
     }
+
+    /// <summary>O servidor de clientes falso (<c>POST</c> e <c>GET /clientes</c>, <c>/clientes/padroes</c>), espelhado na sincronização.</summary>
+    public ServidorDeClientesFalso Clientes { get; }
 
     public Ambiente Nucleo { get; } = new();
 
@@ -116,6 +153,30 @@ internal sealed class AmbienteDeApp : IDisposable
 
     public AgendadorFalso Agendador { get; } = new();
 
+    /// <summary>O servidor de arquivos simulado do download da atualização (responde com <see cref="ConteudoDoInstalador"/>).</summary>
+    public ManipuladorDeDownload Download { get; private set; } = null!;
+
+    /// <summary>Troca a resposta do servidor de arquivos (por exemplo, um download que trava no meio); <c>null</c> devolve <see cref="ConteudoDoInstalador"/>.</summary>
+    public Func<HttpRequestMessage, System.Threading.CancellationToken, Task<HttpResponseMessage>>? RespostaDoDownload { get; set; }
+
+    /// <summary>Os bytes fictícios do instalador que o servidor de arquivos devolve.</summary>
+    public byte[] ConteudoDoInstalador { get; } = AmbienteDeAtualizacao.ConteudoFicticio(400_000);
+
+    /// <summary>O executor falso do instalador (registra o que foi aberto, sem abrir nada).</summary>
+    public ExecutorFalso ExecutorDoInstalador { get; } = new();
+
+    /// <summary>O agendador falso da verificação de 6 em 6 horas.</summary>
+    public AgendadorFalso AgendadorDaAtualizacao { get; } = new();
+
+    /// <summary>Faz o serviço de atualização enxergar um envio de pedidos em andamento (sem precisar de um ciclo real parado no meio).</summary>
+    public bool EnvioForcadoEmAndamento { get; set; }
+
+    /// <summary>O serviço de atualização: nasce em <see cref="Abrir"/>.</summary>
+    public ServicoDeAtualizacao Atualizacao { get; private set; } = null!;
+
+    /// <summary>A pasta onde o instalador é baixado.</summary>
+    public string PastaDasAtualizacoes => Path.Combine(Nucleo.Pasta, BaixadorDoInstalador.NomeDaPasta);
+
     public NotificadorDeRedeFalso Rede { get; } = new();
 
     /// <summary>O monitor nasce em <see cref="Abrir"/>, como no app (cada abertura começa em "Desconhecido"), e não nas chamadas de preparo do teste.</summary>
@@ -130,9 +191,19 @@ internal sealed class AmbienteDeApp : IDisposable
         Monitor = new MonitorDeConexao(Nucleo.Api, Agendador, Rede, Nucleo.Relogio);
         Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
         Pedidos = new PedidosLocais(Nucleo.Banco, Cadastros.Catalogo, Cadastros.Precos, Nucleo.Relogio);
-        Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme);
+        Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme, Cadastros);
         Acompanhamento = new AcompanhamentoDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Envio, AgendadorDoAcompanhamento);
-        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Envio, Acompanhamento, Nucleo.Servidor, Dialogos, ExecutorDeInterface.Executar);
+        Download = new ManipuladorDeDownload((requisicao, cancelamento) => RespostaDoDownload is { } resposta ? resposta(requisicao, cancelamento) : Task.FromResult(ManipuladorDeDownload.Arquivo(ConteudoDoInstalador)));
+        _httpDoDownload = new HttpClient(Download, disposeHandler: false);
+        Atualizacao = new ServicoDeAtualizacao(
+            new ConsultaDeVersao(Nucleo.Api),
+            new BaixadorDoInstalador(_httpDoDownload, PastaDasAtualizacoes),
+            ExecutorDoInstalador,
+            Nucleo.Sessao,
+            AgendadorDaAtualizacao,
+            () => EnvioForcadoEmAndamento || Envio.Agendamento.EmAndamento,
+            "0.8.0");
+        _viewModel = new JanelaPrincipalViewModel(Nucleo.Sessao, Monitor, Cadastros, Pedidos, Envio, Acompanhamento, Nucleo.Servidor, Atualizacao, Dialogos, ExecutorDeInterface.Executar);
         var janela = new JanelaPrincipal(_viewModel);
         janela.Show();
         Dispatcher.UIThread.RunJobs();
@@ -182,6 +253,8 @@ internal sealed class AmbienteDeApp : IDisposable
     {
         // Primeiro as telas (param de ouvir os ciclos), depois os cadastros, o monitor e o banco: nada posta aviso para um banco já apagado.
         _viewModel?.Dispose();
+        Atualizacao?.Dispose();
+        _httpDoDownload?.Dispose();
         Acompanhamento?.Dispose();
         Envio?.Dispose();
         Cadastros?.Dispose();

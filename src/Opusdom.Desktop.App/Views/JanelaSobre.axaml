@@ -1,13 +1,34 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
         x:Class="Opusdom.Desktop.App.Views.JanelaSobre"
-        Title="Sobre o OpusDom Desktop" Icon="avares://OpusDomDesktop/Recursos/icone.ico" Width="420" SizeToContent="Height" CanResize="False"
+        Title="Sobre o OpusDom Desktop" Icon="avares://OpusDomDesktop/Recursos/icone.ico" Width="460" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
 
   <StackPanel Margin="32" Spacing="6">
     <TextBlock Name="NomeDoProduto" Classes="titulo" />
     <TextBlock Name="VersaoDoProduto" Classes="secundario" />
     <TextBlock Name="EditoraDoProduto" Classes="secundario" />
+
+    <!-- Atualizacao: o estado ("Voce esta na versao X" ou "Nova versao Y disponivel") e o botao que consulta na hora. So existe quando o app a liga. -->
+    <Border Name="BlocoDeAtualizacao" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,14,0,0" IsVisible="False"
+            x:DataType="vm:AtualizacaoViewModel">
+      <StackPanel Spacing="10">
+        <TextBlock Name="TextoDoEstadoDaAtualizacao" Text="{Binding TextoDoEstadoNoSobre}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Name="TextoDoResultadoDaVerificacao" Classes="secundario" Text="{Binding TextoDoResultadoDaVerificacao}" IsVisible="{Binding TemResultadoDaVerificacao}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Name="BotaoVerificarAtualizacoes" Command="{Binding VerificarAgoraCommand}" AutomationProperties.Name="Verificar atualizações">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Path Classes="icone" Data="{StaticResource Icone.Sincronizar}" />
+              <TextBlock Text="{Binding TextoDoBotaoVerificar}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="BotaoAtualizarNoSobre" Classes="principal" Content="Atualizar" IsVisible="{Binding HaVersaoNova}" IsEnabled="{Binding PodeAtualizar}" Click="AoAtualizar"
+                  AutomationProperties.Name="Atualizar o OpusDom Desktop" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
     <Button Name="BotaoFechar" Content="Fechar" HorizontalAlignment="Right" Margin="0,20,0,0" Click="AoFechar" />
   </StackPanel>
 

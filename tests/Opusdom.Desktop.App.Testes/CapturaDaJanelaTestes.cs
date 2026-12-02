@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Testes;
 
@@ -292,6 +293,280 @@ public sealed class CapturaDaJanelaTestes
             Assert.Equal("Atualizado há 5 min", janela.Achar<TextBlock>("TextoDaAtualizacaoDoStatus").Text);
 
             janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, "a4-detalhe.png"), PngBitmapEncoderOptions.Default);
+            janela.Close();
+        });
+    }
+
+    /// <summary>Um pedido fictício completo da "Loja Demonstração", com os campos da A6, aberto no editor em abas.</summary>
+    private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoEmAbasAsync(AmbienteDeApp ambiente, double altura = 1260)
+    {
+        var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
+        var pedido = PedidosTestes.GravarPedidoValido(ambiente, original => original with
+        {
+            TipoCobrancaId = 2,
+            PlanoPagamentoId = 2,
+            TransportadoraId = 5,
+            FreteModalidade = 1,
+            IndicadorPresenca = 1,
+            NaturezaOperacao = "Venda de mercadoria",
+            Especie = "Caixas",
+            Volume = 12,
+            PesoBruto = 148.5m,
+            PesoLiquido = 140m,
+            Frete = 35m,
+            Desconto = 50m,
+            DataPrevista = new DateOnly(2026, 12, 4),
+            Observacao = "Entregar no período da manhã.",
+            InfoAdicionais = "Pedido conferido com o cliente por telefone. Mercadoria com seguro contratado.",
+            Itens =
+            [
+                new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+                new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
+            ],
+        });
+        inicial.IrParaPedidos();
+        janela.Width = 1200;
+        janela.Height = altura;
+        var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+        Assert.Empty(editor.Problemas);
+
+        return (janela, editor);
+    }
+
+    private static void SalvarCaptura(Window janela, string nome)
+    {
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+        janela.CaptureRenderedFrame()!.Save(Path.Combine(pasta, nome), PngBitmapEncoderOptions.Default);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Cabecalho_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, 1750);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaCabecalho);
+            Assert.False(string.IsNullOrEmpty(editor.TransportadoraNome));
+            SalvarCaptura(janela, "a6-cabecalho.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Itens_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            SalvarCaptura(janela, "a6-itens.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Produto_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaProduto);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a6-produto.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Observacoes_do_pedido()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaObservacoes);
+            SalvarCaptura(janela, "a6-observacoes.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_pesquisa_de_cliente_sem_resultado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+            janela.Width = 1100;
+            janela.Height = 720;
+            janela.Achar<Button>("BotaoNovoPedido").Command!.Execute(null);
+            AuxiliarDeInterface.Assentar();
+            var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
+            await editor.AguardarAsync();
+            editor.AlternarBuscaDeClienteCommand.Execute(null);
+            editor.TextoDaBuscaDeCliente = "Zélia Moura";
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.True(janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").IsEffectivelyVisible);
+            SalvarCaptura(janela, "a7-pesquisa-sem-resultado.png");
+            janela.Close();
+        });
+    }
+
+    private static async Task<(CadastroDoClienteViewModel Formulario, JanelaDeCadastroDeCliente Janela)> AbrirFormularioDeClienteAsync(AmbienteDeApp ambiente)
+    {
+        ambiente.Clientes.Padroes = (1, 2, 2);
+        await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+        var formulario = new CadastroDoClienteViewModel(ambiente.Cadastros.ClientesPendentes, ambiente.Cadastros.Catalogo, "Zélia Moura");
+        formulario.Documento = ClientesDeTeste.CpfNovo;
+        formulario.Telefone = "(92) 99999-0000";
+        formulario.Email = "zelia.moura@exemplo.test";
+        formulario.Cep = "69010-000";
+        formulario.Logradouro = "Rua das Palmeiras";
+        formulario.Numero = "10";
+        formulario.Bairro = "Centro";
+        formulario.Cidade = "Manaus";
+        formulario.Uf = "AM";
+        var janela = new JanelaDeCadastroDeCliente(formulario);
+        janela.Show();
+        AuxiliarDeInterface.Assentar();
+
+        return (formulario, janela);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_formulario_de_cliente_na_aba_Identificacao()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (_, janela) = await AbrirFormularioDeClienteAsync(ambiente);
+            SalvarCaptura(janela, "a7-formulario-identificacao.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_formulario_de_cliente_na_aba_Configuracoes()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await AbrirFormularioDeClienteAsync(ambiente);
+            formulario.AbaSelecionada = 2;
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a7-formulario-configuracoes.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tela_de_clientes_com_o_cliente_pendente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Clientes.Padroes = (1, 2, 2);
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+            janela.Width = 1100;
+            janela.Height = 720;
+            Assert.True(ambiente.Cadastros.ClientesPendentes.Criar(ClientesDeTeste.Valido(nome: "Zélia Moura")).Gravou);
+            inicial.IrParaClientes();
+            await inicial.Clientes.AguardarBuscaAsync();
+            AuxiliarDeInterface.Assentar();
+            await inicial.Clientes.AguardarBuscaAsync();
+            inicial.Clientes.Selecionado = inicial.Clientes.Resultados[0];
+            AuxiliarDeInterface.Assentar();
+            Assert.True(janela.Achar<Border>("PainelDoClientePendente").IsEffectivelyVisible);
+            SalvarCaptura(janela, "a7-cliente-pendente.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_faixa_de_nova_versao()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            Assert.True(janela.Achar<Border>("FaixaDeAtualizacao").IsEffectivelyVisible);
+            SalvarCaptura(janela, "a8-faixa.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_dialogo_de_atualizacao()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            var dialogo = AtualizacaoTestes.AbrirDialogo(janela);
+            SalvarCaptura(dialogo, "a8-dialogo.png");
+            dialogo.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_dialogo_baixando()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var travou = AtualizacaoTestes.DownloadQueTrava(ambiente, bytesEntregues: 30_030_000);
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            var dialogo = AtualizacaoTestes.AbrirDialogo(janela);
+            var tarefa = AtualizacaoTestes.ClicarAsync(dialogo, "BotaoBaixarEInstalar");
+            await travou.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            AuxiliarDeInterface.Assentar();
+            Assert.StartsWith("Baixando", dialogo.Achar<TextBlock>("TextoDoAndamento").Text, StringComparison.Ordinal);
+            SalvarCaptura(dialogo, "a8-baixando.png");
+            AtualizacaoTestes.Clicar(dialogo, "BotaoCancelarDownload");
+            await tarefa.WaitAsync(TimeSpan.FromSeconds(10));
+            dialogo.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_dialogo_com_falha_no_download()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, sha256: new string('d', 64));
+            var dialogo = AtualizacaoTestes.AbrirDialogo(janela);
+            await AtualizacaoTestes.ClicarAsync(dialogo, "BotaoBaixarEInstalar");
+            AuxiliarDeInterface.Assentar();
+            Assert.True(dialogo.Achar<TextBlock>("MensagemDeFalhaDaAtualizacao").IsEffectivelyVisible);
+            SalvarCaptura(dialogo, "a8-falha.png");
+            dialogo.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_sobre_com_versao_nova()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            var sobre = new JanelaSobre(janela.ViewModelDaJanela.Atualizacao);
+            sobre.Show();
+            AuxiliarDeInterface.Assentar();
+            Assert.True(sobre.Achar<Button>("BotaoAtualizarNoSobre").IsEffectivelyVisible);
+            SalvarCaptura(sobre, "a8-sobre.png");
+            sobre.Close();
             janela.Close();
         });
     }

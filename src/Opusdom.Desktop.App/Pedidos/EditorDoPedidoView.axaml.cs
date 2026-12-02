@@ -2,8 +2,12 @@ using System;
 using System.Linq;
 
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+
+using Opusdom.Desktop.Core.Cadastros;
 
 namespace Opusdom.Desktop.App.Pedidos;
 
@@ -27,7 +31,18 @@ public partial class EditorDoPedidoView : UserControl
         "Cabecalho.Regiao" => "SeletorDeRegiaoDoPedido",
         "Cabecalho.TipoCobranca" => "SeletorDeTipoDoPedido",
         "Cabecalho.PlanoPagamento" => "SeletorDePlanoDoPedido",
-        "Cabecalho.Endereco" => "SeletorDeEnderecoDoPedido",
+        "Cabecalho.Endereco" => "OpcaoRetiradaEmEmpresa",
+        "Cabecalho.EnderecoRetirada" => "SeletorDeRetiradaDoPedido",
+        "Cabecalho.Transportadora" => "BotaoEscolherTransportadora",
+        "Cabecalho.FreteModalidade" => "SeletorDeModalidadeDoFrete",
+        "Cabecalho.IndicadorPresenca" => "SeletorDePresencaDoComprador",
+        "Cabecalho.Natureza" => "CampoNaturezaDaOperacao",
+        "Cabecalho.CpfCnpjConsumidor" => "CampoCpfCnpjDoConsumidor",
+        "Cabecalho.Especie" => "CampoEspecieDosVolumes",
+        "Cabecalho.Volume" => "CampoVolumeDoPedido",
+        "Cabecalho.PesoBruto" => "CampoPesoBrutoDoPedido",
+        "Cabecalho.PesoLiquido" => "CampoPesoLiquidoDoPedido",
+        "Cabecalho.InfoAdicionais" => "CampoInfoAdicionais",
         "Cabecalho.DataPrevista" => "CampoDataPrevista",
         "Cabecalho.Observacao" => "CampoObservacao",
         "Cabecalho.Frete" => "CampoFrete",
@@ -39,6 +54,7 @@ public partial class EditorDoPedidoView : UserControl
     private static string? NomeDoControleDoItem(string propriedade) => propriedade switch
     {
         "Quantidade" or "Produto" => "CampoQuantidade",
+        "Descricao" => "CampoDescricaoDoItem",
         "PrecoUnitario" => "CampoPreco",
         "Desconto" => "CampoDescontoDoItem",
         _ => null,
@@ -73,6 +89,46 @@ public partial class EditorDoPedidoView : UserControl
 
     private void AoPedirFoco(string campo)
     {
+        // A aba do campo acabou de ser aberta: o conteúdo dela entra na árvore visual, então o foco vai logo depois.
+        if (!TentarFocar(campo))
+        {
+            Dispatcher.UIThread.Post(() => TentarFocar(campo), DispatcherPriority.Loaded);
+        }
+    }
+
+    private void AoDarDuploCliqueNoProduto(object? remetente, TappedEventArgs argumentos)
+    {
+        if (DataContext is EditorDoPedidoViewModel editor && editor.ProdutoDaAbaSelecionado is { } produto)
+        {
+            _ = editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(produto);
+        }
+    }
+
+    private void AoApertarTeclaNaListaDeProdutos(object? remetente, KeyEventArgs argumentos)
+    {
+        if (argumentos.Key == Key.Enter && DataContext is EditorDoPedidoViewModel editor && editor.ProdutoDaAbaSelecionado is { } produto)
+        {
+            argumentos.Handled = true;
+            _ = editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(produto);
+        }
+    }
+
+    /// <summary>Põe a máscara no CPF ou CNPJ do consumidor quando a pessoa sai do campo.</summary>
+    private void AoPerderOFocoDoDocumento(object? remetente, RoutedEventArgs argumentos)
+    {
+        if (remetente is TextBox caixa && DataContext is EditorDoPedidoViewModel editor && !string.IsNullOrWhiteSpace(editor.CpfCnpjConsumidorTexto))
+        {
+            var mascarado = Formatacao.Documento(editor.CpfCnpjConsumidorTexto);
+            if (!string.Equals(mascarado, editor.CpfCnpjConsumidorTexto, StringComparison.Ordinal))
+            {
+                editor.CpfCnpjConsumidorTexto = mascarado;
+                caixa.Text = mascarado;
+            }
+        }
+    }
+
+    private bool TentarFocar(string campo)
+    {
         Control? alvo = null;
         if (campo.StartsWith("Itens[", StringComparison.Ordinal))
         {
@@ -88,10 +144,14 @@ public partial class EditorDoPedidoView : UserControl
             alvo = this.GetVisualDescendants().OfType<Control>().FirstOrDefault(controle => controle.Name == nome);
         }
 
-        if (alvo is not null)
+        if (alvo is null)
         {
-            alvo.BringIntoView();
-            alvo.Focus();
+            return false;
         }
+
+        alvo.BringIntoView();
+        alvo.Focus();
+
+        return true;
     }
 }

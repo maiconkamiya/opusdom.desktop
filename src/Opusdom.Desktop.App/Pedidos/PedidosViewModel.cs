@@ -69,7 +69,11 @@ public sealed record ItemDePedido(Guid Id, string Titulo, string Subtitulo, stri
         if (resumo.Situacao == SituacaoDoPedido.Fechado)
         {
             string? motivo = null;
-            if (contexto.SessaoVencida)
+            if (resumo.AguardaCadastroDoCliente)
+            {
+                motivo = TextosDoEnvio.AguardandoOCadastroDoCliente;
+            }
+            else if (contexto.SessaoVencida)
             {
                 motivo = "Aguardando sessão";
             }
@@ -122,6 +126,8 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     private readonly PedidosLocais _modulo;
     private readonly EnvioViewModel _envio;
     private readonly AcompanhamentoViewModel? _acompanhamento;
+    private readonly Func<string>? _nomeDoVendedor;
+    private readonly AcessoAoCadastroDeCliente? _cadastroDeCliente;
     private readonly SincronizacaoViewModel _sincronizacao;
     private readonly IServicoDeDialogos _dialogos;
     private readonly TimeSpan? _atrasoDoSalvamento;
@@ -144,7 +150,9 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         IServicoDeDialogos dialogos,
         TimeSpan? atrasoDaBusca = null,
         TimeSpan? atrasoDoSalvamento = null,
-        AcompanhamentoViewModel? acompanhamento = null)
+        AcompanhamentoViewModel? acompanhamento = null,
+        Func<string>? nomeDoVendedor = null,
+        AcessoAoCadastroDeCliente? cadastroDeCliente = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(envio);
@@ -154,6 +162,8 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         _modulo = modulo;
         _envio = envio;
         _acompanhamento = acompanhamento;
+        _nomeDoVendedor = nomeDoVendedor;
+        _cadastroDeCliente = cadastroDeCliente;
         _sincronizacao = sincronizacao;
         _dialogos = dialogos;
         _atrasoDoSalvamento = atrasoDoSalvamento;
@@ -412,7 +422,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     partial void OnTotalEncontradoChanged(int value) => MostrarMaisCommand.NotifyCanExecuteChanged();
 
     private void AbrirEditor(PedidoLocal pedido) =>
-        Editor = new EditorDoPedidoViewModel(_modulo, pedido, _dialogos, FecharEditor, _atrasoDoSalvamento, AtrasoDaBusca, _acompanhamento);
+        Editor = new EditorDoPedidoViewModel(_modulo, pedido, _dialogos, FecharEditor, _atrasoDoSalvamento, AtrasoDaBusca, _acompanhamento, _nomeDoVendedor?.Invoke(), _cadastroDeCliente);
 
     private void FecharEditor()
     {

@@ -35,9 +35,9 @@ internal sealed class AmbienteDePedidos : IDisposable
     /// <summary>O dia de hoje no relógio dos testes (no fuso do computador).</summary>
     public DateOnly Hoje => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Relogio.GetUtcNow(), Relogio.LocalTimeZone).DateTime);
 
-    public static async Task<AmbienteDePedidos> CriarAsync(bool baixarCadastros = true)
+    public static async Task<AmbienteDePedidos> CriarAsync(bool baixarCadastros = true, bool comPermissaoDeClientes = false)
     {
-        var cadastros = await AmbienteDeCadastros.CriarAsync();
+        var cadastros = await AmbienteDeCadastros.CriarAsync(comPermissaoDeClientes: comPermissaoDeClientes);
         if (baixarCadastros)
         {
             await cadastros.Sincronizador.SincronizarAsync();
@@ -73,6 +73,18 @@ internal sealed class AmbienteDePedidos : IDisposable
         using var comando = conexao.CreateCommand();
         comando.CommandText = sql;
         comando.ExecuteNonQuery();
+    }
+
+    /// <summary>Executa uma consulta de teste e devolve o primeiro valor como número (0 se não há linha ou o valor é nulo).</summary>
+    public long Escalar(string sql)
+    {
+        using var conexao = Cadastros.Nucleo.Banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText = sql;
+
+        var valor = comando.ExecuteScalar();
+
+        return valor is null or DBNull ? 0 : Convert.ToInt64(valor, CultureInfo.InvariantCulture);
     }
 
     /// <summary>Os problemas do pedido como "Campo: texto", para comparar de forma legível.</summary>

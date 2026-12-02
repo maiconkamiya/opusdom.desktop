@@ -182,6 +182,9 @@ public sealed record ResultadoDoEnvio(DesfechoDoEnvio Desfecho, string? Mensagem
     /// <summary>A mensagem quando a sessão venceu.</summary>
     public const string MensagemSessaoVencida = "Sua sessão venceu. Entre de novo para enviar os pedidos.";
 
+    /// <summary>O que aconteceu com cada cliente cadastrado offline que o ciclo tratou antes dos pedidos (vazio se não havia cliente na fila).</summary>
+    public IReadOnlyList<Opusdom.Desktop.Core.Cadastros.ResultadoDoClienteEnviado> Clientes { get; init; } = [];
+
     /// <summary>O ciclo concluiu.</summary>
     public bool Concluiu => Desfecho == DesfechoDoEnvio.Concluido;
 

@@ -214,5 +214,54 @@ public static class Migracoes
 
             CREATE INDEX IF NOT EXISTS ix_pedidos_locais_acompanhamento ON pedidos_locais (situacao, servidor_status_atualizado_em);
             """),
+        new(
+            6,
+            "pedido em abas (A6): retirada, transportadora, frete, presenca, fiscal e volumes, descricao do item; flags de cliente e intervalo do plano",
+            """
+            ALTER TABLE pedidos_locais ADD COLUMN endereco_retirada_empresa_id INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN transportadora_id INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN frete_modalidade INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN indicador_presenca INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN natureza_operacao TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN especie TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN cpf_cnpj_consumidor TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN volume INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN peso_bruto TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN peso_liquido TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN info_adicionais TEXT NULL;
+            ALTER TABLE pedido_itens_locais ADD COLUMN descricao_editada TEXT NULL;
+
+            ALTER TABLE clientes ADD COLUMN transportadora INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE clientes ADD COLUMN fornecedor INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE planos_pagamento ADD COLUMN intervalo_dias INTEGER NULL;
+
+            UPDATE sincronizacao_entidade SET marca_local = NULL WHERE entidade IN ('clientes', 'planos_pagamento');
+            """),
+        new(
+            7,
+            "cliente novo na pesquisa do pedido (A7): clientes pendentes de cadastro no servidor e os padroes do cliente novo",
+            """
+            CREATE TABLE IF NOT EXISTS clientes_pendentes (
+                uuid TEXT NOT NULL PRIMARY KEY,
+                id_local INTEGER NOT NULL UNIQUE,
+                corpo TEXT NOT NULL,
+                situacao TEXT NOT NULL DEFAULT 'pendente' CHECK (situacao IN ('pendente', 'enviando', 'cadastrado', 'vinculado', 'recusado')),
+                tentativas INTEGER NOT NULL DEFAULT 0,
+                proxima_tentativa_em TEXT NULL,
+                ultimo_erro TEXT NULL,
+                id_servidor INTEGER NULL,
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS padroes_cliente_novo (
+                id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+                regiao_id INTEGER NULL,
+                tipo_cobranca_id INTEGER NULL,
+                plano_pagamento_id INTEGER NULL,
+                atualizado_em TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_clientes_pendentes_situacao ON clientes_pendentes (situacao, criado_em);
+            """),
     ];
 }

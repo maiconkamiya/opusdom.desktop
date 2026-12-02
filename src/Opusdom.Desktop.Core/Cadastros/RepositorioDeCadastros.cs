@@ -85,17 +85,22 @@ internal sealed class RepositorioDeCadastros
         comando.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Quantos itens ativos o servidor entregou. Id não positivo é cadastro feito só neste computador (cliente novo ainda não cadastrado no servidor) e
+    /// fica fora da conta: a contagem é comparada com o <c>total</c> do manifesto e a reconciliação nunca trata esse item como "sobrou".
+    /// </summary>
     public int ContarAtivos(string entidade)
     {
         Validar(entidade);
 
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
-        comando.CommandText = $"SELECT COUNT(*) FROM {entidade} WHERE ativo = 1;";
+        comando.CommandText = $"SELECT COUNT(*) FROM {entidade} WHERE ativo = 1 AND id > 0;";
 
         return Convert.ToInt32(comando.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Os ids ativos que vieram do servidor (positivos). Ver <see cref="ContarAtivos"/>.</summary>
     public HashSet<long> IdsAtivos(string entidade)
     {
         Validar(entidade);
@@ -103,7 +108,7 @@ internal sealed class RepositorioDeCadastros
         var ids = new HashSet<long>();
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
-        comando.CommandText = $"SELECT id FROM {entidade} WHERE ativo = 1;";
+        comando.CommandText = $"SELECT id FROM {entidade} WHERE ativo = 1 AND id > 0;";
         using var leitor = comando.ExecuteReader();
         while (leitor.Read())
         {
@@ -158,6 +163,25 @@ internal sealed class RepositorioDeCadastros
             transacao.Rollback();
             throw;
         }
+    }
+
+    /// <summary>Grava os padrões do cliente novo (região, tipo de cobrança e plano que o formulário já traz escolhidos), numa linha só.</summary>
+    public void GravarPadroes(PadroesDoClienteNovo padroes, DateTimeOffset agora)
+    {
+        using var conexao = _banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText =
+            """
+            INSERT INTO padroes_cliente_novo (id, regiao_id, tipo_cobranca_id, plano_pagamento_id, atualizado_em)
+            VALUES (1, $regiao, $tipo, $plano, $em)
+            ON CONFLICT(id) DO UPDATE SET regiao_id = excluded.regiao_id, tipo_cobranca_id = excluded.tipo_cobranca_id,
+                plano_pagamento_id = excluded.plano_pagamento_id, atualizado_em = excluded.atualizado_em;
+            """;
+        comando.Parameters.AddWithValue("$regiao", padroes.RegiaoId is { } regiao ? regiao : DBNull.Value);
+        comando.Parameters.AddWithValue("$tipo", padroes.TipoCobrancaId is { } tipo ? tipo : DBNull.Value);
+        comando.Parameters.AddWithValue("$plano", padroes.PlanoPagamentoId is { } plano ? plano : DBNull.Value);
+        comando.Parameters.AddWithValue("$em", agora.ToString("O", CultureInfo.InvariantCulture));
+        comando.ExecuteNonQuery();
     }
 
     /// <summary>Apaga os itens (e, em cascata, os endereços e as ligações deles). Devolve quantos foram apagados.</summary>
@@ -255,10 +279,10 @@ internal sealed class RepositorioDeCadastros
             conexao,
             transacao,
             """
-            INSERT INTO planos_pagamento (id, nome, num_parcelas, primeiro_vencimento_dias, ativo)
-            VALUES ($id, $nome, $parcelas, $dias, $ativo)
+            INSERT INTO planos_pagamento (id, nome, num_parcelas, primeiro_vencimento_dias, ativo, intervalo_dias)
+            VALUES ($id, $nome, $parcelas, $dias, $ativo, $intervalo)
             ON CONFLICT(id) DO UPDATE SET nome = excluded.nome, num_parcelas = excluded.num_parcelas,
-                primeiro_vencimento_dias = excluded.primeiro_vencimento_dias, ativo = excluded.ativo;
+                primeiro_vencimento_dias = excluded.primeiro_vencimento_dias, ativo = excluded.ativo, intervalo_dias = excluded.intervalo_dias;
             """);
         foreach (var item in itens)
         {
@@ -267,7 +291,8 @@ internal sealed class RepositorioDeCadastros
                 ("$nome", ItemJson.TextoObrigatorio(item, "nome")),
                 ("$parcelas", ItemJson.Inteiro(item, "num_parcelas")),
                 ("$dias", ItemJson.Inteiro(item, "primeiro_vencimento_dias")),
-                ("$ativo", Ativo(item)));
+                ("$ativo", Ativo(item)),
+                ("$intervalo", ItemJson.Inteiro(item, "intervalo_dias")));
         }
     }
 
@@ -311,12 +336,15 @@ internal sealed class RepositorioDeCadastros
             conexao,
             transacao,
             """
-            INSERT INTO clientes (id, tipo, cpf_cnpj, documento_busca, nome, nome_fantasia, busca, regiao_id, tipo_cobranca_id, plano_pagamento_id, consumidor_final, ativo)
-            VALUES ($id, $tipo, $documento, $documento_busca, $nome, $fantasia, $busca, $regiao, $tipo_cobranca, $plano, $consumidor_final, $ativo)
+            INSERT INTO clientes (id, tipo, cpf_cnpj, documento_busca, nome, nome_fantasia, busca, regiao_id, tipo_cobranca_id, plano_pagamento_id, consumidor_final, ativo,
+                                  transportadora, fornecedor)
+            VALUES ($id, $tipo, $documento, $documento_busca, $nome, $fantasia, $busca, $regiao, $tipo_cobranca, $plano, $consumidor_final, $ativo,
+                    $transportadora, $fornecedor)
             ON CONFLICT(id) DO UPDATE SET tipo = excluded.tipo, cpf_cnpj = excluded.cpf_cnpj, documento_busca = excluded.documento_busca,
                 nome = excluded.nome, nome_fantasia = excluded.nome_fantasia, busca = excluded.busca, regiao_id = excluded.regiao_id,
                 tipo_cobranca_id = excluded.tipo_cobranca_id, plano_pagamento_id = excluded.plano_pagamento_id,
-                consumidor_final = excluded.consumidor_final, ativo = excluded.ativo;
+                consumidor_final = excluded.consumidor_final, ativo = excluded.ativo,
+                transportadora = excluded.transportadora, fornecedor = excluded.fornecedor;
             """);
         using var apagarEnderecos = new ComandoPreparado(conexao, transacao, "DELETE FROM cliente_enderecos WHERE cliente_id = $id;");
         using var endereco = new ComandoPreparado(
@@ -345,7 +373,9 @@ internal sealed class RepositorioDeCadastros
                 ("$tipo_cobranca", ItemJson.IdOuNulo(item, "tipo_cobranca_id")),
                 ("$plano", ItemJson.IdOuNulo(item, "plano_pagamento_id")),
                 ("$consumidor_final", ItemJson.Booleano(item, "consumidor_final", false) ? 1L : 0L),
-                ("$ativo", Ativo(item)));
+                ("$ativo", Ativo(item)),
+                ("$transportadora", ItemJson.Booleano(item, "transportadora", false) ? 1L : 0L),
+                ("$fornecedor", ItemJson.Booleano(item, "fornecedor", false) ? 1L : 0L));
 
             apagarEnderecos.Executar(("$id", id));
             if (item.TryGetProperty("enderecos", out var enderecos) && enderecos.ValueKind == JsonValueKind.Array)

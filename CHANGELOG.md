@@ -3,6 +3,65 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.0] – 2026-12-02
+
+O aplicativo agora **avisa quando existe uma versão nova e se atualiza sozinho**, sem você baixar nada no navegador.
+
+### Adicionado
+
+- **Aviso de nova versão** no alto da janela: "Nova versão X.Y.Z disponível", com os botões "Atualizar", "Ver novidades" e "Depois". O aplicativo confere ao abrir e a cada 6 horas, e fica em silêncio quando está sem internet.
+- **Atualizar no próprio aplicativo**: o diálogo mostra as novidades da versão e o botão "Baixar e instalar". O aplicativo baixa o instalador, confere se o arquivo é o publicado (SHA-256), pede a permissão do Windows, fecha, atualiza no lugar e abre de novo. Seus pedidos e cadastros ficam como estavam.
+- **Proteção do envio**: enquanto os pedidos estão sendo enviados, "Atualizar" fica desativado ("Aguarde o envio dos pedidos terminar.").
+- **Tela "Sobre"**: mostra se você está na versão mais recente e tem o botão "Verificar atualizações".
+
+### Alterado
+
+- O instalador aceita ser aberto pelo próprio aplicativo para atualizar em silêncio e reabrir o programa.
+
+### Observação
+
+- Esta é a primeira versão com o aviso: quem está na 0.8.0 ou antes precisa instalar a 0.9.0 uma vez, de forma manual. As próximas chegam pelo aviso.
+
+## [0.8.0] – 2026-12-02
+
+Agora você pode **cadastrar um cliente novo sem sair do pedido**, mesmo sem internet.
+
+### Adicionado
+
+- **Botão "Cadastrar cliente"** na pesquisa de cliente do pedido. Quando a pesquisa não acha ninguém, o aplicativo oferece cadastrar o que você digitou: 11 ou 14 dígitos viram CPF ou CNPJ, o resto vira o nome.
+- **Formulário com três abas**: "Identificação", "Contato e endereço" e "Configurações". Região, tipo de cobrança e plano de pagamento já vêm preenchidos com os padrões definidos em "Parâmetros Gerais" do OpusDom.
+- **Funciona sem internet.** O cliente fica "Pendente" neste computador, já pode ser escolhido no pedido e é cadastrado no servidor antes do pedido ser enviado. Repetir o envio não duplica o cadastro.
+- **CPF ou CNPJ que já existe**: o aplicativo avisa na hora, se o cadastro já está baixado, e oferece "Usar este cliente". Se o servidor descobrir o repetido no envio, o pedido é ligado ao cadastro que já existia, e você vê um aviso.
+- **Tela "Clientes"**: mostra os clientes pendentes e recusados, com filtro "Pendentes". Você pode corrigir ou excluir um cliente que ainda não foi cadastrado (a exclusão só vale se nenhum pedido o usa).
+- Um pedido cujo cliente ainda não foi cadastrado aparece como "Aguardando o cadastro do cliente" e sai sozinho quando o servidor aceita.
+- O aviso ao sair da conta também conta os clientes que ainda não foram cadastrados.
+
+### Alterado
+
+- O botão "Cadastrar cliente" só aparece para quem tem a permissão de gerenciar clientes.
+
+## [0.7.0] – 2026-12-02
+
+O pedido de venda agora tem **abas**, como no OpusDom da web, e os **campos que faltavam**.
+
+### Adicionado
+
+- **Quatro abas no pedido**: "Cabeçalho", "Itens", "Produto" e "Observações". A lista "O que impede fechar" fica abaixo das abas e, ao clicar num ponto, o aplicativo leva você à aba e ao campo.
+- **Transporte**: transportadora (escolhida entre os clientes marcados como transportadora), modalidade do frete e presença do comprador.
+- **Endereço em três modos**: "Sem endereço", "Retirada em empresa" e "Entrega ao cliente".
+- **Fiscal e volumes**: natureza da operação, espécie, volume, peso bruto e peso líquido, e CPF ou CNPJ do consumidor quando o cliente é consumidor final.
+- **Informações complementares da NF-e** na aba "Observações".
+- **Descrição do item editável**, como no OpusDom da web.
+- **Prévia das parcelas** do plano de pagamento, calculada no próprio computador, mesmo sem internet. O servidor define as datas e os valores ao enviar.
+- **Aba "Produto"**: busca por nome, SKU ou código de barras com o preço da tabela para a empresa e a região do pedido, e adiciona o produto ao pedido. O estoque só aparece no OpusDom pela internet.
+- **Vendedor** e **Gerar NF-e: Sim** aparecem no cabeçalho, somente para leitura.
+
+### Alterado
+
+- **Empresa e cliente ficam travados quando o pedido já tem itens.** Para trocar, remova os itens, como no OpusDom da web.
+- **Frete e desconto do pedido** passaram para o cabeçalho.
+- O aplicativo baixa de novo os clientes e os planos de pagamento na próxima sincronização, para trazer os campos novos. Seus pedidos e os cadastros já baixados continuam no lugar.
+
 ## [0.6.0] – 2026-12-01
 
 O OpusDom Desktop agora tem **instalador** e **ícone próprio**.

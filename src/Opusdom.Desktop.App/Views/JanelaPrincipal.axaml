@@ -28,6 +28,23 @@
       </Grid>
     </Border>
 
+    <!-- Versao nova: faixa discreta no alto, empurra o conteudo para baixo (nao cobre nada). Aparece so quando ha versao nova e o usuario nao disse "Depois". -->
+    <Border Name="FaixaDeAtualizacao" DockPanel.Dock="Top" Classes="faixa-de-atualizacao" DataContext="{Binding Atualizacao}" x:DataType="vm:AtualizacaoViewModel"
+            IsVisible="{Binding MostrarFaixa}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Path Classes="icone" Data="{StaticResource Icone.Baixar}" />
+          <TextBlock Name="TextoDaFaixaDeAtualizacao" Text="{Binding TextoDaFaixa}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Name="TextoDoBloqueioNaFaixa" Classes="secundario" Text="{Binding MotivoDoBloqueio}" IsVisible="{Binding EstaBloqueada}" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Name="BotaoAtualizar" Classes="principal" Content="Atualizar" Command="{Binding AtualizarCommand}" AutomationProperties.Name="Atualizar o OpusDom Desktop" />
+          <Button Name="BotaoVerNovidades" Content="Ver novidades" Command="{Binding VerNovidadesCommand}" AutomationProperties.Name="Ver novidades da nova versão" />
+          <Button Name="BotaoDepois" Classes="link" Content="Depois" Command="{Binding DepoisCommand}" AutomationProperties.Name="Avisar de novo só quando o aplicativo abrir outra vez" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
     <ContentControl Name="AreaDaTela" Content="{Binding Tela}" />
 
   </DockPanel>

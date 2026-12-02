@@ -221,11 +221,20 @@ internal sealed class Ambiente : IDisposable
          "permissoes":["tenant.pedidos-venda.ver","tenant.pedidos-venda.gerenciar"]}
         """;
 
+    /// <summary>O perfil da Ana com a permissão de cadastrar cliente (<c>tenant.clientes.gerenciar</c>), a da A7.</summary>
+    public const string RespostaDoPerfilComClientes =
+        """
+        {"usuario":{"id":7,"nome":"Ana Souza","email":"ana@demonstracao.test"},
+         "tenant":{"id":"loja-demo","nome":"Loja Demonstração"},
+         "permissoes":["tenant.pedidos-venda.ver","tenant.pedidos-venda.gerenciar","tenant.clientes.ver","tenant.clientes.gerenciar"]}
+        """;
+
     /// <summary>Registra login sem 2FA e /me com sucesso.</summary>
-    public void ConfigurarLoginNormal()
+    /// <param name="permissaoDeClientes"><c>true</c> dá à Ana a permissão de cadastrar cliente.</param>
+    public void ConfigurarLoginNormal(bool permissaoDeClientes = false)
     {
         Manipulador.Responder("POST", "/api/mobile/v1/login", HttpStatusCode.OK, RespostaDeLoginSemDoisFatores());
-        Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.OK, RespostaDoPerfil);
+        Manipulador.Responder("GET", "/api/mobile/v1/me", HttpStatusCode.OK, permissaoDeClientes ? RespostaDoPerfilComClientes : RespostaDoPerfil);
         Manipulador.Responder("POST", "/api/mobile/v1/logout", HttpStatusCode.NoContent, string.Empty);
     }
 

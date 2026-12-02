@@ -180,6 +180,22 @@ public sealed class FilaDeEnvio
         comando.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Anota no pedido fechado que ele espera o cadastro do cliente novo no servidor (o cliente ainda tem id local). Não consome tentativa, não marca
+    /// "enviando" e não agenda espera: assim que o cliente é cadastrado, o pedido sai no mesmo ciclo.
+    /// </summary>
+    /// <param name="id">O UUID do pedido.</param>
+    /// <param name="texto">O motivo, em português.</param>
+    public void AguardarCadastroDoCliente(Guid id, string texto)
+    {
+        using var conexao = _banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText = "UPDATE pedidos_locais SET ultimo_erro = $erro, proxima_tentativa_em = NULL WHERE id = $id AND situacao = 'fechado';";
+        comando.Parameters.AddWithValue("$id", TextoDoId(id));
+        comando.Parameters.AddWithValue("$erro", texto);
+        comando.ExecuteNonQuery();
+    }
+
     /// <summary>Quantas tentativas falhas o pedido já tem (para calcular a espera).</summary>
     /// <param name="id">O UUID do pedido.</param>
     /// <returns>As tentativas.</returns>

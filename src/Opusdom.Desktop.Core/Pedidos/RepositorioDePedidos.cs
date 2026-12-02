@@ -62,7 +62,7 @@ public sealed class RepositorioDePedidos
     {
         var agora = _relogio.GetUtcNow();
 
-        return new PedidoLocal(Guid.NewGuid(), 0, SituacaoDoPedido.Rascunho, false, null, null, null, null, null, null, null, null, 0m, 0m, agora, agora, null, []);
+        return new PedidoLocal(Guid.NewGuid(), 0, SituacaoDoPedido.Rascunho, false, null, null, null, null, null, null, null, null, 0m, 0m, agora, agora, null, [], FreteModalidade: PedidoLocal.FreteModalidadePadrao, IndicadorPresenca: PedidoLocal.IndicadorPresencaPadrao);
     }
 
     /// <summary>Lê um pedido com os itens.</summary>
@@ -114,9 +114,12 @@ public sealed class RepositorioDePedidos
                 transacao,
                 """
                 INSERT INTO pedidos_locais (id, numero_local, situacao, orcamento, empresa_id, cliente_id, regiao_id, tipo_cobranca_id, plano_pagamento_id,
-                                            cliente_endereco_id, data_prevista, observacao, frete, desconto, criado_em, atualizado_em, fechado_em)
+                                            cliente_endereco_id, data_prevista, observacao, frete, desconto, criado_em, atualizado_em, fechado_em,
+                                            endereco_retirada_empresa_id, transportadora_id, frete_modalidade, indicador_presenca, natureza_operacao,
+                                            especie, cpf_cnpj_consumidor, volume, peso_bruto, peso_liquido, info_adicionais)
                 VALUES ($id, $numero, 'rascunho', $orcamento, $empresa, $cliente, $regiao, $tipo, $plano, $endereco, $data, $observacao, $frete, $desconto,
-                        $criado_em, $atualizado_em, NULL);
+                        $criado_em, $atualizado_em, NULL,
+                        $retirada, $transportadora, $modalidade, $presenca, $natureza, $especie, $cpf_cnpj, $volume, $peso_bruto, $peso_liquido, $info);
                 """);
             PreencherCabecalho(inserir, pedido, agora);
             inserir.Parameters.AddWithValue("$numero", numero);
@@ -137,7 +140,10 @@ public sealed class RepositorioDePedidos
                 UPDATE pedidos_locais
                 SET orcamento = $orcamento, empresa_id = $empresa, cliente_id = $cliente, regiao_id = $regiao, tipo_cobranca_id = $tipo,
                     plano_pagamento_id = $plano, cliente_endereco_id = $endereco, data_prevista = $data, observacao = $observacao,
-                    frete = $frete, desconto = $desconto, atualizado_em = $atualizado_em
+                    frete = $frete, desconto = $desconto, atualizado_em = $atualizado_em,
+                    endereco_retirada_empresa_id = $retirada, transportadora_id = $transportadora, frete_modalidade = $modalidade,
+                    indicador_presenca = $presenca, natureza_operacao = $natureza, especie = $especie, cpf_cnpj_consumidor = $cpf_cnpj,
+                    volume = $volume, peso_bruto = $peso_bruto, peso_liquido = $peso_liquido, info_adicionais = $info
                 WHERE id = $id;
                 """);
             PreencherCabecalho(atualizar, pedido, agora);
@@ -152,8 +158,8 @@ public sealed class RepositorioDePedidos
             conexao,
             transacao,
             """
-            INSERT INTO pedido_itens_locais (pedido_id, ordem, produto_id, descricao, unidade_medida, quantidade, preco_unitario, desconto)
-            VALUES ($pedido, $ordem, $produto, $descricao, $unidade, $quantidade, $preco, $desconto);
+            INSERT INTO pedido_itens_locais (pedido_id, ordem, produto_id, descricao, unidade_medida, quantidade, preco_unitario, desconto, descricao_editada)
+            VALUES ($pedido, $ordem, $produto, $descricao, $unidade, $quantidade, $preco, $desconto, $editada);
             """))
         {
             var pedidoId = item.Parameters.Add("$pedido", SqliteType.Text);
@@ -164,6 +170,7 @@ public sealed class RepositorioDePedidos
             var quantidade = item.Parameters.Add("$quantidade", SqliteType.Text);
             var preco = item.Parameters.Add("$preco", SqliteType.Text);
             var desconto = item.Parameters.Add("$desconto", SqliteType.Text);
+            var editada = item.Parameters.Add("$editada", SqliteType.Text);
             pedidoId.Value = TextoDoId(pedido.Id);
             for (var indice = 0; indice < pedido.Itens.Count; indice++)
             {
@@ -175,6 +182,7 @@ public sealed class RepositorioDePedidos
                 quantidade.Value = TextoDoDecimal(atual.Quantidade);
                 preco.Value = TextoDoDecimal(atual.PrecoUnitario);
                 desconto.Value = TextoDoDecimal(atual.Desconto);
+                editada.Value = (object?)atual.DescricaoEditada ?? DBNull.Value;
                 item.ExecuteNonQuery();
             }
         }
@@ -207,7 +215,7 @@ public sealed class RepositorioDePedidos
             $"""
             SELECT p.id, p.numero_local, p.situacao, p.orcamento, c.nome, COALESCE(NULLIF(e.nome_fantasia, ''), e.razao_social),
                    p.frete, p.desconto, p.atualizado_em, p.fechado_em, p.proxima_tentativa_em, p.servidor_status, p.servidor_motivo_bloqueio,
-                   p.servidor_status_visto, p.servidor_nao_encontrado
+                   p.servidor_status_visto, p.servidor_nao_encontrado, (COALESCE(p.cliente_id, 0) < 0 OR COALESCE(p.cliente_endereco_id, 0) < 0)
             FROM pedidos_locais p
             LEFT JOIN clientes c ON c.id = p.cliente_id
             LEFT JOIN empresas e ON e.id = p.empresa_id
@@ -223,7 +231,7 @@ public sealed class RepositorioDePedidos
         comando.Parameters.AddWithValue("$limite", Math.Max(0, limite));
         comando.Parameters.AddWithValue("$deslocamento", Math.Max(0, deslocamento));
 
-        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo, bool Visto, bool NaoEncontrado)>();
+        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo, bool Visto, bool NaoEncontrado, bool AguardaCliente)>();
         using (var leitor = comando.ExecuteReader())
         {
             while (leitor.Read())
@@ -243,7 +251,8 @@ public sealed class RepositorioDePedidos
                     leitor.IsDBNull(11) ? null : leitor.GetString(11),
                     leitor.IsDBNull(12) ? null : leitor.GetString(12),
                     leitor.GetInt64(13) != 0,
-                    leitor.GetInt64(14) != 0));
+                    leitor.GetInt64(14) != 0,
+                    leitor.GetInt64(15) != 0));
             }
         }
 
@@ -256,7 +265,7 @@ public sealed class RepositorioDePedidos
                 var itens = itensPorPedido.TryGetValue(linha.Id, out var doPedido) ? doPedido : [];
                 var totais = CalculoDoPedido.Totais(itens, linha.Frete, linha.Desconto);
 
-                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo, linha.Visto, linha.NaoEncontrado);
+                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo, linha.Visto, linha.NaoEncontrado, linha.AguardaCliente);
             }),
         ];
     }
@@ -427,6 +436,17 @@ public sealed class RepositorioDePedidos
         comando.Parameters.AddWithValue("$frete", TextoDoDecimal(pedido.Frete));
         comando.Parameters.AddWithValue("$desconto", TextoDoDecimal(pedido.Desconto));
         comando.Parameters.AddWithValue("$atualizado_em", TextoDoInstante(agora));
+        comando.Parameters.AddWithValue("$retirada", (object?)pedido.EnderecoRetiradaEmpresaId ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$transportadora", (object?)pedido.TransportadoraId ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$modalidade", (object?)pedido.FreteModalidade ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$presenca", (object?)pedido.IndicadorPresenca ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$natureza", (object?)pedido.NaturezaOperacao ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$especie", (object?)pedido.Especie ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$cpf_cnpj", (object?)pedido.CpfCnpjConsumidor ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$volume", (object?)pedido.Volume ?? DBNull.Value);
+        comando.Parameters.AddWithValue("$peso_bruto", pedido.PesoBruto is { } bruto ? TextoDoDecimal(bruto) : DBNull.Value);
+        comando.Parameters.AddWithValue("$peso_liquido", pedido.PesoLiquido is { } liquido ? TextoDoDecimal(liquido) : DBNull.Value);
+        comando.Parameters.AddWithValue("$info", (object?)pedido.InfoAdicionais ?? DBNull.Value);
     }
 
     /// <summary>O próximo número local: nunca repete, mesmo depois de excluir o último pedido.</summary>
@@ -467,7 +487,9 @@ public sealed class RepositorioDePedidos
             transacao!,
             """
             SELECT numero_local, situacao, orcamento, empresa_id, cliente_id, regiao_id, tipo_cobranca_id, plano_pagamento_id, cliente_endereco_id,
-                   data_prevista, observacao, frete, desconto, criado_em, atualizado_em, fechado_em
+                   data_prevista, observacao, frete, desconto, criado_em, atualizado_em, fechado_em,
+                   endereco_retirada_empresa_id, transportadora_id, frete_modalidade, indicador_presenca, natureza_operacao, especie,
+                   cpf_cnpj_consumidor, volume, peso_bruto, peso_liquido, info_adicionais
             FROM pedidos_locais WHERE id = $id;
             """))
         {
@@ -493,7 +515,18 @@ public sealed class RepositorioDePedidos
                     LerInstante(leitor.GetString(13)),
                     LerInstante(leitor.GetString(14)),
                     leitor.IsDBNull(15) ? null : LerInstante(leitor.GetString(15)),
-                    []);
+                    [],
+                    NumeroOuNulo(leitor, 16),
+                    NumeroOuNulo(leitor, 17),
+                    leitor.IsDBNull(18) ? null : (int)leitor.GetInt64(18),
+                    leitor.IsDBNull(19) ? null : (int)leitor.GetInt64(19),
+                    leitor.IsDBNull(20) ? null : leitor.GetString(20),
+                    leitor.IsDBNull(21) ? null : leitor.GetString(21),
+                    leitor.IsDBNull(22) ? null : leitor.GetString(22),
+                    leitor.IsDBNull(23) ? null : (int)leitor.GetInt64(23),
+                    leitor.IsDBNull(24) ? null : LerDecimal(leitor.GetString(24)),
+                    leitor.IsDBNull(25) ? null : LerDecimal(leitor.GetString(25)),
+                    leitor.IsDBNull(26) ? null : leitor.GetString(26));
             }
         }
 
@@ -506,7 +539,7 @@ public sealed class RepositorioDePedidos
         using (var comando = Comando(
             conexao,
             transacao!,
-            "SELECT produto_id, descricao, unidade_medida, quantidade, preco_unitario, desconto FROM pedido_itens_locais WHERE pedido_id = $id ORDER BY ordem, id;"))
+            "SELECT produto_id, descricao, unidade_medida, quantidade, preco_unitario, desconto, descricao_editada FROM pedido_itens_locais WHERE pedido_id = $id ORDER BY ordem, id;"))
         {
             comando.Parameters.AddWithValue("$id", TextoDoId(id));
             using var leitor = comando.ExecuteReader();
@@ -518,7 +551,8 @@ public sealed class RepositorioDePedidos
                     leitor.IsDBNull(2) ? null : leitor.GetString(2),
                     LerDecimal(leitor.GetString(3)),
                     LerDecimal(leitor.GetString(4)),
-                    LerDecimal(leitor.GetString(5))));
+                    LerDecimal(leitor.GetString(5)),
+                    leitor.IsDBNull(6) ? null : leitor.GetString(6)));
             }
         }
 

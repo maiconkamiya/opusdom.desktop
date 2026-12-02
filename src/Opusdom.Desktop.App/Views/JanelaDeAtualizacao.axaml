@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+        x:Class="Opusdom.Desktop.App.Views.JanelaDeAtualizacao"
+        x:DataType="vm:AtualizacaoViewModel"
+        Title="Atualizar o OpusDom Desktop" Icon="avares://OpusDomDesktop/Recursos/icone.ico" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <StackPanel Margin="24" Spacing="14">
+
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Path Classes="icone" Data="{StaticResource Icone.Baixar}" />
+      <TextBlock Name="TituloDaAtualizacao" Classes="subtitulo" Text="{Binding TextoDaFaixa}" VerticalAlignment="Center" />
+    </StackPanel>
+
+    <!-- Quem decide: as versoes, o tamanho, a data e as notas. -->
+    <StackPanel Spacing="4">
+      <TextBlock Name="TextoDaVersaoInstalada" Classes="secundario" Text="{Binding TextoDaVersaoInstalada}" />
+      <TextBlock Name="TextoDaVersaoNova" Text="{Binding TextoDaVersaoNova}" FontWeight="SemiBold" />
+      <TextBlock Name="TextoDoTamanho" Classes="secundario" Text="{Binding TextoDoTamanho}" IsVisible="{Binding TemTamanho}" />
+      <TextBlock Name="TextoDaData" Classes="secundario" Text="{Binding TextoDaData}" IsVisible="{Binding TemData}" />
+    </StackPanel>
+
+    <StackPanel Spacing="4">
+      <TextBlock Classes="rotulo" Text="Novidades desta versão" />
+      <Border Classes="notas">
+        <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto">
+          <TextBlock Name="TextoDasNotas" Text="{Binding TextoDasNotas}" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </Border>
+    </StackPanel>
+
+    <!-- Andamento: baixando com a porcentagem, conferindo o arquivo e abrindo o instalador. -->
+    <StackPanel Name="BlocoDoAndamento" Spacing="8" IsVisible="{Binding EmAndamento}">
+      <TextBlock Name="TextoDoAndamento" Text="{Binding TextoDoAndamento}" TextWrapping="Wrap" FontWeight="SemiBold" />
+      <ProgressBar Name="BarraDoDownload" Minimum="0" Maximum="100" Value="{Binding ValorDoProgresso}" IsIndeterminate="{Binding ProgressoIndeterminado}" />
+    </StackPanel>
+
+    <TextBlock Name="MensagemDeFalhaDaAtualizacao" Classes="erro" Text="{Binding MensagemDeFalha}" IsVisible="{Binding EstaFalhou}" />
+    <TextBlock Name="MotivoDoBloqueioNoDialogo" Classes="secundario" TextWrapping="Wrap" Text="{Binding MotivoDoBloqueio}" IsVisible="{Binding EstaBloqueada}" />
+
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Name="BotaoCancelarDownload" Content="Cancelar" Command="{Binding CancelarCommand}" IsVisible="{Binding EstaBaixando}"
+              AutomationProperties.Name="Cancelar o download da atualização" />
+      <Button Name="BotaoAgoraNao" Content="Agora não" Click="AoFechar" IsVisible="{Binding MostrarEscolha}" AutomationProperties.Name="Agora não" />
+      <Button Name="BotaoTentarDeNovo" Classes="principal" Content="Tentar de novo" Command="{Binding BaixarEInstalarCommand}" IsVisible="{Binding EstaFalhou}"
+              AutomationProperties.Name="Tentar baixar e instalar de novo" />
+      <Button Name="BotaoBaixarEInstalar" Classes="principal" Content="Baixar e instalar" Command="{Binding BaixarEInstalarCommand}" IsVisible="{Binding EstaDisponivel}"
+              AutomationProperties.Name="Baixar e instalar a nova versão" />
+    </StackPanel>
+
+  </StackPanel>
+
+</Window>

@@ -48,11 +48,39 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     }
 
     /// <inheritdoc />
-    public async Task MostrarSobreAsync()
+    public async Task MostrarSobreAsync(AtualizacaoViewModel atualizacao)
     {
+        ArgumentNullException.ThrowIfNull(atualizacao);
+
         if (_dona() is { } dona)
         {
-            await new JanelaSobre().ShowDialog(dona);
+            await new JanelaSobre(atualizacao).ShowDialog(dona);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task MostrarAtualizacaoAsync(AtualizacaoViewModel atualizacao)
+    {
+        ArgumentNullException.ThrowIfNull(atualizacao);
+
+        if (_dona() is { } dona)
+        {
+            await new JanelaDeAtualizacao(atualizacao).ShowDialog(dona);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ResultadoDoFormularioDeCliente> CadastrarClienteAsync(CadastroDoClienteViewModel modelo)
+    {
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        if (_dona() is not { } dona)
+        {
+            return ResultadoDoFormularioDeCliente.Cancelado;
+        }
+
+        var janela = new JanelaDeCadastroDeCliente(modelo);
+
+        return await janela.ShowDialog<ResultadoDoFormularioDeCliente?>(dona) ?? ResultadoDoFormularioDeCliente.Cancelado;
     }
 }

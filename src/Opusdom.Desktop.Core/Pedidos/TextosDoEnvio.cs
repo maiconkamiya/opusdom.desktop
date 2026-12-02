@@ -13,6 +13,9 @@ namespace Opusdom.Desktop.Core.Pedidos;
 /// </summary>
 public static class TextosDoEnvio
 {
+    /// <summary>O motivo do pedido na fila cujo cliente ainda não foi cadastrado no servidor.</summary>
+    public const string AguardandoOCadastroDoCliente = "Aguardando o cadastro do cliente";
+
     private static readonly Dictionary<string, string> CamposDoCabecalho = new(StringComparer.Ordinal)
     {
         ["cliente_id"] = "Cliente",

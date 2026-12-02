@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,6 +24,33 @@ namespace Opusdom.Desktop.App.Pedidos;
 /// <param name="Texto">O que está errado e o que fazer.</param>
 public sealed record ItemDeProblema(string Campo, string Texto);
 
+/// <summary>Como o pedido chega ao cliente: sem endereço, retirada em uma empresa ou entrega em um endereço do cliente.</summary>
+public enum ModoDeEndereco
+{
+    /// <summary>Nenhum endereço.</summary>
+    SemEndereco,
+
+    /// <summary>O cliente retira em uma empresa.</summary>
+    Retirada,
+
+    /// <summary>A entrega vai a um endereço do cliente.</summary>
+    Entrega,
+}
+
+/// <summary>Uma linha da lista da aba Produto: o produto e o preço da tabela para a empresa e a região do pedido.</summary>
+/// <param name="Id">O id do produto.</param>
+/// <param name="Nome">O nome.</param>
+/// <param name="Sku">O SKU, ou vazio.</param>
+/// <param name="Unidade">A unidade de medida, ou vazio.</param>
+/// <param name="PrecoTexto">O preço de tabela ("100,00") ou "Sem preço" quando não há preço para a empresa e a região.</param>
+public sealed record LinhaDoProdutoDaAba(long Id, string Nome, string Sku, string Unidade, string PrecoTexto);
+
+/// <summary>A entrada da busca da aba Produto: o texto e a empresa e a região de que o preço depende.</summary>
+/// <param name="Texto">O texto digitado.</param>
+/// <param name="EmpresaId">A empresa do pedido.</param>
+/// <param name="RegiaoId">A região do pedido.</param>
+internal sealed record BuscaDaAbaProduto(string Texto, long? EmpresaId, long? RegiaoId);
+
 /// <summary>
 /// O editor de um pedido de venda: cabeçalho, itens, totais estimados e a lista do que impede fechar. Salva sozinho (a cada alteração, com atraso de
 /// 500 ms, e ao sair da tela), confere as regras em segundo plano e nunca depende de rede. O pedido fechado fica somente leitura até ser reaberto.
@@ -35,6 +64,21 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>O atraso padrão entre a última tecla e as buscas de cliente e de produto.</summary>
     public static readonly TimeSpan AtrasoPadraoDaBusca = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>A posição da aba Cabeçalho.</summary>
+    public const int AbaCabecalho = 0;
+
+    /// <summary>A posição da aba Itens.</summary>
+    public const int AbaItens = 1;
+
+    /// <summary>A posição da aba Produto.</summary>
+    public const int AbaProduto = 2;
+
+    /// <summary>A posição da aba Observações.</summary>
+    public const int AbaObservacoes = 3;
+
+    /// <summary>Por quanto tempo o "Adicionado" fica à vista na aba Produto.</summary>
+    public static readonly TimeSpan DuracaoDoAvisoDeAdicionado = TimeSpan.FromMilliseconds(1500);
+
     private const int LimiteDasBuscas = 30;
     private const string PadraoDoCliente = "Padrão do cliente";
 
@@ -47,6 +91,15 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private readonly BuscaEmSegundoPlano<PedidoLocal, ResultadoDaValidacao> _analise;
     private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>> _buscaDeClientes;
     private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ProdutoLocal>> _buscaDeProdutos;
+    private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>> _buscaDeTransportadoras;
+    private readonly BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>> _buscaDaAbaProduto;
+    private readonly string _vendedor;
+    private readonly AcessoAoCadastroDeCliente? _cadastroDeCliente;
+    private readonly SynchronizationContext? _contextoDaInterface = SynchronizationContext.Current;
+    private string _textoDosResultadosDeClientes = string.Empty;
+    private CancellationTokenSource? _cancelamentoDoAviso;
+    private long? _transportadoraId;
+    private long? _empresaDoPedido;
     private readonly IReadOnlyList<TipoDeCobrancaLocal> _tipos;
     private readonly IReadOnlyList<PlanoDePagamentoLocal> _planos;
     private readonly IReadOnlyList<RegiaoLocal> _todasAsRegioes;
@@ -75,6 +128,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <param name="atrasoDoSalvamento">O atraso do salvamento automático; <c>null</c> usa 500 ms.</param>
     /// <param name="atrasoDaBusca">O atraso das buscas; <c>null</c> usa 250 ms.</param>
     /// <param name="acompanhamento">O acompanhamento dos pedidos enviados (botão "Atualizar status"); <c>null</c> não mostra o botão.</param>
+    /// <param name="vendedor">O nome do usuário conectado, mostrado como vendedor (somente leitura); <c>null</c> mostra um texto genérico.</param>
+    /// <param name="cadastroDeCliente">Liga o botão "Cadastrar cliente" da pesquisa de cliente; <c>null</c> não oferece o cadastro.</param>
     public EditorDoPedidoViewModel(
         PedidosLocais modulo,
         PedidoLocal pedido,
@@ -82,7 +137,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         Action aoSair,
         TimeSpan? atrasoDoSalvamento = null,
         TimeSpan? atrasoDaBusca = null,
-        AcompanhamentoViewModel? acompanhamento = null)
+        AcompanhamentoViewModel? acompanhamento = null,
+        string? vendedor = null,
+        AcessoAoCadastroDeCliente? cadastroDeCliente = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(pedido);
@@ -90,7 +147,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         ArgumentNullException.ThrowIfNull(aoSair);
 
         _modulo = modulo;
+        _cadastroDeCliente = cadastroDeCliente;
         _acompanhamento = acompanhamento;
+        _vendedor = string.IsNullOrWhiteSpace(vendedor) ? "Usuário conectado" : vendedor.Trim() + " (você)";
         _pedido = pedido;
         _dialogos = dialogos;
         _aoSair = aoSair;
@@ -114,7 +173,13 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             TimeSpan.Zero);
         _buscaDeClientes = new BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>>(
             texto => modulo.Catalogo.BuscarClientes(texto, null, LimiteDasBuscas),
-            (resultado, _) => ResultadosDeClientes = [.. resultado.Select(ItemDeCliente.De)],
+            (resultado, texto) =>
+            {
+                _textoDosResultadosDeClientes = texto;
+                ResultadosDeClientes = [.. resultado.Select(ItemDeCliente.De)];
+                OnPropertyChanged(nameof(TextoDeNenhumClienteNaBusca));
+                OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
+            },
             atrasoDasBuscas,
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
         _buscaDeProdutos = new BuscaEmSegundoPlano<string, IReadOnlyList<ProdutoLocal>>(
@@ -122,6 +187,22 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             (resultado, _) => ResultadosDeProdutos = [.. resultado.Select(ItemDeProduto.De)],
             atrasoDasBuscas,
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
+        _buscaDeTransportadoras = new BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>>(
+            texto => modulo.Catalogo.BuscarClientes(texto, null, LimiteDasBuscas, apenasTransportadoras: true),
+            (resultado, _) => ResultadosDeTransportadoras = [.. resultado.Select(ItemDeCliente.De)],
+            atrasoDasBuscas,
+            () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
+        _buscaDaAbaProduto = new BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>>(
+            BuscarProdutosComPreco,
+            (resultado, _) => ProdutosDaAba = resultado,
+            atrasoDasBuscas,
+            () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
+
+        Itens.CollectionChanged += AoMudarOsItens;
+        if (cadastroDeCliente is not null)
+        {
+            cadastroDeCliente.Repositorio.Alterado += AoMudarOsClientesCadastrados;
+        }
 
         CarregarEstadoDoEnvio();
         Carregar(pedido);
@@ -343,6 +424,11 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
                 return string.Empty;
             }
 
+            if (erro == TextosDoEnvio.AguardandoOCadastroDoCliente)
+            {
+                return TextosDoEnvio.AguardandoOCadastroDoCliente + ". O pedido sai assim que o servidor aceitar o cliente novo.";
+            }
+
             var agora = _modulo.Relogio.GetUtcNow();
 
             return estado.ProximaTentativaEm is { } quando && quando > agora
@@ -350,6 +436,33 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
                 : $"A última tentativa não deu certo: {erro}";
         }
     }
+
+    /// <summary>O usuário pode cadastrar cliente (mostra o botão "Cadastrar cliente" na pesquisa).</summary>
+    public bool PodeCadastrarClienteNaBusca => _cadastroDeCliente is { } cadastro && cadastro.TemPermissao();
+
+    /// <summary>A pesquisa não achou ninguém para o texto digitado (mostra o estado vazio).</summary>
+    public bool MostrarNenhumClienteNaBusca => BuscaDeClienteAberta && ResultadosDeClientes.Count == 0 && string.Equals(_textoDosResultadosDeClientes, TextoDaBuscaDeCliente, StringComparison.Ordinal);
+
+    /// <summary>O texto do estado vazio da pesquisa de cliente; oferece o cadastro se o usuário puder cadastrar.</summary>
+    public string TextoDeNenhumClienteNaBusca
+    {
+        get
+        {
+            var texto = TextoDaBuscaDeCliente.Trim();
+            if (texto.Length == 0)
+            {
+                return "Nenhum cliente cadastrado neste computador.";
+            }
+
+            return PodeCadastrarClienteNaBusca ? $"Nenhum cliente encontrado para \"{texto}\". Cadastrar este cliente?" : $"Nenhum cliente encontrado para \"{texto}\".";
+        }
+    }
+
+    /// <summary>O aviso sobre o cliente do pedido quando ele foi cadastrado neste computador ("Cliente novo...", "Cadastrado no servidor.").</summary>
+    public string AvisoDoClienteNovo { get; private set; } = string.Empty;
+
+    /// <summary>Existe aviso sobre o cliente novo.</summary>
+    public bool TemAvisoDoClienteNovo => AvisoDoClienteNovo.Length > 0;
 
     /// <summary>O texto de apoio do total.</summary>
     public string TextoDeApoioDoTotal => "O valor final é calculado pelo servidor ao enviar.";
@@ -482,6 +595,275 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     public partial ItemDeProduto? ProdutoEscolhido { get; set; }
 
+
+    /// <summary>As modalidades do frete que o servidor aceita (a mesma lista do pedido web).</summary>
+    public static IReadOnlyList<OpcaoDeFiltro> ModalidadesDeFrete { get; } =
+    [
+        new(0, "0 · Emitente"),
+        new(1, "1 · Destinatário"),
+        new(2, "2 · Terceiros"),
+        new(3, "3 · Transporte próprio por conta do remetente"),
+        new(4, "4 · Transporte próprio por conta do destinatário"),
+        new(9, "9 · Sem transporte"),
+    ];
+
+    /// <summary>As presenças do comprador que o servidor aceita.</summary>
+    public static IReadOnlyList<OpcaoDeFiltro> PresencasDoComprador { get; } =
+    [
+        new(1, "1 · Presencial"),
+        new(2, "2 · Internet"),
+        new(3, "3 · Teleatendimento"),
+        new(4, "4 · Delivery"),
+        new(5, "5 · Fora do estabelecimento"),
+        new(9, "9 · Outros"),
+    ];
+
+    /// <summary>As empresas em que o cliente pode retirar o pedido (as mesmas do pedido).</summary>
+    public IReadOnlyList<OpcaoDeFiltro> EmpresasDeRetirada => Empresas;
+
+    /// <summary>O usuário conectado, que assina o pedido no servidor (somente leitura).</summary>
+    public string VendedorTexto => _vendedor;
+
+    /// <summary>"Gerar NF-e: Sim": no pedido de saída normal a nota é sempre gerada (somente leitura).</summary>
+    public string GerarNfeTexto => "Sim";
+
+    /// <summary>A aba aberta: 0 Cabeçalho, 1 Itens, 2 Produto, 3 Observações.</summary>
+    [ObservableProperty]
+    public partial int AbaSelecionada { get; set; }
+
+    /// <summary>Como o pedido chega ao cliente.</summary>
+    [ObservableProperty]
+    public partial ModoDeEndereco ModoDoEndereco { get; set; }
+
+    /// <summary>A empresa em que o cliente retira o pedido.</summary>
+    [ObservableProperty]
+    public partial OpcaoDeFiltro? RetiradaSelecionada { get; set; }
+
+    /// <summary>A modalidade do frete.</summary>
+    [ObservableProperty]
+    public partial OpcaoDeFiltro? ModalidadeSelecionada { get; set; }
+
+    /// <summary>A presença do comprador.</summary>
+    [ObservableProperty]
+    public partial OpcaoDeFiltro? PresencaSelecionada { get; set; }
+
+    /// <summary>A natureza da operação (vazia: o servidor usa a do CFOP predominante dos itens).</summary>
+    [ObservableProperty]
+    public partial string NaturezaTexto { get; set; } = string.Empty;
+
+    /// <summary>A espécie dos volumes.</summary>
+    [ObservableProperty]
+    public partial string EspecieTexto { get; set; } = string.Empty;
+
+    /// <summary>A quantidade de volumes, como texto.</summary>
+    [ObservableProperty]
+    public partial string VolumeTexto { get; set; } = string.Empty;
+
+    /// <summary>O peso bruto em kg, como texto.</summary>
+    [ObservableProperty]
+    public partial string PesoBrutoTexto { get; set; } = string.Empty;
+
+    /// <summary>O peso líquido em kg, como texto.</summary>
+    [ObservableProperty]
+    public partial string PesoLiquidoTexto { get; set; } = string.Empty;
+
+    /// <summary>O CPF ou CNPJ do consumidor (só para o cliente consumidor final).</summary>
+    [ObservableProperty]
+    public partial string CpfCnpjConsumidorTexto { get; set; } = string.Empty;
+
+    /// <summary>As informações complementares da NF-e.</summary>
+    [ObservableProperty]
+    public partial string InfoAdicionaisTexto { get; set; } = string.Empty;
+
+    /// <summary>O nome da transportadora escolhida, ou "Nenhuma transportadora".</summary>
+    [ObservableProperty]
+    public partial string TransportadoraNome { get; set; } = "Nenhuma transportadora";
+
+    /// <summary>O documento da transportadora escolhida.</summary>
+    [ObservableProperty]
+    public partial string TransportadoraDetalhe { get; set; } = string.Empty;
+
+    /// <summary>O painel de busca de transportadora está aberto.</summary>
+    [ObservableProperty]
+    public partial bool BuscaDeTransportadoraAberta { get; set; }
+
+    /// <summary>O texto da busca de transportadora.</summary>
+    [ObservableProperty]
+    public partial string TextoDaBuscaDeTransportadora { get; set; } = string.Empty;
+
+    /// <summary>As transportadoras encontradas (só os clientes marcados como transportadora).</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<ItemDeCliente> ResultadosDeTransportadoras { get; set; } = [];
+
+    /// <summary>A transportadora clicada na lista de busca (escolhe e volta a ser <c>null</c>).</summary>
+    [ObservableProperty]
+    public partial ItemDeCliente? TransportadoraEscolhida { get; set; }
+
+    /// <summary>As linhas da prévia das parcelas ("1/3  10/01/2027  R$ 333,33").</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> LinhasDasParcelas { get; set; } = [];
+
+    /// <summary>"3 parcelas": o que se mostra quando o plano não traz o intervalo entre as parcelas (sem datas).</summary>
+    [ObservableProperty]
+    public partial string ResumoDasParcelas { get; set; } = string.Empty;
+
+    /// <summary>O texto da busca da aba Produto.</summary>
+    [ObservableProperty]
+    public partial string TextoDaBuscaDaAbaProduto { get; set; } = string.Empty;
+
+    /// <summary>Os produtos da aba Produto, com o preço de tabela.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<LinhaDoProdutoDaAba> ProdutosDaAba { get; set; } = [];
+
+    /// <summary>O produto selecionado na lista da aba Produto.</summary>
+    [ObservableProperty]
+    public partial LinhaDoProdutoDaAba? ProdutoDaAbaSelecionado { get; set; }
+
+    /// <summary>"Adicionado" por um instante depois de incluir um produto pela aba Produto.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MostrarAdicionado))]
+    public partial string TextoDeAdicionado { get; set; } = string.Empty;
+
+    /// <summary>O aviso "Adicionado" está à vista.</summary>
+    public bool MostrarAdicionado => TextoDeAdicionado.Length > 0;
+
+    /// <summary>O pedido sai sem endereço.</summary>
+    public bool EnderecoSemEndereco
+    {
+        get => ModoDoEndereco == ModoDeEndereco.SemEndereco;
+        set => EscolherModo(value, ModoDeEndereco.SemEndereco);
+    }
+
+    /// <summary>O cliente retira em uma empresa.</summary>
+    public bool EnderecoRetirada
+    {
+        get => ModoDoEndereco == ModoDeEndereco.Retirada;
+        set => EscolherModo(value, ModoDeEndereco.Retirada);
+    }
+
+    /// <summary>A entrega vai a um endereço do cliente.</summary>
+    public bool EnderecoEntrega
+    {
+        get => ModoDoEndereco == ModoDeEndereco.Entrega;
+        set => EscolherModo(value, ModoDeEndereco.Entrega);
+    }
+
+    /// <summary>A opção "Entrega ao cliente" só existe com um cliente escolhido.</summary>
+    public bool PodeEscolherEntrega => Editavel && _clienteId is not null;
+
+    /// <summary>O CPF ou CNPJ do consumidor só aparece quando o cliente escolhido é o consumidor final.</summary>
+    public bool MostrarCpfCnpjConsumidor => _cliente is { ConsumidorFinal: true };
+
+    /// <summary>Há uma transportadora escolhida.</summary>
+    public bool TemTransportadora => _transportadoraId is not null;
+
+    /// <summary>A aba Itens abre com a empresa e o cliente escolhidos.</summary>
+    public bool ItensHabilitada => EmpresaSelecionada?.Id is not null && _clienteId is not null;
+
+    /// <summary>A aba Produto abre com a empresa escolhida, enquanto o pedido pode ser editado.</summary>
+    public bool ProdutoHabilitada => Editavel && EmpresaSelecionada?.Id is not null;
+
+    /// <summary>Empresa e cliente só mudam enquanto o pedido não tem itens (como no pedido web).</summary>
+    public bool PodeTrocarEmpresaECliente => Editavel && Itens.Count == 0;
+
+    /// <summary>"Remova os itens para alterar a empresa e o cliente." quando há itens.</summary>
+    public string TextoDaTravaDeEmpresaECliente => Editavel && Itens.Count > 0 ? "Remova os itens para alterar a empresa e o cliente." : string.Empty;
+
+    /// <summary>Existe o aviso da trava de empresa e cliente.</summary>
+    public bool TemTravaDeEmpresaECliente => TextoDaTravaDeEmpresaECliente.Length > 0;
+
+    /// <summary>O que falta para as abas Itens e Produto abrirem (vazio quando as duas estão abertas).</summary>
+    public string TextoDeApoioDasAbas
+    {
+        get
+        {
+            if (!Editavel)
+            {
+                return string.Empty;
+            }
+
+            var semEmpresa = EmpresaSelecionada?.Id is null;
+            var semCliente = _clienteId is null;
+
+            return (semEmpresa, semCliente) switch
+            {
+                (true, true) => "As abas Itens e Produto abrem depois que você escolher a empresa e o cliente.",
+                (true, false) => "As abas Itens e Produto abrem depois que você escolher a empresa.",
+                (false, true) => "A aba Itens abre depois que você escolher o cliente.",
+                _ => string.Empty,
+            };
+        }
+    }
+
+    /// <summary>Existe o texto do que falta para as abas abrirem.</summary>
+    public bool TemApoioDasAbas => TextoDeApoioDasAbas.Length > 0;
+
+    /// <summary>O título da aba Cabeçalho, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaAbaCabecalho => "Cabeçalho" + PontoDaAba(AbaCabecalho);
+
+    /// <summary>O título da aba Itens com a quantidade de itens.</summary>
+    public string TituloDaAbaItens => $"Itens ({Formatacao.Inteiro(Itens.Count)})" + PontoDaAba(AbaItens);
+
+    /// <summary>O título da aba Produto.</summary>
+    public string TituloDaAbaProduto => "Produto";
+
+    /// <summary>O título da aba Observações, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaAbaObservacoes => "Observações" + PontoDaAba(AbaObservacoes);
+
+    /// <summary>"Parcelas (estimativa)".</summary>
+    public string TituloDasParcelas => "Parcelas (estimativa)";
+
+    /// <summary>"O servidor define as datas e os valores ao enviar."</summary>
+    public string TextoDeApoioDasParcelas => "O servidor define as datas e os valores ao enviar.";
+
+    /// <summary>Há prévia das parcelas (com datas ou só o número de parcelas).</summary>
+    public bool MostrarParcelas => LinhasDasParcelas.Count > 0 || ResumoDasParcelas.Length > 0;
+
+    /// <summary>A prévia tem datas e valores.</summary>
+    public bool ParcelasComData => LinhasDasParcelas.Count > 0;
+
+    /// <summary>"Natureza da operação: se ficar vazia, o servidor usa a descrição do CFOP predominante dos itens."</summary>
+    public string TextoDeApoioDaNatureza => "Automático: descrição do CFOP predominante dos itens.";
+
+    /// <summary>"Vai no campo de informações complementares da nota."</summary>
+    public string TextoDeApoioDasInformacoes => "Vai no campo de informações complementares da nota.";
+
+    /// <summary>O estoque não existe offline.</summary>
+    public string TextoDeApoioDaAbaProduto => "O preço é o da tabela da empresa e da região do pedido. O estoque só aparece no OpusDom pela internet.";
+
+    /// <summary>Erro da retirada.</summary>
+    public string ErroDaRetirada => ErroDoCabecalho("Cabecalho.EnderecoRetirada");
+
+    /// <summary>Erro da transportadora.</summary>
+    public string ErroDaTransportadora => ErroDoCabecalho("Cabecalho.Transportadora");
+
+    /// <summary>Erro da modalidade do frete.</summary>
+    public string ErroDaModalidade => ErroDoCabecalho("Cabecalho.FreteModalidade");
+
+    /// <summary>Erro da presença do comprador.</summary>
+    public string ErroDaPresenca => ErroDoCabecalho("Cabecalho.IndicadorPresenca");
+
+    /// <summary>Erro da natureza da operação.</summary>
+    public string ErroDaNatureza => ErroDoCabecalho("Cabecalho.Natureza");
+
+    /// <summary>Erro do CPF ou CNPJ do consumidor.</summary>
+    public string ErroDoCpfCnpj => ErroDoCabecalho("Cabecalho.CpfCnpjConsumidor");
+
+    /// <summary>Erro da espécie.</summary>
+    public string ErroDaEspecie => ErroDoCabecalho("Cabecalho.Especie");
+
+    /// <summary>Erro do volume.</summary>
+    public string ErroDoVolume => ErroDoCabecalho("Cabecalho.Volume");
+
+    /// <summary>Erro do peso bruto.</summary>
+    public string ErroDoPesoBruto => ErroDoCabecalho("Cabecalho.PesoBruto");
+
+    /// <summary>Erro do peso líquido.</summary>
+    public string ErroDoPesoLiquido => ErroDoCabecalho("Cabecalho.PesoLiquido");
+
+    /// <summary>Erro das informações complementares.</summary>
+    public string ErroDasInformacoes => ErroDoCabecalho("Cabecalho.InfoAdicionais");
+
     /// <summary>Existe mensagem de erro.</summary>
     public bool TemMensagemDeErro => MensagemDeErro.Length > 0;
 
@@ -542,6 +924,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         await _analise.Ultima;
         await _buscaDeClientes.Ultima;
         await _buscaDeProdutos.Ultima;
+        await _buscaDeTransportadoras.Ultima;
+        await _buscaDaAbaProduto.Ultima;
     }
 
     /// <summary>Grava agora o que ainda não foi gravado (sem esperar o atraso do salvamento automático).</summary>
@@ -660,8 +1044,16 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
         _encerrado = true;
         _analise.Dispose();
+        if (_cadastroDeCliente is not null)
+        {
+            _cadastroDeCliente.Repositorio.Alterado -= AoMudarOsClientesCadastrados;
+        }
+
         _buscaDeClientes.Dispose();
         _buscaDeProdutos.Dispose();
+        _buscaDeTransportadoras.Dispose();
+        _buscaDaAbaProduto.Dispose();
+        _cancelamentoDoAviso?.Cancel();
     }
 
     /// <summary>Volta para a lista (salva antes).</summary>
@@ -856,7 +1248,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     [RelayCommand]
     public void AlternarBuscaDeCliente()
     {
-        if (!Editavel)
+        if (!PodeTrocarEmpresaECliente)
         {
             return;
         }
@@ -866,6 +1258,16 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             _ = _buscaDeClientes.BuscarAgora(TextoDaBuscaDeCliente);
         }
+    }
+
+    /// <summary>Abre o formulário "Cadastrar cliente" com o que foi digitado na pesquisa e, gravado o cliente, escolhe-o no pedido.</summary>
+    /// <returns>Conclui quando o formulário fechou e o cliente foi escolhido (ou não).</returns>
+    [RelayCommand]
+    public Task CadastrarClienteAsync()
+    {
+        _ultimaOperacao = CadastrarEEscolherClienteAsync();
+
+        return _ultimaOperacao;
     }
 
     /// <summary>Abre ou fecha o painel de busca de produto ("Adicionar item").</summary>
@@ -892,12 +1294,103 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     {
         if (problema is not null)
         {
-            FocoSolicitado?.Invoke(problema.Campo);
+            SolicitarFoco(problema.Campo);
+        }
+    }
+
+    /// <summary>Abre ou fecha o painel de busca de transportadora.</summary>
+    [RelayCommand]
+    public void AlternarBuscaDeTransportadora()
+    {
+        if (!Editavel)
+        {
+            return;
+        }
+
+        BuscaDeTransportadoraAberta = !BuscaDeTransportadoraAberta;
+        if (BuscaDeTransportadoraAberta)
+        {
+            _ = _buscaDeTransportadoras.BuscarAgora(TextoDaBuscaDeTransportadora);
+        }
+    }
+
+    /// <summary>Tira a transportadora do pedido.</summary>
+    [RelayCommand]
+    public void LimparTransportadora()
+    {
+        if (!Editavel || _transportadoraId is null)
+        {
+            return;
+        }
+
+        DefinirTransportadora(null, null);
+        AoAlterar();
+    }
+
+    /// <summary>
+    /// Inclui um produto da aba Produto no pedido (1 unidade, pelo preço da tabela), como o duplo clique e o Enter na lista. Um produto que já está nos
+    /// itens entra em outra linha, como em "Adicionar item".
+    /// </summary>
+    /// <param name="produto">A linha da lista; <c>null</c> usa a selecionada.</param>
+    /// <returns>Conclui quando o item entrou (ou quando o motivo de não entrar foi mostrado).</returns>
+    [RelayCommand]
+    public async Task AdicionarProdutoDaAbaAsync(LinhaDoProdutoDaAba? produto = null)
+    {
+        var alvo = produto ?? ProdutoDaAbaSelecionado;
+        if (alvo is null || !ProdutoHabilitada)
+        {
+            return;
+        }
+
+        var tarefa = IncluirProdutoAsync(alvo.Id, daAbaProduto: true);
+        _ultimaOperacao = tarefa;
+        if (await tarefa)
+        {
+            MostrarAvisoDeAdicionado();
+        }
+    }
+
+    private static int AbaDoCampoSemTrava(string campo) => campo switch
+    {
+        "Cabecalho.Observacao" or "Cabecalho.InfoAdicionais" => AbaObservacoes,
+        _ when campo.StartsWith("Itens", StringComparison.Ordinal) => AbaItens,
+        _ => AbaCabecalho,
+    };
+
+    private string PontoDaAba(int aba) =>
+        Problemas.Any(problema => AbaDoCampoSemTrava(problema.Campo) == aba && (_mostrarErrosDoCabecalho || problema.Campo.StartsWith("Itens[", StringComparison.Ordinal)))
+            ? " •"
+            : string.Empty;
+
+    /// <summary>Abre a aba do campo (a do cabeçalho se a dele ainda não pode abrir) e pede o foco nele.</summary>
+    private void SolicitarFoco(string campo)
+    {
+        var aba = AbaDoCampoSemTrava(campo);
+        AbaSelecionada = aba == AbaItens && !ItensHabilitada ? AbaCabecalho : aba;
+        FocoSolicitado?.Invoke(campo);
+    }
+
+    private void EscolherModo(bool marcado, ModoDeEndereco modo)
+    {
+        if (marcado)
+        {
+            ModoDoEndereco = modo;
         }
     }
 
     partial void OnEmpresaSelecionadaChanged(OpcaoDeFiltro? value)
     {
+        if (!_atualizandoOpcoes && !_carregando && Editavel && Itens.Count > 0 && value?.Id != _empresaDoPedido)
+        {
+            // Com itens a empresa fica travada (como no pedido web): a escolha volta para a que o pedido tem.
+            var anterior = Empresas.FirstOrDefault(opcao => opcao.Id == _empresaDoPedido);
+            Trocar(() => EmpresaSelecionada = anterior);
+
+            return;
+        }
+
+        _empresaDoPedido = value?.Id;
+        NotificarAbas();
         if (_atualizandoOpcoes || _carregando)
         {
             return;
@@ -906,9 +1399,101 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         ReconstruirTipos(TipoSelecionado?.Id);
         ReconstruirPlanos(PlanoSelecionado?.Id);
         AoAlterar();
+        BuscarNaAbaProduto();
     }
 
-    partial void OnRegiaoSelecionadaChanged(OpcaoDeFiltro? value) => AoAlterar();
+    partial void OnRegiaoSelecionadaChanged(OpcaoDeFiltro? value)
+    {
+        AoAlterar();
+        BuscarNaAbaProduto();
+    }
+
+    partial void OnAbaSelecionadaChanged(int value)
+    {
+        if (value is < AbaCabecalho or > AbaObservacoes)
+        {
+            AbaSelecionada = AbaCabecalho;
+
+            return;
+        }
+
+        if ((value == AbaItens && !ItensHabilitada) || (value == AbaProduto && !ProdutoHabilitada))
+        {
+            AbaSelecionada = AbaCabecalho;
+
+            return;
+        }
+
+        if (value == AbaProduto)
+        {
+            BuscarNaAbaProduto(imediato: true);
+        }
+    }
+
+    partial void OnModoDoEnderecoChanged(ModoDeEndereco value)
+    {
+        OnPropertyChanged(nameof(EnderecoSemEndereco));
+        OnPropertyChanged(nameof(EnderecoRetirada));
+        OnPropertyChanged(nameof(EnderecoEntrega));
+        if (_atualizandoOpcoes || _carregando)
+        {
+            return;
+        }
+
+        Trocar(() =>
+        {
+            if (value != ModoDeEndereco.Retirada)
+            {
+                RetiradaSelecionada = null;
+            }
+            else
+            {
+                RetiradaSelecionada = Empresas.FirstOrDefault(opcao => opcao.Id == EmpresaSelecionada?.Id) ?? Empresas.FirstOrDefault();
+            }
+
+            if (value != ModoDeEndereco.Entrega)
+            {
+                EnderecoSelecionado = Enderecos.Count > 0 ? Enderecos[0] : null;
+            }
+            else if (EnderecoSelecionado?.Id is null && Enderecos.Count > 1)
+            {
+                EnderecoSelecionado = Enderecos[1];
+            }
+        });
+        AoAlterar();
+    }
+
+    partial void OnRetiradaSelecionadaChanged(OpcaoDeFiltro? value) => AoAlterar();
+
+    partial void OnModalidadeSelecionadaChanged(OpcaoDeFiltro? value) => AoAlterar();
+
+    partial void OnPresencaSelecionadaChanged(OpcaoDeFiltro? value) => AoAlterar();
+
+    partial void OnNaturezaTextoChanged(string value) => AoAlterar();
+
+    partial void OnEspecieTextoChanged(string value) => AoAlterar();
+
+    partial void OnVolumeTextoChanged(string value) => AoAlterar();
+
+    partial void OnPesoBrutoTextoChanged(string value) => AoAlterar();
+
+    partial void OnPesoLiquidoTextoChanged(string value) => AoAlterar();
+
+    partial void OnCpfCnpjConsumidorTextoChanged(string value) => AoAlterar();
+
+    partial void OnInfoAdicionaisTextoChanged(string value) => AoAlterar();
+
+    partial void OnTextoDaBuscaDeTransportadoraChanged(string value) => _buscaDeTransportadoras.Agendar(value);
+
+    partial void OnTextoDaBuscaDaAbaProdutoChanged(string value) => BuscarNaAbaProduto();
+
+    partial void OnTransportadoraEscolhidaChanged(ItemDeCliente? value)
+    {
+        if (value is not null)
+        {
+            _ultimaOperacao = EscolherTransportadoraAsync(value.Id);
+        }
+    }
 
     partial void OnTipoSelecionadoChanged(OpcaoDeFiltro? value)
     {
@@ -935,7 +1520,14 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     partial void OnDescontoTextoChanged(string value) => AoAlterar();
 
-    partial void OnTextoDaBuscaDeClienteChanged(string value) => _buscaDeClientes.Agendar(value);
+    partial void OnTextoDaBuscaDeClienteChanged(string value)
+    {
+        _buscaDeClientes.Agendar(value);
+        OnPropertyChanged(nameof(TextoDeNenhumClienteNaBusca));
+        OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
+    }
+
+    partial void OnBuscaDeClienteAbertaChanged(bool value) => OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
 
     partial void OnTextoDaBuscaDeProdutoChanged(string value) => _buscaDeProdutos.Agendar(value);
 
@@ -976,6 +1568,18 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         FreteTexto = pedido.Frete == 0m ? string.Empty : Formatacao.Moeda(pedido.Frete);
         DescontoTexto = pedido.Desconto == 0m ? string.Empty : Formatacao.Moeda(pedido.Desconto);
         DataPrevista = pedido.DataPrevista?.ToDateTime(TimeOnly.MinValue);
+        NaturezaTexto = pedido.NaturezaOperacao ?? string.Empty;
+        EspecieTexto = pedido.Especie ?? string.Empty;
+        VolumeTexto = pedido.Volume?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        PesoBrutoTexto = pedido.PesoBruto is { } pesoBruto ? LeitorDeNumero.Quantidade(pesoBruto) : string.Empty;
+        PesoLiquidoTexto = pedido.PesoLiquido is { } pesoLiquido ? LeitorDeNumero.Quantidade(pesoLiquido) : string.Empty;
+        CpfCnpjConsumidorTexto = pedido.CpfCnpjConsumidor ?? string.Empty;
+        InfoAdicionaisTexto = pedido.InfoAdicionais ?? string.Empty;
+        ModalidadeSelecionada = ModalidadesDeFrete.FirstOrDefault(opcao => opcao.Id == (pedido.FreteModalidade ?? PedidoLocal.FreteModalidadePadrao))
+            ?? new OpcaoDeFiltro(pedido.FreteModalidade, $"{pedido.FreteModalidade}");
+        PresencaSelecionada = PresencasDoComprador.FirstOrDefault(opcao => opcao.Id == (pedido.IndicadorPresenca ?? PedidoLocal.IndicadorPresencaPadrao))
+            ?? new OpcaoDeFiltro(pedido.IndicadorPresenca, $"{pedido.IndicadorPresenca}");
+        ApresentarTransportadora(pedido.TransportadoraId);
 
         var empresaId = pedido.EmpresaId ?? (Empresas.Count == 1 ? Empresas[0].Id : null);
         EmpresaSelecionada = Empresas.FirstOrDefault(opcao => opcao.Id == empresaId);
@@ -1006,6 +1610,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         _carregando = false;
         AtualizarTotais();
         NotificarSituacao();
+        NotificarAbas();
         _analise.Agendar(Montar());
     }
 
@@ -1027,11 +1632,21 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             ReconstruirTipos(pedido.TipoCobrancaId);
             ReconstruirPlanos(pedido.PlanoPagamentoId);
             ReconstruirEnderecos(pedido.ClienteEnderecoId);
+            ModoDoEndereco = pedido.EnderecoRetiradaEmpresaId is not null
+                ? ModoDeEndereco.Retirada
+                : pedido.ClienteEnderecoId is not null ? ModoDeEndereco.Entrega : ModoDeEndereco.SemEndereco;
+            RetiradaSelecionada = pedido.EnderecoRetiradaEmpresaId is { } retiradaId
+                ? Empresas.FirstOrDefault(opcao => opcao.Id == retiradaId) ?? new OpcaoDeFiltro(retiradaId, $"Empresa {retiradaId}")
+                : null;
         }
         finally
         {
             _atualizandoOpcoes = estavaAtualizando;
         }
+
+        OnPropertyChanged(nameof(MostrarCpfCnpjConsumidor));
+        AtualizarAvisoDoClienteNovo();
+        NotificarAbas();
     }
 
     private void ReconstruirTipos(long? tipoId)
@@ -1185,11 +1800,22 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             Orcamento = Orcamento,
             EmpresaId = EmpresaSelecionada?.Id,
-            ClienteId = _clienteId,
+            ClienteId = ClienteIdAtual(),
             RegiaoId = RegiaoSelecionada?.Id,
             TipoCobrancaId = TipoSelecionado?.Id,
             PlanoPagamentoId = PlanoSelecionado?.Id,
-            ClienteEnderecoId = EnderecoSelecionado?.Id,
+            ClienteEnderecoId = ModoDoEndereco == ModoDeEndereco.Entrega ? EnderecoSelecionado?.Id : null,
+            EnderecoRetiradaEmpresaId = ModoDoEndereco == ModoDeEndereco.Retirada ? RetiradaSelecionada?.Id : null,
+            TransportadoraId = _transportadoraId,
+            FreteModalidade = ModalidadeSelecionada?.Id is { } modalidade ? (int)modalidade : null,
+            IndicadorPresenca = PresencaSelecionada?.Id is { } presenca ? (int)presenca : null,
+            NaturezaOperacao = SeTemTexto(NaturezaTexto),
+            Especie = SeTemTexto(EspecieTexto),
+            CpfCnpjConsumidor = MostrarCpfCnpjConsumidor ? SeTemTexto(CpfCnpjConsumidorTexto) : null,
+            Volume = LerVolume(out var volume) ? volume : null,
+            PesoBruto = LerPeso(PesoBrutoTexto, out var pesoBruto) ? pesoBruto : null,
+            PesoLiquido = LerPeso(PesoLiquidoTexto, out var pesoLiquido) ? pesoLiquido : null,
+            InfoAdicionais = SeTemTexto(InfoAdicionaisTexto),
             DataPrevista = DataPrevista is { } data ? DateOnly.FromDateTime(data) : null,
             Observacao = string.IsNullOrWhiteSpace(ObservacaoTexto) ? null : ObservacaoTexto,
             Frete = frete,
@@ -1207,6 +1833,29 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         TotalTexto = "R$ " + Formatacao.Moeda(totais.Total);
         QuantidadeDeItensTexto = Itens.Count == 1 ? "1 item" : $"{Formatacao.Inteiro(Itens.Count)} itens";
         OnPropertyChanged(nameof(SemItens));
+        AtualizarParcelas(totais.Total);
+    }
+
+    /// <summary>Refaz a prévia das parcelas do plano (o escolhido ou, na falta, o do cliente) sobre o total estimado.</summary>
+    private void AtualizarParcelas(decimal total)
+    {
+        var planoId = PlanoSelecionado?.Id ?? _cliente?.PlanoPagamentoId;
+        var plano = planoId is { } id ? _planos.FirstOrDefault(candidato => candidato.Id == id) : null;
+        if (plano is null || total <= 0m)
+        {
+            LinhasDasParcelas = [];
+            ResumoDasParcelas = string.Empty;
+        }
+        else
+        {
+            var agora = TimeZoneInfo.ConvertTime(_modulo.Relogio.GetUtcNow(), _modulo.Relogio.LocalTimeZone);
+            var parcelas = PrevisaoDeParcelas.Gerar(plano, DateOnly.FromDateTime(agora.DateTime), total);
+            LinhasDasParcelas = [.. parcelas.Select(parcela => PrevisaoDeParcelas.Texto(parcela, parcelas.Count))];
+            ResumoDasParcelas = parcelas.Count == 0 ? PrevisaoDeParcelas.TextoDoNumeroDeParcelas(plano) : string.Empty;
+        }
+
+        OnPropertyChanged(nameof(MostrarParcelas));
+        OnPropertyChanged(nameof(ParcelasComData));
     }
 
     private void CarregarEstadoDoEnvio()
@@ -1231,7 +1880,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             nameof(TextoDoNumeroNoServidor), nameof(TextoDaDataDoEnvio), nameof(TextoDoTotalDoServidor), nameof(TemTotalDoServidor), nameof(TextoDaRecusa),
             nameof(LinhasDaRecusa), nameof(TemLinhasDaRecusa), nameof(TextoDoPrecoDaRecusa), nameof(TemPrecoDaRecusa), nameof(TextoDaRecusaAnterior),
             nameof(MostrarRecusaAnterior), nameof(MostrarPedidoPronto), nameof(MostrarUltimoErroDoEnvio), nameof(TextoDoUltimoErroDoEnvio), nameof(TextoDaMudanca),
-            nameof(TemMudanca), nameof(TextoDaAtualizacao), nameof(MostrarNaoEncontrado), nameof(MostrarPedidoTerminal),
+            nameof(TemMudanca), nameof(TextoDaAtualizacao), nameof(MostrarNaoEncontrado), nameof(MostrarPedidoTerminal), nameof(PodeEscolherEntrega),
+            nameof(ProdutoHabilitada), nameof(PodeTrocarEmpresaECliente), nameof(TextoDaTravaDeEmpresaECliente), nameof(TemTravaDeEmpresaECliente),
+            nameof(TextoDeApoioDasAbas), nameof(TemApoioDasAbas),
         })
         {
             OnPropertyChanged(nome);
@@ -1278,6 +1929,21 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             problemas.Add(new ProblemaDoPedido("Cabecalho.Desconto", "O desconto não é um número válido."));
         }
 
+        if (!string.IsNullOrWhiteSpace(VolumeTexto) && !LerVolume(out _))
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.Volume", "O volume não é um número inteiro válido."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(PesoBrutoTexto) && !LerPeso(PesoBrutoTexto, out _))
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.PesoBruto", "O peso bruto não é um número válido."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(PesoLiquidoTexto) && !LerPeso(PesoLiquidoTexto, out _))
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.PesoLiquido", "O peso líquido não é um número válido."));
+        }
+
         return problemas;
     }
 
@@ -1301,14 +1967,135 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(ErroDaData));
         OnPropertyChanged(nameof(ErroDoFrete));
         OnPropertyChanged(nameof(ErroDoDesconto));
+        foreach (var nome in new[]
+        {
+            nameof(ErroDaRetirada), nameof(ErroDaTransportadora), nameof(ErroDaModalidade), nameof(ErroDaPresenca), nameof(ErroDaNatureza), nameof(ErroDoCpfCnpj),
+            nameof(ErroDaEspecie), nameof(ErroDoVolume), nameof(ErroDoPesoBruto), nameof(ErroDoPesoLiquido), nameof(ErroDasInformacoes),
+            nameof(TituloDaAbaCabecalho), nameof(TituloDaAbaItens), nameof(TituloDaAbaObservacoes),
+        })
+        {
+            OnPropertyChanged(nome);
+        }
     }
 
     private void SolicitarFocoNoPrimeiroProblema()
     {
         if (Problemas.Count > 0)
         {
-            FocoSolicitado?.Invoke(Problemas[0].Campo);
+            SolicitarFoco(Problemas[0].Campo);
         }
+    }
+
+    private async Task CadastrarEEscolherClienteAsync()
+    {
+        if (_cadastroDeCliente is null || _encerrado || !PodeTrocarEmpresaECliente || !_cadastroDeCliente.TemPermissao())
+        {
+            return;
+        }
+
+        var formulario = new CadastroDoClienteViewModel(_cadastroDeCliente.Repositorio, _modulo.Catalogo, TextoDaBuscaDeCliente);
+        var resultado = await _dialogos.CadastrarClienteAsync(formulario);
+        if (resultado.Desfecho == DesfechoDoFormularioDeCliente.Cancelado || _encerrado)
+        {
+            return;
+        }
+
+        await EscolherClienteAsync(resultado.IdDoCliente);
+    }
+
+    /// <summary>O id que vale para o pedido: o cliente cadastrado só aqui troca de id quando o servidor o aceita, e o editor aberto ainda pode ter o antigo.</summary>
+    private long? ClienteIdAtual()
+    {
+        if (_cadastroDeCliente is null || _clienteId is not { } id || id >= 0)
+        {
+            return _clienteId;
+        }
+
+        try
+        {
+            return _cadastroDeCliente.Repositorio.ObterPorIdLocal(id)?.IdServidor ?? id;
+        }
+        catch (SqliteException)
+        {
+            return id;
+        }
+    }
+
+    private void AoMudarOsClientesCadastrados()
+    {
+        if (_contextoDaInterface is null)
+        {
+            AtualizarClienteNovo();
+
+            return;
+        }
+
+        _contextoDaInterface.Post(_ => AtualizarClienteNovo(), null);
+    }
+
+    /// <summary>
+    /// O servidor aceitou (ou vinculou) o cliente novo do pedido aberto: troca o id do cliente e do endereço pelos do servidor e atualiza o aviso,
+    /// sem mexer no resto do que o vendedor digitou.
+    /// </summary>
+    private void AtualizarClienteNovo()
+    {
+        if (_encerrado || _cadastroDeCliente is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_clienteId is < 0 and { } idLocal
+                && _cadastroDeCliente.Repositorio.ObterPorIdLocal(idLocal) is { IdServidor: { } idDoServidor }
+                && _modulo.Catalogo.ObterCliente(idDoServidor) is { } cliente)
+            {
+                var atual = Montar();
+                var gravado = _persistido ? _modulo.Repositorio.Obter(_pedido.Id) : null;
+                var endereco = gravado?.ClienteEnderecoId ?? (atual.ClienteEnderecoId is < 0 ? null : atual.ClienteEnderecoId);
+                AplicarCabecalho(atual with { ClienteId = idDoServidor, ClienteEnderecoId = atual.EnderecoRetiradaEmpresaId is null ? endereco : null }, cliente);
+            }
+            else
+            {
+                AtualizarAvisoDoClienteNovo();
+            }
+        }
+        catch (SqliteException)
+        {
+            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+        }
+    }
+
+    private void AtualizarAvisoDoClienteNovo()
+    {
+        var aviso = string.Empty;
+        if (_cadastroDeCliente is not null && _clienteId is { } id)
+        {
+            try
+            {
+                var pendente = id < 0
+                    ? _cadastroDeCliente.Repositorio.ObterPorIdLocal(id)
+                    : _cadastroDeCliente.Repositorio.ObterPorIdServidor(id);
+                aviso = pendente?.Situacao switch
+                {
+                    SituacaoDoClientePendente.Pendente or SituacaoDoClientePendente.Enviando => "Cliente novo. Será cadastrado no servidor antes do envio do pedido.",
+                    SituacaoDoClientePendente.Recusado => "O servidor recusou o cadastro deste cliente" + (string.IsNullOrWhiteSpace(pendente.UltimoErro) ? "." : $": {pendente.UltimoErro.TrimEnd('.')}.")
+                        + " Corrija o cadastro na tela Clientes.",
+                    SituacaoDoClientePendente.Cadastrado => "Cadastrado no servidor.",
+                    SituacaoDoClientePendente.Vinculado => string.IsNullOrWhiteSpace(pendente.UltimoErro) ? "Cadastrado no servidor." : pendente.UltimoErro,
+                    _ => string.Empty,
+                };
+            }
+            catch (SqliteException)
+            {
+                aviso = string.Empty;
+            }
+        }
+
+        AvisoDoClienteNovo = aviso;
+        OnPropertyChanged(nameof(AvisoDoClienteNovo));
+        OnPropertyChanged(nameof(TemAvisoDoClienteNovo));
+        OnPropertyChanged(nameof(PodeCadastrarClienteNaBusca));
     }
 
     private async Task EscolherClienteAsync(long clienteId)
@@ -1329,7 +2116,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
 
         ClienteEscolhido = null;
-        if (cliente is null || _encerrado || !Editavel)
+        if (cliente is null || _encerrado || !PodeTrocarEmpresaECliente)
         {
             return;
         }
@@ -1341,32 +2128,42 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             aplicado = aplicado with { RegiaoId = atual.RegiaoId };
         }
 
+        if (atual.EnderecoRetiradaEmpresaId is not null)
+        {
+            aplicado = aplicado with { ClienteEnderecoId = null };
+        }
+
         AplicarCabecalho(aplicado, cliente);
+        if (!cliente.ConsumidorFinal)
+        {
+            CpfCnpjConsumidorTexto = string.Empty;
+        }
+
         BuscaDeClienteAberta = false;
         TextoDaBuscaDeCliente = string.Empty;
         AoAlterar();
     }
 
-    private async Task IncluirProdutoAsync(long produtoId)
+    private async Task<bool> IncluirProdutoAsync(long produtoId, bool daAbaProduto = false)
     {
         ProdutoEscolhido = null;
         if (!Editavel || _encerrado)
         {
-            return;
+            return false;
         }
 
         if (Itens.Count >= ValidadorDoPedido.MaximoDeItens)
         {
             MensagemDosItens = $"O pedido aceita no máximo {ValidadorDoPedido.MaximoDeItens} itens.";
 
-            return;
+            return false;
         }
 
         if (EmpresaSelecionada?.Id is not { } empresaId || RegiaoSelecionada?.Id is not { } regiaoId)
         {
             MensagemDosItens = "Escolha a empresa e a região antes de incluir itens.";
 
-            return;
+            return false;
         }
 
         ProdutoLocal? produto;
@@ -1379,19 +2176,19 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
 
-            return;
+            return false;
         }
 
         if (produto is null || _encerrado || !Editavel)
         {
-            return;
+            return false;
         }
 
         if (preco is null)
         {
             MensagemDosItens = "Sem preço cadastrado para esta empresa e região.";
 
-            return;
+            return false;
         }
 
         var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, 1m, preco.Final, 0m));
@@ -1399,8 +2196,197 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         Reindexar();
         linha.MostrarReferencia(preco, conferido: true);
         MensagemDosItens = string.Empty;
-        BuscaDeProdutoAberta = false;
-        TextoDaBuscaDeProduto = string.Empty;
+        if (!daAbaProduto)
+        {
+            BuscaDeProdutoAberta = false;
+            TextoDaBuscaDeProduto = string.Empty;
+        }
+
         AoAlterar();
+
+        return true;
+    }
+
+    private async Task EscolherTransportadoraAsync(long transportadoraId)
+    {
+        ClienteLocal? transportadora;
+        try
+        {
+            transportadora = await Task.Run(() => _modulo.Catalogo.ObterCliente(transportadoraId));
+        }
+        catch (SqliteException)
+        {
+            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+            TransportadoraEscolhida = null;
+
+            return;
+        }
+
+        TransportadoraEscolhida = null;
+        if (transportadora is null || _encerrado || !Editavel)
+        {
+            return;
+        }
+
+        DefinirTransportadora(transportadora.Id, transportadora);
+        BuscaDeTransportadoraAberta = false;
+        TextoDaBuscaDeTransportadora = string.Empty;
+        AoAlterar();
+    }
+
+    /// <summary>Mostra a transportadora do pedido (lida do cadastro local); sem cadastro, só o número dela.</summary>
+    private void ApresentarTransportadora(long? transportadoraId)
+    {
+        ClienteLocal? transportadora = null;
+        if (transportadoraId is { } id)
+        {
+            try
+            {
+                transportadora = _modulo.Catalogo.ObterCliente(id);
+            }
+            catch (SqliteException)
+            {
+                MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+            }
+        }
+
+        DefinirTransportadora(transportadoraId, transportadora);
+    }
+
+    private void DefinirTransportadora(long? transportadoraId, ClienteLocal? transportadora)
+    {
+        _transportadoraId = transportadoraId;
+        TransportadoraNome = transportadoraId is null
+            ? "Nenhuma transportadora"
+            : transportadora?.Nome ?? "Transportadora não encontrada nos cadastros";
+        TransportadoraDetalhe = transportadora is null ? string.Empty : Formatacao.Documento(transportadora.Documento);
+        OnPropertyChanged(nameof(TemTransportadora));
+    }
+
+    private static string? SeTemTexto(string texto) => string.IsNullOrWhiteSpace(texto) ? null : texto;
+
+    private bool LerVolume(out int? volume)
+    {
+        volume = null;
+        if (string.IsNullOrWhiteSpace(VolumeTexto))
+        {
+            return true;
+        }
+
+        if (!int.TryParse(VolumeTexto.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var lido))
+        {
+            return false;
+        }
+
+        volume = lido;
+
+        return true;
+    }
+
+    private static bool LerPeso(string texto, out decimal? peso)
+    {
+        peso = null;
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return true;
+        }
+
+        if (!LeitorDeNumero.TentarLer(texto, out var lido))
+        {
+            return false;
+        }
+
+        peso = lido;
+
+        return true;
+    }
+
+    private void AoMudarOsItens(object? remetente, NotifyCollectionChangedEventArgs argumentos)
+    {
+        OnPropertyChanged(nameof(TituloDaAbaItens));
+        NotificarAbas();
+    }
+
+    /// <summary>Reavalia o que as abas Itens e Produto exigem e volta ao Cabeçalho se a aba aberta deixou de poder abrir.</summary>
+    private void NotificarAbas()
+    {
+        foreach (var nome in new[]
+        {
+            nameof(ItensHabilitada), nameof(ProdutoHabilitada), nameof(PodeTrocarEmpresaECliente), nameof(PodeEscolherEntrega), nameof(TextoDaTravaDeEmpresaECliente),
+            nameof(TemTravaDeEmpresaECliente), nameof(TextoDeApoioDasAbas), nameof(TemApoioDasAbas), nameof(MostrarCpfCnpjConsumidor), nameof(TituloDaAbaItens),
+        })
+        {
+            OnPropertyChanged(nome);
+        }
+
+        if ((AbaSelecionada == AbaItens && !ItensHabilitada) || (AbaSelecionada == AbaProduto && !ProdutoHabilitada))
+        {
+            AbaSelecionada = AbaCabecalho;
+        }
+    }
+
+    /// <summary>Busca os produtos da aba Produto com o preço da tabela (só com a aba aberta e habilitada).</summary>
+    private void BuscarNaAbaProduto(bool imediato = false)
+    {
+        if (_encerrado || AbaSelecionada != AbaProduto || !ProdutoHabilitada)
+        {
+            return;
+        }
+
+        var entrada = new BuscaDaAbaProduto(TextoDaBuscaDaAbaProduto, EmpresaSelecionada?.Id, RegiaoSelecionada?.Id);
+        if (imediato)
+        {
+            _ = _buscaDaAbaProduto.BuscarAgora(entrada);
+        }
+        else
+        {
+            _buscaDaAbaProduto.Agendar(entrada);
+        }
+    }
+
+    private IReadOnlyList<LinhaDoProdutoDaAba> BuscarProdutosComPreco(BuscaDaAbaProduto entrada)
+    {
+        var produtos = _modulo.Catalogo.BuscarProdutos(entrada.Texto, LimiteDasBuscas);
+
+        return
+        [
+            .. produtos.Select(produto =>
+            {
+                var preco = entrada.EmpresaId is { } empresaId && entrada.RegiaoId is { } regiaoId ? _modulo.Precos.Calcular(empresaId, regiaoId, produto.Id) : null;
+
+                return new LinhaDoProdutoDaAba(
+                    produto.Id,
+                    produto.Nome,
+                    produto.Sku?.Trim() ?? string.Empty,
+                    produto.UnidadeDeMedida?.Trim() ?? string.Empty,
+                    preco is null ? "Sem preço" : Formatacao.Moeda(preco.Final));
+            }),
+        ];
+    }
+
+    private void MostrarAvisoDeAdicionado()
+    {
+        _cancelamentoDoAviso?.Cancel();
+        var cancelamento = new CancellationTokenSource();
+        _cancelamentoDoAviso = cancelamento;
+        TextoDeAdicionado = "Adicionado";
+        _ = EsconderAvisoDepoisAsync(cancelamento.Token);
+    }
+
+    private async Task EsconderAvisoDepoisAsync(CancellationToken cancelamento)
+    {
+        try
+        {
+            await Task.Delay(DuracaoDoAvisoDeAdicionado, cancelamento);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (!_encerrado)
+        {
+            TextoDeAdicionado = string.Empty;
+        }
     }
 }
