@@ -213,7 +213,7 @@ internal sealed class ServidorDeClientesFalso(ServidorFalso sincronizacao, Relog
         var chave = requisicao.Cabecalhos.GetValueOrDefault("Idempotency-Key");
         if (!string.IsNullOrEmpty(chave) && _porChave.TryGetValue(chave, out var guardada))
         {
-            return Resposta((HttpStatusCode)guardada.Status, guardada.Json, ("Idempotent-Replayed", "true"));
+            return Resposta(HttpStatusCode.OK, guardada.Json, ("Idempotent-Replayed", "true"));
         }
 
         var corpo = JsonNode.Parse(requisicao.Corpo)!.AsObject();

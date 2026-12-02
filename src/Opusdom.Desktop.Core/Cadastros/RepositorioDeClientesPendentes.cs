@@ -452,7 +452,7 @@ public sealed class RepositorioDeClientesPendentes
 
     /// <summary>
     /// Aponta para o endereço principal do cliente real os pedidos (rascunho, fechado, recusado) que ainda guardam o id de um endereço local, e solta o
-    /// endereço (fica sem) se o cliente não tem nenhum. Só mexe nos pedidos cujo cliente já não tem endereço local: enquanto a carga não trouxe o cadastro
+    /// endereço (fica sem) se o cliente não tem nenhum. Só mexe nos pedidos cujo cliente já está neste computador e já não tem endereço local: enquanto a carga não trouxe o cadastro
     /// como o servidor o guardou, o pedido continua como está e o envio dele espera.
     /// </summary>
     /// <returns>Quantos pedidos foram acertados.</returns>
@@ -737,6 +737,7 @@ public sealed class RepositorioDeClientesPendentes
             UPDATE pedidos_locais
             SET cliente_endereco_id = (SELECT MIN(e.id) FROM cliente_enderecos e WHERE e.cliente_id = pedidos_locais.cliente_id AND e.id > 0)
             WHERE cliente_endereco_id < 0 AND cliente_id > 0 AND situacao IN ('rascunho', 'fechado', 'recusado')
+              AND EXISTS (SELECT 1 FROM clientes c WHERE c.id = pedidos_locais.cliente_id)
               AND NOT EXISTS (SELECT 1 FROM cliente_enderecos e WHERE e.cliente_id = pedidos_locais.cliente_id AND e.id < 0);
             """);
 
