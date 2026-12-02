@@ -3,6 +3,28 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.7.0] – 2026-12-02
+
+O pedido de venda agora tem **abas**, como no OpusDom da web, e os **campos que faltavam**.
+
+### Adicionado
+
+- **Quatro abas no pedido**: "Cabeçalho", "Itens", "Produto" e "Observações". A lista "O que impede fechar" fica abaixo das abas e, ao clicar num ponto, o aplicativo leva você à aba e ao campo.
+- **Transporte**: transportadora (escolhida entre os clientes marcados como transportadora), modalidade do frete e presença do comprador.
+- **Endereço em três modos**: "Sem endereço", "Retirada em empresa" e "Entrega ao cliente".
+- **Fiscal e volumes**: natureza da operação, espécie, volume, peso bruto e peso líquido, e CPF ou CNPJ do consumidor quando o cliente é consumidor final.
+- **Informações complementares da NF-e** na aba "Observações".
+- **Descrição do item editável**, como no OpusDom da web.
+- **Prévia das parcelas** do plano de pagamento, calculada no próprio computador, mesmo sem internet. O servidor define as datas e os valores ao enviar.
+- **Aba "Produto"**: busca por nome, SKU ou código de barras com o preço da tabela para a empresa e a região do pedido, e adiciona o produto ao pedido. O estoque só aparece no OpusDom pela internet.
+- **Vendedor** e **Gerar NF-e: Sim** aparecem no cabeçalho, somente para leitura.
+
+### Alterado
+
+- **Empresa e cliente ficam travados quando o pedido já tem itens.** Para trocar, remova os itens, como no OpusDom da web.
+- **Frete e desconto do pedido** passaram para o cabeçalho.
+- O aplicativo baixa de novo os clientes e os planos de pagamento na próxima sincronização, para trazer os campos novos. Seus pedidos e os cadastros já baixados continuam no lugar.
+
 ## [0.6.0] – 2026-12-01
 
 O OpusDom Desktop agora tem **instalador** e **ícone próprio**.
