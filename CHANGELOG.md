@@ -3,6 +3,25 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.0] – 2026-12-02
+
+O aplicativo agora **avisa quando existe uma versão nova e se atualiza sozinho**, sem você baixar nada no navegador.
+
+### Adicionado
+
+- **Aviso de nova versão** no alto da janela: "Nova versão X.Y.Z disponível", com os botões "Atualizar", "Ver novidades" e "Depois". O aplicativo confere ao abrir e a cada 6 horas, e fica em silêncio quando está sem internet.
+- **Atualizar no próprio aplicativo**: o diálogo mostra as novidades da versão e o botão "Baixar e instalar". O aplicativo baixa o instalador, confere se o arquivo é o publicado (SHA-256), pede a permissão do Windows, fecha, atualiza no lugar e abre de novo. Seus pedidos e cadastros ficam como estavam.
+- **Proteção do envio**: enquanto os pedidos estão sendo enviados, "Atualizar" fica desativado ("Aguarde o envio dos pedidos terminar.").
+- **Tela "Sobre"**: mostra se você está na versão mais recente e tem o botão "Verificar atualizações".
+
+### Alterado
+
+- O instalador aceita ser aberto pelo próprio aplicativo para atualizar em silêncio e reabrir o programa.
+
+### Observação
+
+- Esta é a primeira versão com o aviso: quem está na 0.8.0 ou antes precisa instalar a 0.9.0 uma vez, de forma manual. As próximas chegam pelo aviso.
+
 ## [0.8.0] – 2026-12-02
 
 Agora você pode **cadastrar um cliente novo sem sair do pedido**, mesmo sem internet.
