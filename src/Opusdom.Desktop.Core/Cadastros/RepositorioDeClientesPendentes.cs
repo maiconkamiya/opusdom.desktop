@@ -251,13 +251,29 @@ public sealed class RepositorioDeClientesPendentes
             }
 
             GravarCliente(conexao, transacao, idLocal, limpo, inserir: false);
+            // O endereço principal é regravado com o MESMO id local: um pedido que já o usa continua apontando para ele depois da correção.
+            long? enderecoAnterior;
+            using (var ler = Comando(conexao, transacao, "SELECT MIN(id) FROM cliente_enderecos WHERE cliente_id = $id AND id < 0;"))
+            {
+                ler.Parameters.AddWithValue("$id", idLocal);
+                enderecoAnterior = ler.ExecuteScalar() is long encontrado ? encontrado : null;
+            }
+
             using (var apagar = Comando(conexao, transacao, "DELETE FROM cliente_enderecos WHERE cliente_id = $id AND id < 0;"))
             {
                 apagar.Parameters.AddWithValue("$id", idLocal);
                 apagar.ExecuteNonQuery();
             }
 
-            GravarEnderecoPrincipal(conexao, transacao, idLocal, limpo);
+            GravarEnderecoPrincipal(conexao, transacao, idLocal, limpo, enderecoAnterior);
+            if (enderecoAnterior is { } anterior && !limpo.TemEndereco)
+            {
+                // O vendedor tirou o endereço do cadastro: o pedido que o usava fica sem endereço de entrega, para o vendedor escolher outro.
+                using var soltar = Comando(conexao, transacao, "UPDATE pedidos_locais SET cliente_endereco_id = NULL WHERE cliente_endereco_id = $endereco;");
+                soltar.Parameters.AddWithValue("$endereco", anterior);
+                soltar.ExecuteNonQuery();
+            }
+
             transacao.Commit();
         }
 
@@ -675,7 +691,7 @@ public sealed class RepositorioDeClientesPendentes
         comando.ExecuteNonQuery();
     }
 
-    private static void GravarEnderecoPrincipal(SqliteConnection conexao, SqliteTransaction transacao, long idDoCliente, ClienteNovo cliente)
+    private static void GravarEnderecoPrincipal(SqliteConnection conexao, SqliteTransaction transacao, long idDoCliente, ClienteNovo cliente, long? idPreferido = null)
     {
         if (!cliente.TemEndereco)
         {
@@ -683,8 +699,13 @@ public sealed class RepositorioDeClientesPendentes
         }
 
         long idDoEndereco;
-        using (var proximo = Comando(conexao, transacao, "SELECT MIN(0, COALESCE((SELECT MIN(id) FROM cliente_enderecos), 0)) - 1;"))
+        if (idPreferido is { } reaproveitado)
         {
+            idDoEndereco = reaproveitado;
+        }
+        else
+        {
+            using var proximo = Comando(conexao, transacao, "SELECT MIN(0, COALESCE((SELECT MIN(id) FROM cliente_enderecos), 0)) - 1;");
             idDoEndereco = Convert.ToInt64(proximo.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 

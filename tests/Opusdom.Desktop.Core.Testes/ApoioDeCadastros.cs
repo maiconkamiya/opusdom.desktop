@@ -179,6 +179,8 @@ internal sealed class AmbienteDeCadastros : IDisposable
     private AmbienteDeCadastros()
     {
         Servidor.Instalar(Nucleo.Manipulador);
+        Clientes = new ServidorDeClientesFalso(Servidor, Nucleo.Relogio);
+        Clientes.Instalar(Nucleo.Manipulador);
         Nucleo.ConfigurarLoginNormal();
         Catalogo = new CatalogoLocal(Nucleo.Banco);
         Precos = new PrecoLocal(Nucleo.Banco);
@@ -189,6 +191,9 @@ internal sealed class AmbienteDeCadastros : IDisposable
     public Ambiente Nucleo { get; } = new();
 
     public ServidorFalso Servidor { get; } = new();
+
+    /// <summary>O servidor de clientes (POST e GET de <c>/clientes</c> e <c>/clientes/padroes</c>), espelhado na sincronização.</summary>
+    public ServidorDeClientesFalso Clientes { get; private set; } = null!;
 
     public AgendadorFalso AgendadorDoMonitor { get; } = new();
 
@@ -212,9 +217,14 @@ internal sealed class AmbienteDeCadastros : IDisposable
     /// Cria o ambiente; <paramref name="entrar"/> faz o login da "Ana Souza" (com a permissão de pedidos de venda) <b>antes</b> de ligar o monitor e o
     /// agendador (<paramref name="comAgendamento"/>), como ao abrir o app com a sessão gravada. Sem <paramref name="entrar"/>, o login fica por conta do teste.
     /// </summary>
-    public static async Task<AmbienteDeCadastros> CriarAsync(bool entrar = true, bool comAgendamento = false, bool cenarioPadrao = true)
+    public static async Task<AmbienteDeCadastros> CriarAsync(bool entrar = true, bool comAgendamento = false, bool cenarioPadrao = true, bool comPermissaoDeClientes = false)
     {
         var ambiente = new AmbienteDeCadastros();
+        if (comPermissaoDeClientes)
+        {
+            ambiente.Nucleo.ConfigurarLoginNormal(permissaoDeClientes: true);
+        }
+
         if (cenarioPadrao)
         {
             Cenario.Padrao(ambiente.Servidor);

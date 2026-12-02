@@ -209,6 +209,6 @@ public sealed class ValidadorDoClienteNovo
             }
         }
 
-        LimitarTamanho(problemas, CamposDoClienteNovo.Observacoes, cliente.Observacoes, 2000, "As observações");
+        LimitarTamanho(problemas, CamposDoClienteNovo.Observacoes, cliente.Observacoes, 2000, "O campo observações");
     }
 }
