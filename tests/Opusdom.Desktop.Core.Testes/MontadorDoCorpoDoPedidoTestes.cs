@@ -62,7 +62,7 @@ internal static partial class ContratoDaS1
         TextoAte(corpo, "natureza_operacao", 255, erros);
         TextoAte(corpo, "especie", 60, erros);
         TextoAte(corpo, "info_adicionais", int.MaxValue, erros);
-        if (corpo.ContainsKey("volume") && (corpo["volume"] is not JsonValue volume || volume.GetValueKind() != JsonValueKind.Number || !volume.TryGetValue<long>(out var quantidadeDeVolumes) || quantidadeDeVolumes < 0))
+        if (corpo.ContainsKey("volume") && (corpo["volume"] is not JsonValue volume || volume.GetValueKind() != JsonValueKind.Number || !long.TryParse(volume.ToJsonString(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var quantidadeDeVolumes) || quantidadeDeVolumes < 0))
         {
             erros.Add("volume: integer min 0");
         }
