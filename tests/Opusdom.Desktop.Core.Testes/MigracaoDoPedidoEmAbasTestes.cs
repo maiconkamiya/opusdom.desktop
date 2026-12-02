@@ -96,7 +96,7 @@ public sealed class MigracaoDoPedidoEmAbasTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(6, atual.VersaoDoEsquema());
+        Assert.Equal(7, atual.VersaoDoEsquema());
         var colunas = Colunas(atual, "pedidos_locais");
         Assert.All(ColunasNovasDoPedido, coluna => Assert.Contains(coluna, colunas));
         Assert.Contains("descricao_editada", Colunas(atual, "pedido_itens_locais"));
@@ -114,7 +114,7 @@ public sealed class MigracaoDoPedidoEmAbasTestes
         Assert.Equal("fechado", Valor(atual, $"SELECT situacao FROM pedidos_locais WHERE id = '{fechado}';"));
         Assert.Equal("rascunho", Valor(atual, $"SELECT situacao FROM pedidos_locais WHERE id = '{rascunho}';"));
         Assert.Equal("Café Torrado 500 g", Valor(atual, "SELECT descricao FROM pedido_itens_locais;"));
-        Assert.Equal(6L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(7L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
 
         // Valores padrão: nenhum campo novo preenchido nos pedidos antigos (modalidade e presença nulas, para o corpo não mudar).
@@ -162,8 +162,8 @@ public sealed class MigracaoDoPedidoEmAbasTestes
         var segunda = new BancoLocal(pasta.Caminho);
         segunda.Abrir();
 
-        Assert.Equal(6, segunda.VersaoDoEsquema());
-        Assert.Equal(6L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(7, segunda.VersaoDoEsquema());
+        Assert.Equal(7L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal(5L, Valor(segunda, $"SELECT transportadora_id FROM pedidos_locais WHERE id = '{enviado}';"));
         Assert.Equal(1L, Valor(segunda, $"SELECT frete_modalidade FROM pedidos_locais WHERE id = '{enviado}';"));
         Assert.Equal("Caixas", Valor(segunda, $"SELECT especie FROM pedidos_locais WHERE id = '{enviado}';"));

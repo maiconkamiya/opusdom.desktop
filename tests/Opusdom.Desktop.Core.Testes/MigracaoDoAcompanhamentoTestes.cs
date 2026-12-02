@@ -74,7 +74,7 @@ public sealed class MigracaoDoAcompanhamentoTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(6, atual.VersaoDoEsquema());
+        Assert.Equal(7, atual.VersaoDoEsquema());
         var colunas = Colunas(atual);
         Assert.All(ColunasNovas, coluna => Assert.Contains(coluna, colunas));
         Assert.Equal(3L, Valor(atual, "SELECT COUNT(*) FROM pedidos_locais;"));
@@ -93,7 +93,7 @@ public sealed class MigracaoDoAcompanhamentoTestes
         Assert.Null(Valor(atual, $"SELECT servidor_status_mudou_em FROM pedidos_locais WHERE id = '{enviado}';"));
         Assert.Null(Valor(atual, $"SELECT servidor_status_atualizado_em FROM pedidos_locais WHERE id = '{enviado}';"));
         Assert.Equal(0L, Valor(atual, "SELECT COUNT(*) FROM pedidos_locais WHERE servidor_status_visto = 0 OR servidor_nao_encontrado = 1;"));
-        Assert.Equal(6L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(7L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
     }
 
@@ -123,8 +123,8 @@ public sealed class MigracaoDoAcompanhamentoTestes
         var segunda = new BancoLocal(pasta.Caminho);
         segunda.Abrir();
 
-        Assert.Equal(6, segunda.VersaoDoEsquema());
-        Assert.Equal(6L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(7, segunda.VersaoDoEsquema());
+        Assert.Equal(7L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal("montado", Valor(segunda, $"SELECT servidor_status FROM pedidos_locais WHERE id = '{enviado}';"));
         Assert.Equal("bloqueado", Valor(segunda, $"SELECT servidor_status_anterior FROM pedidos_locais WHERE id = '{enviado}';"));
         Assert.Equal(0L, Valor(segunda, $"SELECT servidor_status_visto FROM pedidos_locais WHERE id = '{enviado}';"));

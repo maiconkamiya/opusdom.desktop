@@ -20,6 +20,7 @@ public sealed class CadastrosLocais : IDisposable
     public CadastrosLocais(BancoLocal banco, ClienteApi api, ServicoDeSessao sessao, MonitorDeConexao monitor, IAgendador agendador, TimeProvider? relogio = null)
     {
         Catalogo = new CatalogoLocal(banco);
+        ClientesPendentes = new RepositorioDeClientesPendentes(banco, new ValidadorDoClienteNovo(Catalogo), relogio);
         Precos = new PrecoLocal(banco);
         Status = new StatusDosDados(banco, relogio);
         Sincronizador = new SincronizadorDeCadastros(banco, api, sessao, relogio);
@@ -28,6 +29,9 @@ public sealed class CadastrosLocais : IDisposable
 
     /// <summary>A consulta de clientes, produtos e listas de apoio.</summary>
     public CatalogoLocal Catalogo { get; }
+
+    /// <summary>Os clientes cadastrados neste computador que ainda esperam o servidor (criar, corrigir, excluir e a fila de envio).</summary>
+    public RepositorioDeClientesPendentes ClientesPendentes { get; }
 
     /// <summary>O cálculo de preço.</summary>
     public PrecoLocal Precos { get; }

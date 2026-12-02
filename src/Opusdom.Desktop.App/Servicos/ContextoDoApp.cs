@@ -81,7 +81,7 @@ public sealed class ContextoDoApp : IDisposable
 
         var pedidos = new PedidosLocais(banco, cadastros.Catalogo, cadastros.Precos);
 
-        var envio = new EnvioDePedidos(pedidos, api, sessao, monitor, new AlarmeComTemporizador());
+        var envio = new EnvioDePedidos(pedidos, api, sessao, monitor, new AlarmeComTemporizador(), cadastros);
 
         var acompanhamento = new AcompanhamentoDePedidos(pedidos, api, sessao, monitor, envio, new AgendadorComTemporizador());
 

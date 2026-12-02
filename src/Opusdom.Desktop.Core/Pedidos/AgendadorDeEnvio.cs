@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 using Microsoft.Data.Sqlite;
 
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Conexao;
 using Opusdom.Desktop.Core.Sessao;
 
@@ -25,6 +26,8 @@ public sealed class AgendadorDeEnvio : IDisposable
     public static readonly TimeSpan EsperaMinimaDoAlarme = TimeSpan.FromSeconds(5);
 
     private readonly EnviadorDePedidos _enviador;
+    private readonly EnviadorDeClientes? _clientes;
+    private readonly RepositorioDeClientesPendentes? _repositorioDeClientes;
     private readonly RepositorioDePedidos _pedidos;
     private readonly FilaDeEnvio _fila;
     private readonly ServicoDeSessao _sessao;
@@ -51,6 +54,8 @@ public sealed class AgendadorDeEnvio : IDisposable
     /// <param name="monitor">O monitor de conexão.</param>
     /// <param name="alarme">O alarme da próxima tentativa (nos testes, um falso).</param>
     /// <param name="relogio">O relógio (os testes injetam um).</param>
+    /// <param name="clientes">O enviador dos clientes cadastrados offline, que roda antes dos pedidos em cada ciclo; <c>null</c> se não há cadastro de cliente.</param>
+    /// <param name="repositorioDeClientes">Os clientes pendentes (avisam quando um é criado e dizem a próxima tentativa); vai junto com <paramref name="clientes"/>.</param>
     public AgendadorDeEnvio(
         EnviadorDePedidos enviador,
         RepositorioDePedidos pedidos,
@@ -58,7 +63,9 @@ public sealed class AgendadorDeEnvio : IDisposable
         ServicoDeSessao sessao,
         MonitorDeConexao monitor,
         IAlarme alarme,
-        TimeProvider? relogio = null)
+        TimeProvider? relogio = null,
+        EnviadorDeClientes? clientes = null,
+        RepositorioDeClientesPendentes? repositorioDeClientes = null)
     {
         ArgumentNullException.ThrowIfNull(enviador);
         ArgumentNullException.ThrowIfNull(pedidos);
@@ -68,6 +75,8 @@ public sealed class AgendadorDeEnvio : IDisposable
         ArgumentNullException.ThrowIfNull(alarme);
 
         _enviador = enviador;
+        _clientes = clientes;
+        _repositorioDeClientes = repositorioDeClientes;
         _pedidos = pedidos;
         _fila = fila;
         _sessao = sessao;
@@ -77,6 +86,11 @@ public sealed class AgendadorDeEnvio : IDisposable
         _sessaoEmDia = EstaEmDia(sessao.SessaoAtual);
         _conexaoAnterior = monitor.Estado;
         _pedidos.PedidoFechado += AoFecharUmPedido;
+        if (_repositorioDeClientes is not null)
+        {
+            _repositorioDeClientes.ClienteCriado += AoCriarUmCliente;
+        }
+
         _sessao.Alterada += AoMudarASessao;
         _monitor.Alterado += AoMudarAConexao;
     }
@@ -136,6 +150,7 @@ public sealed class AgendadorDeEnvio : IDisposable
         }
 
         _enviador.RecolocarPresosNaFila();
+        _clientes?.RecolocarPresosNaFila();
         Rearmar();
 
         return DispararSeAutomatico();
@@ -193,6 +208,11 @@ public sealed class AgendadorDeEnvio : IDisposable
         }
 
         _pedidos.PedidoFechado -= AoFecharUmPedido;
+        if (_repositorioDeClientes is not null)
+        {
+            _repositorioDeClientes.ClienteCriado -= AoCriarUmCliente;
+        }
+
         _sessao.Alterada -= AoMudarASessao;
         _monitor.Alterado -= AoMudarAConexao;
         try
@@ -223,6 +243,8 @@ public sealed class AgendadorDeEnvio : IDisposable
     }
 
     private void AoFecharUmPedido(Guid id) => _ = DispararSeAutomatico();
+
+    private void AoCriarUmCliente(long idLocal) => _ = DispararSeAutomatico();
 
     private void AoMudarASessao()
     {
@@ -312,7 +334,7 @@ public sealed class AgendadorDeEnvio : IDisposable
 
                 Alterado?.Invoke();
             });
-            resultado = await _enviador.EnviarPendentesAsync(progresso, ignorarEspera, cancelamento.Token).ConfigureAwait(false);
+            resultado = await EnviarEtapasAsync(progresso, ignorarEspera, cancelamento.Token).ConfigureAwait(false);
 
             // Um gatilho automático que chegou durante o ciclo (por exemplo, um pedido fechado agora) roda mais uma vez, se o ciclo terminou limpo.
             while (true)
@@ -329,8 +351,8 @@ public sealed class AgendadorDeEnvio : IDisposable
                     break;
                 }
 
-                var seguinte = await _enviador.EnviarPendentesAsync(progresso, ignorarEspera: false, cancelamento.Token).ConfigureAwait(false);
-                resultado = seguinte with { Pedidos = [.. resultado.Pedidos, .. seguinte.Pedidos] };
+                var seguinte = await EnviarEtapasAsync(progresso, ignorarEspera: false, cancelamento.Token).ConfigureAwait(false);
+                resultado = seguinte with { Pedidos = [.. resultado.Pedidos, .. seguinte.Pedidos], Clientes = [.. resultado.Clientes, .. seguinte.Clientes] };
             }
         }
         catch (Exception)
@@ -366,6 +388,38 @@ public sealed class AgendadorDeEnvio : IDisposable
         return resultado;
     }
 
+    /// <summary>
+    /// As duas etapas de um ciclo. Primeiro os clientes cadastrados offline (cada um promovido já vale para os pedidos que o usam, que saem logo em seguida
+    /// no mesmo ciclo); depois os pedidos. Sessão vencida ou ciclo cancelado na etapa dos clientes encerram o ciclo; qualquer outro problema dos clientes
+    /// (sem permissão, sem conexão, 429, servidor) não impede os pedidos de clientes já cadastrados, e só vira o desfecho do ciclo se os pedidos concluíram.
+    /// </summary>
+    private async Task<ResultadoDoEnvio> EnviarEtapasAsync(IProgress<ProgressoDoEnvio> progresso, bool ignorarEspera, CancellationToken cancelamento)
+    {
+        ResultadoDoEnvioDeClientes? deClientes = null;
+        if (_clientes is not null)
+        {
+            deClientes = await _clientes.EnviarPendentesAsync(ignorarEspera, cancelamento).ConfigureAwait(false);
+            if (deClientes.Desfecho is DesfechoDoEnvio.Cancelado or DesfechoDoEnvio.SessaoVencida or DesfechoDoEnvio.SemSessao)
+            {
+                return ResultadoDoEnvio.Sem(deClientes.Desfecho, deClientes.Mensagem) with { Clientes = deClientes.Clientes };
+            }
+        }
+
+        var dePedidos = await _enviador.EnviarPendentesAsync(progresso, ignorarEspera, cancelamento).ConfigureAwait(false);
+        if (deClientes is null)
+        {
+            return dePedidos;
+        }
+
+        var comClientes = dePedidos with { Clientes = deClientes.Clientes };
+        if (dePedidos.Desfecho == DesfechoDoEnvio.Concluido && deClientes.Desfecho is not (DesfechoDoEnvio.Concluido or DesfechoDoEnvio.JaEmAndamento))
+        {
+            comClientes = comClientes with { Desfecho = deClientes.Desfecho, Mensagem = deClientes.Mensagem };
+        }
+
+        return comClientes;
+    }
+
     /// <summary>Arma o alarme para a menor espera futura da fila (no mínimo 5 s) e desarma o anterior.</summary>
     private void Rearmar()
     {
@@ -374,6 +428,10 @@ public sealed class AgendadorDeEnvio : IDisposable
         try
         {
             proxima = _fila.ProximaTentativaDepoisDe(agora);
+            if (_repositorioDeClientes?.ProximaTentativaDepoisDe(agora) is { } doCliente && (proxima is not { } dosPedidos || doCliente < dosPedidos))
+            {
+                proxima = doCliente;
+            }
         }
         catch (Exception excecao) when (excecao is SqliteException or System.IO.IOException)
         {
