@@ -85,8 +85,7 @@ public sealed class EnviadorDePedidos
     private readonly FilaDeEnvio _fila;
     private readonly TimeProvider _relogio;
     private readonly SemaphoreSlim _umPorVez = new(1, 1);
-    private readonly object _trava = new();
-    private DateTimeOffset? _pausadoAte;
+    private readonly PausaDoServidor _pausa;
 
     /// <summary>Cria o enviador.</summary>
     /// <param name="pedidos">Os pedidos deste computador.</param>
@@ -94,7 +93,8 @@ public sealed class EnviadorDePedidos
     /// <param name="api">O cliente da API.</param>
     /// <param name="sessao">A sessão (permissão e vencimento).</param>
     /// <param name="relogio">O relógio (os testes injetam um).</param>
-    public EnviadorDePedidos(RepositorioDePedidos pedidos, FilaDeEnvio fila, ClienteApi api, ServicoDeSessao sessao, TimeProvider? relogio = null)
+    /// <param name="pausa">A pausa do 429, compartilhada com o envio do cliente novo; <c>null</c> cria uma própria.</param>
+    public EnviadorDePedidos(RepositorioDePedidos pedidos, FilaDeEnvio fila, ClienteApi api, ServicoDeSessao sessao, TimeProvider? relogio = null, PausaDoServidor? pausa = null)
     {
         ArgumentNullException.ThrowIfNull(pedidos);
         ArgumentNullException.ThrowIfNull(fila);
@@ -106,19 +106,11 @@ public sealed class EnviadorDePedidos
         _api = api;
         _sessao = sessao;
         _relogio = relogio ?? TimeProvider.System;
+        _pausa = pausa ?? new PausaDoServidor();
     }
 
     /// <summary>Até quando o servidor pediu para esperar (429); <c>null</c> se não há pausa.</summary>
-    public DateTimeOffset? PausadoAte
-    {
-        get
-        {
-            lock (_trava)
-            {
-                return _pausadoAte;
-            }
-        }
-    }
+    public DateTimeOffset? PausadoAte => _pausa.PausadoAte;
 
     /// <summary>
     /// Volta para a fila os pedidos que ficaram em "enviando" (o app caiu no meio de uma chamada), com a mesma chave e sem consumir tentativa. O app
@@ -204,7 +196,7 @@ public sealed class EnviadorDePedidos
             return ResultadoDoEnvio.Sem(DesfechoDoEnvio.SemPermissao, ResultadoDoEnvio.MensagemSemPermissao);
         }
 
-        if (PausadoAte is { } pausa && pausa > _relogio.GetUtcNow())
+        if (_pausa.Vale(_relogio.GetUtcNow()))
         {
             return ResultadoDoEnvio.Sem(DesfechoDoEnvio.LimiteDeRequisicoes, "O servidor pediu para esperar um pouco. O envio recomeça sozinho.");
         }
@@ -276,6 +268,15 @@ public sealed class EnviadorDePedidos
         {
             // O vendedor reabriu ou excluiu o pedido depois de a lista ser lida: não é mais da fila.
             return PassoDoEnvio.Seguir;
+        }
+
+        if (pedido.ClienteId < 0 || pedido.ClienteEnderecoId < 0)
+        {
+            // O cliente (ou o endereço dele) só existe neste computador: o servidor não o conhece e o pedido nunca vai com id local. Espera o cadastro do
+            // cliente concluir, sem gastar tentativa e sem recusar o pedido.
+            _fila.AguardarCadastroDoCliente(id, TextosDoEnvio.AguardandoOCadastroDoCliente);
+
+            return PassoDoEnvio.Parado;
         }
 
         JsonObject corpo;
@@ -362,10 +363,7 @@ public sealed class EnviadorDePedidos
             {
                 var ate = agora + (erro.EsperarPor is { } espera && espera > TimeSpan.Zero ? espera : Esperas[0]);
                 _fila.DevolverAFila(id, consumirTentativa: false, ultimoErro: "O servidor pediu para esperar um pouco.", proximaTentativaEm: ate);
-                lock (_trava)
-                {
-                    _pausadoAte = ate;
-                }
+                _pausa.Pausar(ate);
 
                 resultados.Add(new ResultadoDoPedidoEnviado(id, numeroLocal, SituacaoDoEnvioDoPedido.Adiado, "O servidor pediu para esperar um pouco."));
 
@@ -422,6 +420,9 @@ public sealed class EnviadorDePedidos
         public static PassoDoEnvio Seguir => new(null, null, false, true);
 
         public static PassoDoEnvio Falha => new(null, null, true, false);
+
+        /// <summary>O pedido ficou onde estava (aguardando o cadastro do cliente): não conta como decidido nem como falha.</summary>
+        public static PassoDoEnvio Parado => new(null, null, false, false);
 
         public static PassoDoEnvio ParadaPor(DesfechoDoEnvio desfecho, string mensagem) => new(desfecho, mensagem, false, false);
     }

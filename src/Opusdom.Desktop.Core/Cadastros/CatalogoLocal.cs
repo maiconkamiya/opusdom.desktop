@@ -37,11 +37,12 @@ public sealed class CatalogoLocal
     /// <param name="deslocamento">Quantos itens pular (paginação).</param>
     /// <param name="incluirInativos"><c>true</c> inclui os clientes inativos.</param>
     /// <param name="apenasTransportadoras"><c>true</c> traz só os cadastros com a flag de transportadora.</param>
-    /// <returns>A página de resultados, em ordem alfabética sem acento.</returns>
-    public IReadOnlyList<ClienteResumo> BuscarClientes(string? texto, long? empresaId = null, int limite = 50, int deslocamento = 0, bool incluirInativos = false, bool apenasTransportadoras = false)
+    /// <param name="apenasPendentes"><c>true</c> traz só os clientes cadastrados neste computador que o servidor ainda não aceitou (pendentes e recusados).</param>
+    /// <returns>A página de resultados: primeiro os clientes ainda não cadastrados no servidor, depois os demais em ordem alfabética sem acento.</returns>
+    public IReadOnlyList<ClienteResumo> BuscarClientes(string? texto, long? empresaId = null, int limite = 50, int deslocamento = 0, bool incluirInativos = false, bool apenasTransportadoras = false, bool apenasPendentes = false)
     {
         _ = empresaId;
-        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos, apenasTransportadoras);
+        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos, apenasTransportadoras, apenasPendentes);
 
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
@@ -49,10 +50,11 @@ public sealed class CatalogoLocal
             $"""
             SELECT c.id, c.nome, c.nome_fantasia, c.cpf_cnpj,
                    (SELECT e.cidade FROM cliente_enderecos e WHERE e.cliente_id = c.id ORDER BY e.id LIMIT 1),
-                   c.ativo
+                   c.ativo, p.situacao, p.ultimo_erro
             FROM clientes c
+            LEFT JOIN clientes_pendentes p ON p.id_local = c.id AND c.id < 0
             {condicao}
-            ORDER BY c.busca, c.id
+            ORDER BY CASE WHEN c.id < 0 THEN 0 ELSE 1 END, c.busca, c.id
             LIMIT $limite OFFSET $deslocamento;
             """;
         Aplicar(comando, parametros);
@@ -69,7 +71,9 @@ public sealed class CatalogoLocal
                 TextoOuNulo(leitor, 2),
                 TextoOuNulo(leitor, 3),
                 TextoOuNulo(leitor, 4),
-                leitor.GetInt64(5) != 0));
+                leitor.GetInt64(5) != 0,
+                TextoOuNulo(leitor, 6),
+                TextoOuNulo(leitor, 7)));
         }
 
         return lista;
@@ -78,10 +82,11 @@ public sealed class CatalogoLocal
     /// <summary>Quantos clientes a busca encontra (sem paginação).</summary>
     /// <param name="texto">O texto digitado.</param>
     /// <param name="incluirInativos"><c>true</c> inclui os clientes inativos.</param>
+    /// <param name="apenasPendentes"><c>true</c> conta só os clientes ainda não cadastrados no servidor.</param>
     /// <returns>A contagem.</returns>
-    public int ContarClientes(string? texto, bool incluirInativos = false)
+    public int ContarClientes(string? texto, bool incluirInativos = false, bool apenasPendentes = false)
     {
-        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos);
+        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos, apenasPendentes: apenasPendentes);
 
         return Contar($"SELECT COUNT(*) FROM clientes c {condicao};", parametros);
     }
@@ -157,6 +162,66 @@ public sealed class CatalogoLocal
         }
 
         return cliente with { Enderecos = enderecos };
+    }
+
+    /// <summary>
+    /// Os padrões do formulário de cliente novo (gravados no fim da última sincronização), conferidos contra os cadastros locais: região, tipo de
+    /// cobrança ou plano que sumiu ou ficou inativo vale como sem padrão, e o plano só vale com um tipo ao qual ele está vinculado.
+    /// </summary>
+    /// <returns>Os padrões que ainda valem; <see cref="PadroesDoClienteNovo.Nenhum"/> se nada foi gravado.</returns>
+    public PadroesDoClienteNovo ObterPadroesDoClienteNovo()
+    {
+        PadroesDoClienteNovo gravados;
+        using (var conexao = _banco.CriarConexao())
+        using (var comando = conexao.CreateCommand())
+        {
+            comando.CommandText = "SELECT regiao_id, tipo_cobranca_id, plano_pagamento_id FROM padroes_cliente_novo WHERE id = 1;";
+            using var leitor = comando.ExecuteReader();
+            gravados = leitor.Read()
+                ? new PadroesDoClienteNovo(NumeroOuNulo(leitor, 0), NumeroOuNulo(leitor, 1), NumeroOuNulo(leitor, 2))
+                : PadroesDoClienteNovo.Nenhum;
+        }
+
+        var regiao = gravados.RegiaoId is { } regiaoId && ListarRegioes().Any(item => item.Id == regiaoId) ? gravados.RegiaoId : null;
+        var tipo = gravados.TipoCobrancaId is { } tipoId ? ListarTiposDeCobranca().FirstOrDefault(item => item.Id == tipoId) : null;
+        var plano = gravados.PlanoPagamentoId is { } planoId && tipo is not null && tipo.PlanoIds.Contains(planoId) && ListarPlanos().Any(item => item.Id == planoId)
+            ? gravados.PlanoPagamentoId
+            : null;
+
+        return new PadroesDoClienteNovo(regiao, tipo?.Id, plano);
+    }
+
+    /// <summary>Acha o cliente (ativo ou não, real ou pendente de cadastro) que tem o documento. Os reais vêm primeiro.</summary>
+    /// <param name="documento">O CPF ou CNPJ, com ou sem máscara.</param>
+    /// <param name="exceto">Um id de cliente a ignorar (o próprio cliente pendente que está sendo corrigido); <c>null</c> não ignora ninguém.</param>
+    /// <returns>O cliente, ou <c>null</c> se ninguém tem o documento (ou o documento está vazio).</returns>
+    public ClienteResumo? ObterClientePorDocumento(string? documento, long? exceto = null)
+    {
+        var normalizado = NormalizadorDeBusca.Documento(documento);
+        if (normalizado.Length == 0)
+        {
+            return null;
+        }
+
+        using var conexao = _banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText =
+            """
+            SELECT c.id, c.nome, c.nome_fantasia, c.cpf_cnpj,
+                   (SELECT e.cidade FROM cliente_enderecos e WHERE e.cliente_id = c.id ORDER BY e.id LIMIT 1),
+                   c.ativo
+            FROM clientes c
+            WHERE c.documento_busca = $documento AND ($exceto IS NULL OR c.id <> $exceto)
+            ORDER BY c.id DESC
+            LIMIT 1;
+            """;
+        comando.Parameters.AddWithValue("$documento", normalizado);
+        comando.Parameters.AddWithValue("$exceto", exceto is { } ignorado ? ignorado : DBNull.Value);
+        using var leitor = comando.ExecuteReader();
+
+        return leitor.Read()
+            ? new ClienteResumo(leitor.GetInt64(0), leitor.GetString(1), TextoOuNulo(leitor, 2), TextoOuNulo(leitor, 3), TextoOuNulo(leitor, 4), leitor.GetInt64(5) != 0)
+            : null;
     }
 
     /// <summary>Busca produtos por nome, SKU e EAN. Várias palavras valem todas (E).</summary>
@@ -359,13 +424,18 @@ public sealed class CatalogoLocal
     private static string Escapar(string texto) =>
         texto.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
-    private static (string Condicao, List<(string Nome, object Valor)> Parametros) CondicaoDeClientes(string? texto, bool incluirInativos, bool apenasTransportadoras = false)
+    private static (string Condicao, List<(string Nome, object Valor)> Parametros) CondicaoDeClientes(string? texto, bool incluirInativos, bool apenasTransportadoras = false, bool apenasPendentes = false)
     {
         var condicoes = new List<string>();
         var parametros = new List<(string, object)>();
         if (!incluirInativos)
         {
             condicoes.Add("c.ativo = 1");
+        }
+
+        if (apenasPendentes)
+        {
+            condicoes.Add("c.id < 0");
         }
 
         if (apenasTransportadoras)

@@ -31,6 +31,9 @@ public sealed class SincronizadorDeCadastros
     /// <summary>A permissão de que o servidor exige para entregar os cadastros.</summary>
     public const string PermissaoNecessaria = "tenant.pedidos-venda.gerenciar";
 
+    /// <summary>A permissão de que o servidor exige para cadastrar cliente e ler os padrões do cliente novo.</summary>
+    public const string PermissaoParaCadastrarCliente = "tenant.clientes.gerenciar";
+
     /// <summary>A sobreposição do delta: o <c>desde</c> começa este tempo antes da marca local (tolerância a transação lenta no servidor).</summary>
     public static readonly TimeSpan Sobreposicao = TimeSpan.FromMinutes(5);
 
@@ -88,6 +91,37 @@ public sealed class SincronizadorDeCadastros
         }
     }
 
+    /// <summary>
+    /// Sincroniza só os clientes (manifesto, delta e reconciliação dessa entidade). É o que o envio do cliente novo roda logo depois de o servidor
+    /// cadastrá-lo, para trazer o cadastro como o servidor o guardou (inclusive o id do endereço). Se um ciclo completo está em curso, espera ele terminar.
+    /// </summary>
+    /// <param name="cancelamento">Cancelamento.</param>
+    /// <returns>O resultado. Nunca lança.</returns>
+    public async Task<ResultadoDaSincronizacao> SincronizarClientesAsync(CancellationToken cancelamento = default)
+    {
+        try
+        {
+            await _umPorVez.WaitAsync(cancelamento).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return ResultadoDaSincronizacao.Sem(DesfechoDaSincronizacao.Cancelada);
+        }
+
+        try
+        {
+            return await ExecutarAsync(null, cancelamento, Entidades.Clientes).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return ResultadoDaSincronizacao.Sem(DesfechoDaSincronizacao.Cancelada);
+        }
+        finally
+        {
+            _umPorVez.Release();
+        }
+    }
+
     /// <inheritdoc />
     public override string ToString() => nameof(SincronizadorDeCadastros);
 
@@ -97,7 +131,7 @@ public sealed class SincronizadorDeCadastros
     private static DateTimeOffset? LerData(string? texto) =>
         DateTimeOffset.TryParse(texto, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.RoundtripKind, out var data) ? data : null;
 
-    private async Task<ResultadoDaSincronizacao> ExecutarAsync(IProgress<ProgressoDaSincronizacao>? progresso, CancellationToken cancelamento)
+    private async Task<ResultadoDaSincronizacao> ExecutarAsync(IProgress<ProgressoDaSincronizacao>? progresso, CancellationToken cancelamento, string? apenas = null)
     {
         var sessao = _sessao.SessaoAtual;
         if (sessao is null)
@@ -130,7 +164,7 @@ public sealed class SincronizadorDeCadastros
             var itens = (manifesto.Valor.Data ?? []).ToDictionary(item => item.Entidade, StringComparer.Ordinal);
             foreach (var entidade in Entidades.Todas)
             {
-                if (!itens.TryGetValue(entidade, out var itemDoManifesto))
+                if ((apenas is not null && !string.Equals(entidade, apenas, StringComparison.Ordinal)) || !itens.TryGetValue(entidade, out var itemDoManifesto))
                 {
                     continue;
                 }
@@ -149,6 +183,11 @@ public sealed class SincronizadorDeCadastros
                 resultados.Add(resultado.Entidade!);
             }
 
+            if (apenas is null)
+            {
+                await BuscarOsPadroesDoClienteNovoAsync(sessao, cancelamento).ConfigureAwait(false);
+            }
+
             return new ResultadoDaSincronizacao(DesfechoDaSincronizacao.Concluida, null, resultados);
         }
         catch (OperationCanceledException)
@@ -158,6 +197,45 @@ public sealed class SincronizadorDeCadastros
         catch (Exception excecao) when (excecao is SqliteException or IOException or RespostaInvalidaException or JsonException or FormatException or OverflowException)
         {
             return new ResultadoDaSincronizacao(DesfechoDaSincronizacao.Erro, MensagemDeFalhaLocal(excecao), resultados);
+        }
+    }
+
+    /// <summary>
+    /// Busca <c>GET /clientes/padroes</c> (região, tipo de cobrança e plano que o cliente novo já traz) e grava. É o último passo do ciclo e nunca o derruba:
+    /// sem a permissão de cadastrar cliente, com falha de rede, erro do servidor ou resposta que não se entende, o que estava gravado continua valendo.
+    /// </summary>
+    private async Task BuscarOsPadroesDoClienteNovoAsync(Sessao.Sessao sessao, CancellationToken cancelamento)
+    {
+        if (!sessao.Permissoes.Contains(PermissaoParaCadastrarCliente, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        var resposta = await _api.ObterAsync<JsonElement>("/clientes/padroes", cancelamento: cancelamento).ConfigureAwait(false);
+        if (!resposta.Sucesso)
+        {
+            return;
+        }
+
+        try
+        {
+            var raiz = resposta.Valor;
+            if (raiz.ValueKind == JsonValueKind.Object && raiz.TryGetProperty("data", out var dentro) && dentro.ValueKind == JsonValueKind.Object)
+            {
+                raiz = dentro;
+            }
+
+            if (raiz.ValueKind != JsonValueKind.Object)
+            {
+                return;
+            }
+
+            var padroes = new PadroesDoClienteNovo(ItemJson.IdOuNulo(raiz, "regiao_id"), ItemJson.IdOuNulo(raiz, "tipo_cobranca_id"), ItemJson.IdOuNulo(raiz, "plano_pagamento_id"));
+            _repositorio.GravarPadroes(padroes, _relogio.GetUtcNow());
+        }
+        catch (Exception excecao) when (excecao is RespostaInvalidaException or SqliteException or IOException)
+        {
+            // Padrão é só conforto do formulário: o que já estava gravado fica.
         }
     }
 

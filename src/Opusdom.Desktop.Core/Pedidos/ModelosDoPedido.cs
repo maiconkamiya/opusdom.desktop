@@ -221,6 +221,7 @@ public sealed record PedidoLocal(
 /// <param name="ServidorMotivoBloqueio">O motivo do bloqueio de crédito, se o pedido foi aceito bloqueado.</param>
 /// <param name="ServidorStatusVisto"><c>false</c> enquanto o vendedor não viu a última mudança de status do pedido enviado.</param>
 /// <param name="ServidorNaoEncontrado">O servidor respondeu 404 para o pedido enviado: ele deixou de ser acompanhado.</param>
+/// <param name="AguardaCadastroDoCliente"><c>true</c> se o cliente (ou o endereço dele) foi cadastrado só neste computador e o servidor ainda não o aceitou: o pedido espera.</param>
 public sealed record ResumoDoPedido(
     Guid Id,
     int NumeroLocal,
@@ -236,7 +237,8 @@ public sealed record ResumoDoPedido(
     string? ServidorStatus = null,
     string? ServidorMotivoBloqueio = null,
     bool ServidorStatusVisto = true,
-    bool ServidorNaoEncontrado = false);
+    bool ServidorNaoEncontrado = false,
+    bool AguardaCadastroDoCliente = false);
 
 /// <summary>Um problema que impede fechar o pedido: o campo (<c>Cabecalho.Cliente</c>, <c>Itens[2].PrecoUnitario</c>) e o texto em português.</summary>
 /// <param name="Campo">O campo, no formato <c>Cabecalho.X</c>, <c>Itens</c> ou <c>Itens[i].X</c> (o índice começa em 0).</param>

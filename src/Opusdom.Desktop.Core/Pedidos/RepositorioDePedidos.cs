@@ -215,7 +215,7 @@ public sealed class RepositorioDePedidos
             $"""
             SELECT p.id, p.numero_local, p.situacao, p.orcamento, c.nome, COALESCE(NULLIF(e.nome_fantasia, ''), e.razao_social),
                    p.frete, p.desconto, p.atualizado_em, p.fechado_em, p.proxima_tentativa_em, p.servidor_status, p.servidor_motivo_bloqueio,
-                   p.servidor_status_visto, p.servidor_nao_encontrado
+                   p.servidor_status_visto, p.servidor_nao_encontrado, (COALESCE(p.cliente_id, 0) < 0 OR COALESCE(p.cliente_endereco_id, 0) < 0)
             FROM pedidos_locais p
             LEFT JOIN clientes c ON c.id = p.cliente_id
             LEFT JOIN empresas e ON e.id = p.empresa_id
@@ -231,7 +231,7 @@ public sealed class RepositorioDePedidos
         comando.Parameters.AddWithValue("$limite", Math.Max(0, limite));
         comando.Parameters.AddWithValue("$deslocamento", Math.Max(0, deslocamento));
 
-        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo, bool Visto, bool NaoEncontrado)>();
+        var linhas = new List<(Guid Id, int Numero, string Situacao, bool Orcamento, string? Cliente, string? Empresa, decimal Frete, decimal Desconto, DateTimeOffset Atualizado, DateTimeOffset? Fechado, DateTimeOffset? Proxima, string? Status, string? Motivo, bool Visto, bool NaoEncontrado, bool AguardaCliente)>();
         using (var leitor = comando.ExecuteReader())
         {
             while (leitor.Read())
@@ -251,7 +251,8 @@ public sealed class RepositorioDePedidos
                     leitor.IsDBNull(11) ? null : leitor.GetString(11),
                     leitor.IsDBNull(12) ? null : leitor.GetString(12),
                     leitor.GetInt64(13) != 0,
-                    leitor.GetInt64(14) != 0));
+                    leitor.GetInt64(14) != 0,
+                    leitor.GetInt64(15) != 0));
             }
         }
 
@@ -264,7 +265,7 @@ public sealed class RepositorioDePedidos
                 var itens = itensPorPedido.TryGetValue(linha.Id, out var doPedido) ? doPedido : [];
                 var totais = CalculoDoPedido.Totais(itens, linha.Frete, linha.Desconto);
 
-                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo, linha.Visto, linha.NaoEncontrado);
+                return new ResumoDoPedido(linha.Id, linha.Numero, linha.Situacao, linha.Orcamento, linha.Cliente, linha.Empresa, itens.Count, totais.Total, linha.Atualizado, linha.Fechado, linha.Proxima, linha.Status, linha.Motivo, linha.Visto, linha.NaoEncontrado, linha.AguardaCliente);
             }),
         ];
     }

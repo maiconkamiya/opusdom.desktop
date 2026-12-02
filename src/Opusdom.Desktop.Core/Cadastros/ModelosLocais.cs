@@ -53,7 +53,13 @@ public sealed record TipoDeCobrancaLocal(long Id, string Nome, bool Ativo, IRead
 /// <param name="Documento">O CPF ou CNPJ, como o servidor mandou.</param>
 /// <param name="Cidade">A cidade do primeiro endereço, se houver.</param>
 /// <param name="Ativo">Se o cliente está ativo.</param>
-public sealed record ClienteResumo(long Id, string Nome, string? NomeFantasia, string? Documento, string? Cidade, bool Ativo);
+/// <param name="SituacaoDoCadastro">Só nos clientes cadastrados neste computador que o servidor ainda não aceitou (id negativo): "pendente", "enviando" ou "recusado". <c>null</c> nos demais.</param>
+/// <param name="MotivoDaRecusa">O motivo, em português, quando o servidor recusou o cadastro (ou o último erro de envio).</param>
+public sealed record ClienteResumo(long Id, string Nome, string? NomeFantasia, string? Documento, string? Cidade, bool Ativo, string? SituacaoDoCadastro = null, string? MotivoDaRecusa = null)
+{
+    /// <summary>O cliente foi cadastrado neste computador e o servidor ainda não o aceitou.</summary>
+    public bool AindaNaoCadastrado => Id < 0;
+}
 
 /// <summary>Um endereço de cliente.</summary>
 /// <param name="Id">O id no servidor.</param>

@@ -237,5 +237,31 @@ public static class Migracoes
 
             UPDATE sincronizacao_entidade SET marca_local = NULL WHERE entidade IN ('clientes', 'planos_pagamento');
             """),
+        new(
+            7,
+            "cliente novo na pesquisa do pedido (A7): clientes pendentes de cadastro no servidor e os padroes do cliente novo",
+            """
+            CREATE TABLE IF NOT EXISTS clientes_pendentes (
+                uuid TEXT NOT NULL PRIMARY KEY,
+                id_local INTEGER NOT NULL UNIQUE,
+                corpo TEXT NOT NULL,
+                situacao TEXT NOT NULL DEFAULT 'pendente' CHECK (situacao IN ('pendente', 'enviando', 'cadastrado', 'vinculado', 'recusado')),
+                tentativas INTEGER NOT NULL DEFAULT 0,
+                proxima_tentativa_em TEXT NULL,
+                ultimo_erro TEXT NULL,
+                id_servidor INTEGER NULL,
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS padroes_cliente_novo (
+                id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+                regiao_id INTEGER NULL,
+                tipo_cobranca_id INTEGER NULL,
+                plano_pagamento_id INTEGER NULL,
+                atualizado_em TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_clientes_pendentes_situacao ON clientes_pendentes (situacao, criado_em);
+            """),
     ];
 }
