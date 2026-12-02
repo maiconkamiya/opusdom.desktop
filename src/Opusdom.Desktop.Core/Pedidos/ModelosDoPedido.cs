@@ -47,7 +47,8 @@ public static class SituacaoDoPedido
 /// <param name="Quantidade">A quantidade, até 4 casas.</param>
 /// <param name="PrecoUnitario">O preço unitário, até 4 casas.</param>
 /// <param name="Desconto">O desconto do item em reais, até 2 casas.</param>
-public sealed record ItemDoPedidoLocal(long ProdutoId, string Descricao, string? UnidadeDeMedida, decimal Quantidade, decimal PrecoUnitario, decimal Desconto = 0m);
+/// <param name="DescricaoEditada">A descrição que o vendedor escreveu no lugar do nome do produto (até 120 caracteres); <c>null</c> enquanto ele não mudou o texto (o servidor usa o nome do produto).</param>
+public sealed record ItemDoPedidoLocal(long ProdutoId, string Descricao, string? UnidadeDeMedida, decimal Quantidade, decimal PrecoUnitario, decimal Desconto = 0m, string? DescricaoEditada = null);
 
 /// <summary>Um pedido de venda montado neste computador. Imutável: quem edita cria uma cópia com <c>with</c>.</summary>
 /// <param name="Id">O UUID gerado neste computador. Nasce na criação, nunca muda e será a <c>referencia_externa</c> do envio.</param>
@@ -68,6 +69,17 @@ public sealed record ItemDoPedidoLocal(long ProdutoId, string Descricao, string?
 /// <param name="AtualizadoEm">Quando foi salvo pela última vez (UTC).</param>
 /// <param name="FechadoEm">Quando o vendedor fechou o pedido (UTC); <c>null</c> em rascunho. Vira o <c>criado_offline_em</c> do envio.</param>
 /// <param name="Itens">Os itens, na ordem em que aparecem.</param>
+/// <param name="EnderecoRetiradaEmpresaId">A empresa onde o cliente retira o pedido (excludente com <paramref name="ClienteEnderecoId"/>); <c>null</c> se não é retirada.</param>
+/// <param name="TransportadoraId">A transportadora (um cliente com a flag de transportadora); <c>null</c> se não há.</param>
+/// <param name="FreteModalidade">A modalidade do frete (0, 1, 2, 3, 4 ou 9); <c>null</c> em pedido antigo, que segue ao servidor sem o campo.</param>
+/// <param name="IndicadorPresenca">A presença do comprador (1, 2, 3, 4, 5 ou 9); <c>null</c> em pedido antigo, que segue ao servidor sem o campo.</param>
+/// <param name="NaturezaOperacao">A natureza da operação (até 255); <c>null</c> deixa o servidor usar a do CFOP predominante.</param>
+/// <param name="Especie">A espécie dos volumes (até 60).</param>
+/// <param name="CpfCnpjConsumidor">O CPF ou CNPJ do consumidor (só dígitos e letras maiúsculas), válido só para o cliente consumidor final.</param>
+/// <param name="Volume">A quantidade de volumes (inteiro, zero ou mais).</param>
+/// <param name="PesoBruto">O peso bruto em kg, até 3 casas.</param>
+/// <param name="PesoLiquido">O peso líquido em kg, até 3 casas.</param>
+/// <param name="InfoAdicionais">As informações complementares da NF-e (até 2000).</param>
 public sealed record PedidoLocal(
     Guid Id,
     int NumeroLocal,
@@ -86,8 +98,25 @@ public sealed record PedidoLocal(
     DateTimeOffset CriadoEm,
     DateTimeOffset AtualizadoEm,
     DateTimeOffset? FechadoEm,
-    IReadOnlyList<ItemDoPedidoLocal> Itens)
+    IReadOnlyList<ItemDoPedidoLocal> Itens,
+    long? EnderecoRetiradaEmpresaId = null,
+    long? TransportadoraId = null,
+    int? FreteModalidade = null,
+    int? IndicadorPresenca = null,
+    string? NaturezaOperacao = null,
+    string? Especie = null,
+    string? CpfCnpjConsumidor = null,
+    int? Volume = null,
+    decimal? PesoBruto = null,
+    decimal? PesoLiquido = null,
+    string? InfoAdicionais = null)
 {
+    /// <summary>A modalidade do frete de um pedido novo: sem transporte.</summary>
+    public const int FreteModalidadePadrao = 9;
+
+    /// <summary>A presença do comprador de um pedido novo: presencial.</summary>
+    public const int IndicadorPresencaPadrao = 1;
+
     /// <summary>Dois pedidos são iguais quando todos os campos são iguais e os itens são iguais, na mesma ordem (a lista não é comparada por referência).</summary>
     /// <param name="other">O outro pedido.</param>
     /// <returns><c>true</c> se são iguais.</returns>
@@ -110,6 +139,17 @@ public sealed record PedidoLocal(
         && CriadoEm == other.CriadoEm
         && AtualizadoEm == other.AtualizadoEm
         && FechadoEm == other.FechadoEm
+        && EnderecoRetiradaEmpresaId == other.EnderecoRetiradaEmpresaId
+        && TransportadoraId == other.TransportadoraId
+        && FreteModalidade == other.FreteModalidade
+        && IndicadorPresenca == other.IndicadorPresenca
+        && NaturezaOperacao == other.NaturezaOperacao
+        && Especie == other.Especie
+        && CpfCnpjConsumidor == other.CpfCnpjConsumidor
+        && Volume == other.Volume
+        && PesoBruto == other.PesoBruto
+        && PesoLiquido == other.PesoLiquido
+        && InfoAdicionais == other.InfoAdicionais
         && Itens.SequenceEqual(other.Itens);
 
     /// <inheritdoc />
@@ -151,7 +191,18 @@ public sealed record PedidoLocal(
         && DataPrevista is null
         && Frete == 0m
         && Desconto == 0m
-        && !Orcamento;
+        && !Orcamento
+        && EnderecoRetiradaEmpresaId is null
+        && TransportadoraId is null
+        && FreteModalidade is null or FreteModalidadePadrao
+        && IndicadorPresenca is null or IndicadorPresencaPadrao
+        && string.IsNullOrWhiteSpace(NaturezaOperacao)
+        && string.IsNullOrWhiteSpace(Especie)
+        && string.IsNullOrWhiteSpace(CpfCnpjConsumidor)
+        && Volume is null
+        && PesoBruto is null
+        && PesoLiquido is null
+        && string.IsNullOrWhiteSpace(InfoAdicionais);
 }
 
 /// <summary>Uma linha da lista de pedidos.</summary>

@@ -255,10 +255,10 @@ internal sealed class RepositorioDeCadastros
             conexao,
             transacao,
             """
-            INSERT INTO planos_pagamento (id, nome, num_parcelas, primeiro_vencimento_dias, ativo)
-            VALUES ($id, $nome, $parcelas, $dias, $ativo)
+            INSERT INTO planos_pagamento (id, nome, num_parcelas, primeiro_vencimento_dias, ativo, intervalo_dias)
+            VALUES ($id, $nome, $parcelas, $dias, $ativo, $intervalo)
             ON CONFLICT(id) DO UPDATE SET nome = excluded.nome, num_parcelas = excluded.num_parcelas,
-                primeiro_vencimento_dias = excluded.primeiro_vencimento_dias, ativo = excluded.ativo;
+                primeiro_vencimento_dias = excluded.primeiro_vencimento_dias, ativo = excluded.ativo, intervalo_dias = excluded.intervalo_dias;
             """);
         foreach (var item in itens)
         {
@@ -267,7 +267,8 @@ internal sealed class RepositorioDeCadastros
                 ("$nome", ItemJson.TextoObrigatorio(item, "nome")),
                 ("$parcelas", ItemJson.Inteiro(item, "num_parcelas")),
                 ("$dias", ItemJson.Inteiro(item, "primeiro_vencimento_dias")),
-                ("$ativo", Ativo(item)));
+                ("$ativo", Ativo(item)),
+                ("$intervalo", ItemJson.Inteiro(item, "intervalo_dias")));
         }
     }
 
@@ -311,12 +312,15 @@ internal sealed class RepositorioDeCadastros
             conexao,
             transacao,
             """
-            INSERT INTO clientes (id, tipo, cpf_cnpj, documento_busca, nome, nome_fantasia, busca, regiao_id, tipo_cobranca_id, plano_pagamento_id, consumidor_final, ativo)
-            VALUES ($id, $tipo, $documento, $documento_busca, $nome, $fantasia, $busca, $regiao, $tipo_cobranca, $plano, $consumidor_final, $ativo)
+            INSERT INTO clientes (id, tipo, cpf_cnpj, documento_busca, nome, nome_fantasia, busca, regiao_id, tipo_cobranca_id, plano_pagamento_id, consumidor_final, ativo,
+                                  transportadora, fornecedor)
+            VALUES ($id, $tipo, $documento, $documento_busca, $nome, $fantasia, $busca, $regiao, $tipo_cobranca, $plano, $consumidor_final, $ativo,
+                    $transportadora, $fornecedor)
             ON CONFLICT(id) DO UPDATE SET tipo = excluded.tipo, cpf_cnpj = excluded.cpf_cnpj, documento_busca = excluded.documento_busca,
                 nome = excluded.nome, nome_fantasia = excluded.nome_fantasia, busca = excluded.busca, regiao_id = excluded.regiao_id,
                 tipo_cobranca_id = excluded.tipo_cobranca_id, plano_pagamento_id = excluded.plano_pagamento_id,
-                consumidor_final = excluded.consumidor_final, ativo = excluded.ativo;
+                consumidor_final = excluded.consumidor_final, ativo = excluded.ativo,
+                transportadora = excluded.transportadora, fornecedor = excluded.fornecedor;
             """);
         using var apagarEnderecos = new ComandoPreparado(conexao, transacao, "DELETE FROM cliente_enderecos WHERE cliente_id = $id;");
         using var endereco = new ComandoPreparado(
@@ -345,7 +349,9 @@ internal sealed class RepositorioDeCadastros
                 ("$tipo_cobranca", ItemJson.IdOuNulo(item, "tipo_cobranca_id")),
                 ("$plano", ItemJson.IdOuNulo(item, "plano_pagamento_id")),
                 ("$consumidor_final", ItemJson.Booleano(item, "consumidor_final", false) ? 1L : 0L),
-                ("$ativo", Ativo(item)));
+                ("$ativo", Ativo(item)),
+                ("$transportadora", ItemJson.Booleano(item, "transportadora", false) ? 1L : 0L),
+                ("$fornecedor", ItemJson.Booleano(item, "fornecedor", false) ? 1L : 0L));
 
             apagarEnderecos.Executar(("$id", id));
             if (item.TryGetProperty("enderecos", out var enderecos) && enderecos.ValueKind == JsonValueKind.Array)

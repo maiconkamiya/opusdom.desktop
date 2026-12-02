@@ -36,11 +36,12 @@ public sealed class CatalogoLocal
     /// <param name="limite">Quantos itens devolver.</param>
     /// <param name="deslocamento">Quantos itens pular (paginação).</param>
     /// <param name="incluirInativos"><c>true</c> inclui os clientes inativos.</param>
+    /// <param name="apenasTransportadoras"><c>true</c> traz só os cadastros com a flag de transportadora.</param>
     /// <returns>A página de resultados, em ordem alfabética sem acento.</returns>
-    public IReadOnlyList<ClienteResumo> BuscarClientes(string? texto, long? empresaId = null, int limite = 50, int deslocamento = 0, bool incluirInativos = false)
+    public IReadOnlyList<ClienteResumo> BuscarClientes(string? texto, long? empresaId = null, int limite = 50, int deslocamento = 0, bool incluirInativos = false, bool apenasTransportadoras = false)
     {
         _ = empresaId;
-        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos);
+        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos, apenasTransportadoras);
 
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
@@ -97,7 +98,7 @@ public sealed class CatalogoLocal
             comando.CommandText =
                 """
                 SELECT c.id, c.tipo, c.cpf_cnpj, c.nome, c.nome_fantasia, c.ativo, c.consumidor_final,
-                       c.regiao_id, r.nome, c.tipo_cobranca_id, t.nome, c.plano_pagamento_id, p.nome
+                       c.regiao_id, r.nome, c.tipo_cobranca_id, t.nome, c.plano_pagamento_id, p.nome, c.transportadora, c.fornecedor
                 FROM clientes c
                 LEFT JOIN regioes r ON r.id = c.regiao_id
                 LEFT JOIN tipos_cobranca t ON t.id = c.tipo_cobranca_id
@@ -122,7 +123,9 @@ public sealed class CatalogoLocal
                     TextoOuNulo(leitor, 10),
                     NumeroOuNulo(leitor, 11),
                     TextoOuNulo(leitor, 12),
-                    []);
+                    [],
+                    leitor.GetInt64(13) != 0,
+                    leitor.GetInt64(14) != 0);
             }
         }
 
@@ -260,7 +263,7 @@ public sealed class CatalogoLocal
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
         comando.CommandText =
-            $"SELECT id, nome, num_parcelas, primeiro_vencimento_dias, ativo FROM planos_pagamento {(incluirInativos ? string.Empty : "WHERE ativo = 1")} ORDER BY nome COLLATE NOCASE, id;";
+            $"SELECT id, nome, num_parcelas, primeiro_vencimento_dias, ativo, intervalo_dias FROM planos_pagamento {(incluirInativos ? string.Empty : "WHERE ativo = 1")} ORDER BY nome COLLATE NOCASE, id;";
         using var leitor = comando.ExecuteReader();
         var lista = new List<PlanoDePagamentoLocal>();
         while (leitor.Read())
@@ -270,7 +273,8 @@ public sealed class CatalogoLocal
                 leitor.GetString(1),
                 leitor.IsDBNull(2) ? null : leitor.GetInt32(2),
                 leitor.IsDBNull(3) ? null : leitor.GetInt32(3),
-                leitor.GetInt64(4) != 0));
+                leitor.GetInt64(4) != 0,
+                leitor.IsDBNull(5) ? null : leitor.GetInt32(5)));
         }
 
         return lista;
@@ -355,13 +359,18 @@ public sealed class CatalogoLocal
     private static string Escapar(string texto) =>
         texto.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
-    private static (string Condicao, List<(string Nome, object Valor)> Parametros) CondicaoDeClientes(string? texto, bool incluirInativos)
+    private static (string Condicao, List<(string Nome, object Valor)> Parametros) CondicaoDeClientes(string? texto, bool incluirInativos, bool apenasTransportadoras = false)
     {
         var condicoes = new List<string>();
         var parametros = new List<(string, object)>();
         if (!incluirInativos)
         {
             condicoes.Add("c.ativo = 1");
+        }
+
+        if (apenasTransportadoras)
+        {
+            condicoes.Add("c.transportadora = 1");
         }
 
         var indice = 0;

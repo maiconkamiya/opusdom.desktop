@@ -35,6 +35,27 @@ public sealed class ValidadorDoPedido
     /// <summary>O tamanho máximo da observação.</summary>
     public const int MaximoDeCaracteresDaObservacao = 1000;
 
+    /// <summary>O tamanho máximo da natureza da operação.</summary>
+    public const int MaximoDeCaracteresDaNatureza = 255;
+
+    /// <summary>O tamanho máximo da espécie dos volumes.</summary>
+    public const int MaximoDeCaracteresDaEspecie = 60;
+
+    /// <summary>O tamanho máximo das informações complementares da NF-e.</summary>
+    public const int MaximoDeCaracteresDasInformacoesComplementares = 2000;
+
+    /// <summary>O tamanho máximo da descrição de um item.</summary>
+    public const int MaximoDeCaracteresDaDescricaoDoItem = 120;
+
+    /// <summary>O maior peso (bruto ou líquido) aceito, em kg.</summary>
+    public const decimal MaximoDePeso = 9_999_999_999m;
+
+    /// <summary>As modalidades do frete que o pedido aceita (0 emitente, 1 destinatário, 2 terceiros, 3 e 4 transporte próprio, 9 sem transporte).</summary>
+    public static IReadOnlyList<int> ModalidadesDeFrete { get; } = [0, 1, 2, 3, 4, 9];
+
+    /// <summary>As presenças do comprador que o pedido aceita (1 presencial, 2 internet, 3 teleatendimento, 4 delivery, 5 fora do estabelecimento, 9 outros).</summary>
+    public static IReadOnlyList<int> PresencasDoComprador { get; } = [1, 2, 3, 4, 5, 9];
+
     private readonly CatalogoLocal _catalogo;
     private readonly PrecoLocal _precos;
     private readonly TimeProvider _relogio;
@@ -71,6 +92,9 @@ public sealed class ValidadorDoPedido
         var regiao = ConferirRegiao(pedido, problemas);
         ConferirCondicaoDePagamento(pedido, cliente, empresa, problemas);
         ConferirEndereco(pedido, cliente, problemas);
+        ConferirRetirada(pedido, problemas);
+        ConferirTransporte(pedido, problemas);
+        ConferirFiscalEVolumes(pedido, cliente, problemas);
         ConferirDataPrevista(pedido, problemas);
         if (pedido.Observacao is { Length: > MaximoDeCaracteresDaObservacao })
         {
@@ -228,6 +252,126 @@ public sealed class ValidadorDoPedido
         }
     }
 
+    /// <summary>A retirada em empresa e a entrega ao cliente não andam juntas; a empresa de retirada tem de estar nos cadastros e ativa.</summary>
+    private void ConferirRetirada(PedidoLocal pedido, List<ProblemaDoPedido> problemas)
+    {
+        if (pedido.EnderecoRetiradaEmpresaId is not { } retiradaId)
+        {
+            return;
+        }
+
+        if (pedido.ClienteEnderecoId is not null)
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.Endereco", "Escolha a retirada em empresa ou a entrega ao cliente, não as duas."));
+        }
+
+        var empresa = _catalogo.ListarEmpresas(incluirInativas: true).FirstOrDefault(candidata => candidata.Id == retiradaId);
+        if (empresa is null)
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.EnderecoRetirada", "A empresa de retirada não está nos cadastros deste computador. Escolha outra."));
+        }
+        else if (!empresa.Ativo)
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.EnderecoRetirada", "A empresa de retirada está inativa. Escolha outra."));
+        }
+    }
+
+    private void ConferirTransporte(PedidoLocal pedido, List<ProblemaDoPedido> problemas)
+    {
+        if (pedido.TransportadoraId is { } transportadoraId)
+        {
+            var transportadora = _catalogo.ObterCliente(transportadoraId);
+            if (transportadora is null)
+            {
+                problemas.Add(new ProblemaDoPedido("Cabecalho.Transportadora", "A transportadora escolhida não está nos cadastros deste computador. Escolha outra."));
+            }
+            else if (!transportadora.Ativo)
+            {
+                problemas.Add(new ProblemaDoPedido("Cabecalho.Transportadora", "A transportadora escolhida está inativa. Escolha outra."));
+            }
+            else if (!transportadora.Transportadora)
+            {
+                problemas.Add(new ProblemaDoPedido("Cabecalho.Transportadora", "O cadastro escolhido não é uma transportadora. Escolha outro."));
+            }
+        }
+
+        if (pedido.FreteModalidade is { } modalidade && !ModalidadesDeFrete.Contains(modalidade))
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.FreteModalidade", "A modalidade do frete escolhida não existe. Escolha outra."));
+        }
+
+        if (pedido.IndicadorPresenca is { } presenca && !PresencasDoComprador.Contains(presenca))
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.IndicadorPresenca", "A presença do comprador escolhida não existe. Escolha outra."));
+        }
+    }
+
+    private static void ConferirFiscalEVolumes(PedidoLocal pedido, ClienteLocal? cliente, List<ProblemaDoPedido> problemas)
+    {
+        if (pedido.NaturezaOperacao is { Length: > MaximoDeCaracteresDaNatureza })
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.Natureza", $"A natureza da operação passa de {MaximoDeCaracteresDaNatureza} caracteres."));
+        }
+
+        if (pedido.Especie is { Length: > MaximoDeCaracteresDaEspecie })
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.Especie", $"A espécie passa de {MaximoDeCaracteresDaEspecie} caracteres."));
+        }
+
+        if (pedido.Volume is < 0)
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.Volume", "O volume não pode ser negativo."));
+        }
+
+        ConferirPeso(pedido.PesoBruto, "Cabecalho.PesoBruto", "O peso bruto", problemas);
+        ConferirPeso(pedido.PesoLiquido, "Cabecalho.PesoLiquido", "O peso líquido", problemas);
+
+        if (pedido.InfoAdicionais is { Length: > MaximoDeCaracteresDasInformacoesComplementares })
+        {
+            problemas.Add(new ProblemaDoPedido(
+                "Cabecalho.InfoAdicionais",
+                $"As informações complementares passam de {Formatacao.Inteiro(MaximoDeCaracteresDasInformacoesComplementares)} caracteres."));
+        }
+
+        var documento = DocumentoDoConsumidor.Normalizar(pedido.CpfCnpjConsumidor);
+        if (documento.Length == 0)
+        {
+            return;
+        }
+
+        if (cliente is { ConsumidorFinal: false })
+        {
+            problemas.Add(new ProblemaDoPedido(
+                "Cabecalho.CpfCnpjConsumidor",
+                "O CPF ou CNPJ do consumidor só vale quando o cliente é o consumidor final. Apague o campo ou escolha o consumidor final."));
+        }
+        else if (!DocumentoDoConsumidor.EhValido(documento))
+        {
+            problemas.Add(new ProblemaDoPedido("Cabecalho.CpfCnpjConsumidor", "O CPF ou CNPJ do consumidor não é válido. Confira os números."));
+        }
+    }
+
+    private static void ConferirPeso(decimal? peso, string campo, string nome, List<ProblemaDoPedido> problemas)
+    {
+        if (peso is not { } valor)
+        {
+            return;
+        }
+
+        if (valor < 0m)
+        {
+            problemas.Add(new ProblemaDoPedido(campo, $"{nome} não pode ser negativo."));
+        }
+        else if (valor > MaximoDePeso)
+        {
+            problemas.Add(new ProblemaDoPedido(campo, $"{nome} passa do máximo de {Formatacao.Inteiro((long)MaximoDePeso)} kg."));
+        }
+        else if (TemMaisCasasQue(valor, 3))
+        {
+            problemas.Add(new ProblemaDoPedido(campo, $"{nome} aceita no máximo 3 casas decimais."));
+        }
+    }
+
     private void ConferirDataPrevista(PedidoLocal pedido, List<ProblemaDoPedido> problemas)
     {
         if (pedido.DataPrevista is { } data && data < Hoje())
@@ -276,6 +420,7 @@ public sealed class ValidadorDoPedido
                 problemas.Add(new ProblemaDoPedido(prefixo + "Produto", $"O produto \"{produto.Nome}\" está inativo. Remova o item."));
             }
 
+            ConferirDescricao(item, prefixo, problemas);
             ConferirQuantidadeEPreco(item, prefixo, problemas);
 
             PrecoDoItem? preco = null;
@@ -301,6 +446,23 @@ public sealed class ValidadorDoPedido
         }
 
         return precos;
+    }
+
+    private static void ConferirDescricao(ItemDoPedidoLocal item, string prefixo, List<ProblemaDoPedido> problemas)
+    {
+        if (item.DescricaoEditada is not { } descricao)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(descricao))
+        {
+            problemas.Add(new ProblemaDoPedido(prefixo + "Descricao", "A descrição do item não pode ficar vazia."));
+        }
+        else if (descricao.Trim().Length > MaximoDeCaracteresDaDescricaoDoItem)
+        {
+            problemas.Add(new ProblemaDoPedido(prefixo + "Descricao", $"A descrição do item passa de {MaximoDeCaracteresDaDescricaoDoItem} caracteres."));
+        }
     }
 
     private static void ConferirQuantidadeEPreco(ItemDoPedidoLocal item, string prefixo, List<ProblemaDoPedido> problemas)

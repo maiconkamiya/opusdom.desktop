@@ -24,9 +24,11 @@ internal static partial class ContratoDaS1
     [
         "referencia_externa", "cliente_id", "empresa_id", "regiao_id", "plano_pagamento_id", "tipo_cobranca_id", "cliente_endereco_id",
         "data_prevista", "observacao", "frete", "desconto", "rascunho", "criado_offline_em", "itens",
+        "transportadora_id", "endereco_retirada_empresa_id", "frete_modalidade", "indicador_presenca", "natureza_operacao", "especie", "volume",
+        "peso_bruto", "peso_liquido", "cpf_cnpj_consumidor", "info_adicionais",
     ];
 
-    private static readonly HashSet<string> CamposDoItem = ["produto_id", "quantidade", "preco_unitario", "desconto"];
+    private static readonly HashSet<string> CamposDoItem = ["produto_id", "quantidade", "preco_unitario", "desconto", "descricao"];
 
     public static List<string> Conferir(JsonObject corpo, DateTimeOffset agora)
     {
@@ -47,6 +49,31 @@ internal static partial class ContratoDaS1
         Inteiro(corpo, "plano_pagamento_id", obrigatorio: false, erros);
         Inteiro(corpo, "tipo_cobranca_id", obrigatorio: false, erros);
         Inteiro(corpo, "cliente_endereco_id", obrigatorio: false, erros);
+        Inteiro(corpo, "transportadora_id", obrigatorio: false, erros);
+        Inteiro(corpo, "endereco_retirada_empresa_id", obrigatorio: false, erros);
+        if (corpo.ContainsKey("endereco_retirada_empresa_id") && corpo.ContainsKey("cliente_endereco_id"))
+        {
+            erros.Add("endereco_retirada_empresa_id: endereco_retirada_e_entrega (excludente com cliente_endereco_id)");
+        }
+
+        // As regras dos campos que a spec do servidor (opusdom.app #1861) acrescentou, iguais às do formulário web.
+        Faixa(corpo, "frete_modalidade", [0, 1, 2, 3, 4, 5, 9], erros);
+        Faixa(corpo, "indicador_presenca", [1, 2, 3, 4, 5, 9], erros);
+        TextoAte(corpo, "natureza_operacao", 255, erros);
+        TextoAte(corpo, "especie", 60, erros);
+        TextoAte(corpo, "info_adicionais", int.MaxValue, erros);
+        if (corpo.ContainsKey("volume") && (corpo["volume"] is not JsonValue volume || volume.GetValueKind() != JsonValueKind.Number || !volume.TryGetValue<long>(out var quantidadeDeVolumes) || quantidadeDeVolumes < 0))
+        {
+            erros.Add("volume: integer min 0");
+        }
+
+        Decimal(corpo, "peso_bruto", 3, 9_999_999_999m, 0m, erros);
+        Decimal(corpo, "peso_liquido", 3, 9_999_999_999m, 0m, erros);
+        if (corpo.ContainsKey("cpf_cnpj_consumidor")
+            && (!Texto(corpo, "cpf_cnpj_consumidor", out var documento) || !DocumentoDoConsumidorDoContrato().IsMatch(documento) || (documento.Length == 14 && !DocumentoDoConsumidor.EhValido(documento))))
+        {
+            erros.Add("cpf_cnpj_consumidor: 11 dígitos ou CNPJ (alfanumérico) com dígito verificador");
+        }
 
         if (corpo.ContainsKey("data_prevista") && (!Texto(corpo, "data_prevista", out var data) || !DataSimples().IsMatch(data) || !DateOnly.TryParseExact(data, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)))
         {
@@ -103,11 +130,32 @@ internal static partial class ContratoDaS1
                 Decimal(item, "quantidade", 4, 99_999_999m, 0.0001m, errosDoItem, obrigatorio: true);
                 Decimal(item, "preco_unitario", 4, 99_999_999m, 0m, errosDoItem);
                 Decimal(item, "desconto", 2, 9_999_999_999m, 0m, errosDoItem);
+                if (item.ContainsKey("descricao") && (!Texto(item, "descricao", out var descricao) || descricao.Length is 0 or > 120))
+                {
+                    errosDoItem.Add("descricao: string de 1 a 120");
+                }
+
                 erros.AddRange(errosDoItem.Select(erro => $"itens.{indice}.{erro}"));
             }
         }
 
         return erros;
+    }
+
+    private static void Faixa(JsonObject objeto, string chave, int[] validos, List<string> erros)
+    {
+        if (objeto.ContainsKey(chave) && (objeto[chave] is not JsonValue valor || valor.GetValueKind() != JsonValueKind.Number || !valor.TryGetValue<int>(out var numero) || !validos.Contains(numero)))
+        {
+            erros.Add($"{chave}: in {string.Join(",", validos)}");
+        }
+    }
+
+    private static void TextoAte(JsonObject objeto, string chave, int maximo, List<string> erros)
+    {
+        if (objeto.ContainsKey(chave) && (!Texto(objeto, chave, out var texto) || texto.Length > maximo))
+        {
+            erros.Add($"{chave}: string até {maximo}");
+        }
     }
 
     private static bool Texto(JsonObject objeto, string chave, out string texto)
@@ -178,6 +226,9 @@ internal static partial class ContratoDaS1
     [GeneratedRegex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOptions.IgnoreCase)]
     private static partial Regex Uuid();
 
+    [GeneratedRegex(@"^\d{11}$|^[A-Z0-9]{12}\d{2}$")]
+    private static partial Regex DocumentoDoConsumidorDoContrato();
+
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}$")]
     private static partial Regex DataSimples();
 
@@ -226,9 +277,11 @@ public sealed class MontadorDoCorpoDoPedidoTestes
             Assert.Equal("Entregar pela manhã.", corpo["observacao"]!.GetValue<string>());
             Assert.Equal("12.50", corpo["frete"]!.GetValue<string>());
             Assert.Equal("4.00", corpo["desconto"]!.GetValue<string>());
+            Assert.Equal(9, corpo["frete_modalidade"]!.GetValue<int>());
+            Assert.Equal(1, corpo["indicador_presenca"]!.GetValue<int>());
             Assert.False(corpo.ContainsKey("rascunho"));
             Assert.Equal(
-                ["referencia_externa", "empresa_id", "cliente_id", "regiao_id", "tipo_cobranca_id", "plano_pagamento_id", "cliente_endereco_id", "data_prevista", "observacao", "frete", "desconto", "criado_offline_em", "itens"],
+                ["referencia_externa", "empresa_id", "cliente_id", "regiao_id", "tipo_cobranca_id", "plano_pagamento_id", "cliente_endereco_id", "frete_modalidade", "indicador_presenca", "data_prevista", "observacao", "frete", "desconto", "criado_offline_em", "itens"],
                 corpo.Select(par => par.Key).ToArray());
 
             var itens = corpo["itens"]!.AsArray();

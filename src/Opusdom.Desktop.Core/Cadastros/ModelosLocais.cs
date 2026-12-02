@@ -29,7 +29,8 @@ public sealed record RegiaoLocal(long Id, string Nome, decimal AcrescimoOuDescon
 /// <param name="NumeroDeParcelas">O número de parcelas.</param>
 /// <param name="PrimeiroVencimentoEmDias">Em quantos dias vence a primeira parcela.</param>
 /// <param name="Ativo">Se o plano está ativo.</param>
-public sealed record PlanoDePagamentoLocal(long Id, string Nome, int? NumeroDeParcelas, int? PrimeiroVencimentoEmDias, bool Ativo);
+/// <param name="IntervaloEmDias">Quantos dias separam uma parcela da seguinte; <c>null</c> em carga antiga, anterior a esse dado (a prévia mostra só o número de parcelas).</param>
+public sealed record PlanoDePagamentoLocal(long Id, string Nome, int? NumeroDeParcelas, int? PrimeiroVencimentoEmDias, bool Ativo, int? IntervaloEmDias = null);
 
 /// <summary>Um tipo de cobrança, com as empresas e os planos a que se aplica.</summary>
 /// <param name="Id">O id no servidor.</param>
@@ -81,6 +82,8 @@ public sealed record EnderecoDoCliente(long Id, string? Apelido, string? Logrado
 /// <param name="PlanoPagamentoId">O id do plano de pagamento padrão.</param>
 /// <param name="PlanoPagamentoNome">O nome do plano de pagamento padrão.</param>
 /// <param name="Enderecos">Os endereços, na ordem do servidor.</param>
+/// <param name="Transportadora">Se o cadastro tem a flag de transportadora (pode ser escolhido como transportadora do pedido).</param>
+/// <param name="Fornecedor">Se o cadastro tem a flag de fornecedor.</param>
 public sealed record ClienteLocal(
     long Id,
     string? Tipo,
@@ -95,7 +98,9 @@ public sealed record ClienteLocal(
     string? TipoCobrancaNome,
     long? PlanoPagamentoId,
     string? PlanoPagamentoNome,
-    IReadOnlyList<EnderecoDoCliente> Enderecos);
+    IReadOnlyList<EnderecoDoCliente> Enderecos,
+    bool Transportadora = false,
+    bool Fornecedor = false);
 
 /// <summary>Um produto.</summary>
 /// <param name="Id">O id no servidor.</param>

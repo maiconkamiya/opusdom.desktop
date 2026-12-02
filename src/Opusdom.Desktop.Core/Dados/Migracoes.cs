@@ -214,5 +214,28 @@ public static class Migracoes
 
             CREATE INDEX IF NOT EXISTS ix_pedidos_locais_acompanhamento ON pedidos_locais (situacao, servidor_status_atualizado_em);
             """),
+        new(
+            6,
+            "pedido em abas (A6): retirada, transportadora, frete, presenca, fiscal e volumes, descricao do item; flags de cliente e intervalo do plano",
+            """
+            ALTER TABLE pedidos_locais ADD COLUMN endereco_retirada_empresa_id INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN transportadora_id INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN frete_modalidade INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN indicador_presenca INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN natureza_operacao TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN especie TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN cpf_cnpj_consumidor TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN volume INTEGER NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN peso_bruto TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN peso_liquido TEXT NULL;
+            ALTER TABLE pedidos_locais ADD COLUMN info_adicionais TEXT NULL;
+            ALTER TABLE pedido_itens_locais ADD COLUMN descricao_editada TEXT NULL;
+
+            ALTER TABLE clientes ADD COLUMN transportadora INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE clientes ADD COLUMN fornecedor INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE planos_pagamento ADD COLUMN intervalo_dias INTEGER NULL;
+
+            UPDATE sincronizacao_entidade SET marca_local = NULL WHERE entidade IN ('clientes', 'planos_pagamento');
+            """),
     ];
 }
