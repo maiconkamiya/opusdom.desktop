@@ -1,0 +1,178 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+        x:Class="Opusdom.Desktop.App.Views.JanelaDeCadastroDeCliente"
+        x:DataType="vm:CadastroDoClienteViewModel"
+        Title="{Binding Titulo}" Width="800" Height="720" MinWidth="640" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <!-- Enter nao cadastra: o vendedor passa pelos campos com Tab e confirma com o botao. Esc cancela. -->
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="24">
+
+    <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,12">
+      <TextBlock Name="TituloDoCadastroDeCliente" Classes="titulo" Text="{Binding Titulo}" />
+      <TextBlock Name="TextoDeApoioDoCadastroDeCliente" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDeApoio}" />
+      <TextBlock Name="MotivoDaRecusaDoCliente" Classes="erro" Text="{Binding MotivoDaRecusa}" IsVisible="{Binding TemMotivoDaRecusa}" />
+    </StackPanel>
+
+    <!-- O resumo: um botao por problema leva a aba e ao campo. -->
+    <Border Name="ResumoDeProblemasDoCliente" Grid.Row="1" Classes="cartao" Padding="12" Margin="0,0,0,12" IsVisible="{Binding TemProblemas}">
+      <StackPanel Spacing="4">
+        <TextBlock Name="TextoDoResumoDeProblemasDoCliente" Classes="erro" FontWeight="SemiBold" Text="{Binding TextoDoResumoDeProblemas}" />
+        <ItemsControl Name="ListaDeProblemasDoCliente" ItemsSource="{Binding Problemas}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProblemaDoFormularioDeCliente">
+              <Button Classes="link" HorizontalAlignment="Left" Content="{Binding Texto}" Click="AoClicarNoProblema" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <TabControl Name="AbasDoCadastroDeCliente" Grid.Row="2" SelectedIndex="{Binding AbaSelecionada}">
+      <TabItem Name="AbaIdentificacaoDoCliente" Header="Identificação">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,16,8,0" Spacing="4">
+            <WrapPanel Orientation="Horizontal">
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Tipo de pessoa" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                  <RadioButton Name="OpcaoPessoaFisica" GroupName="TipoDePessoaDoCliente" Content="Pessoa física" IsChecked="{Binding PessoaFisica}" />
+                  <RadioButton Name="OpcaoPessoaJuridica" GroupName="TipoDePessoaDoCliente" Content="Pessoa jurídica" IsChecked="{Binding PessoaJuridica}" />
+                </StackPanel>
+              </StackPanel>
+            </WrapPanel>
+            <WrapPanel Orientation="Horizontal">
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Name="RotuloDoDocumentoDoCliente" Classes="rotulo" Text="{Binding RotuloDoDocumento}" />
+                <TextBox Name="CampoDocumentoDoCliente" Width="260" Text="{Binding Documento}" PlaceholderText="{Binding PlaceholderDoDocumento}" />
+                <TextBlock Name="ErroDocumentoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroDocumento}" IsVisible="{Binding ErroDocumento, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Name="RotuloDoNomeDoCliente" Classes="rotulo" Text="{Binding RotuloDoNome}" />
+                <TextBox Name="CampoNomeDoCliente" Width="380" Text="{Binding Nome}" />
+                <TextBlock Name="ErroNomeDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding ErroNome}" IsVisible="{Binding ErroNome, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Nome fantasia" />
+                <TextBox Name="CampoNomeFantasiaDoCliente" Width="380" Text="{Binding NomeFantasia}" />
+                <TextBlock Name="ErroNomeFantasiaDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding ErroNomeFantasia}" IsVisible="{Binding ErroNomeFantasia, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Inscrição estadual" />
+                <TextBox Name="CampoInscricaoEstadualDoCliente" Width="260" Text="{Binding InscricaoEstadual}" />
+                <TextBlock Name="ErroInscricaoEstadualDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroInscricaoEstadual}" IsVisible="{Binding ErroInscricaoEstadual, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </WrapPanel>
+            <Border Name="AvisoDeDocumentoJaCadastrado" Classes="cartao" Padding="12" IsVisible="{Binding TemClienteExistente}">
+              <StackPanel Spacing="8">
+                <TextBlock Name="TextoDoClienteExistente" TextWrapping="Wrap" Text="{Binding TextoDoClienteExistente}" />
+                <Button Name="BotaoUsarClienteExistente" Classes="principal" HorizontalAlignment="Left" Content="Usar este cliente" Command="{Binding UsarClienteExistenteCommand}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Name="AbaContatoDoCliente" Header="Contato e endereço">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,16,8,0" Spacing="4">
+            <WrapPanel Orientation="Horizontal">
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="E-mail" />
+                <TextBox Name="CampoEmailDoCliente" Width="380" Text="{Binding Email}" />
+                <TextBlock Name="ErroEmailDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding ErroEmail}" IsVisible="{Binding ErroEmail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Telefone" />
+                <TextBox Name="CampoTelefoneDoCliente" Width="200" Text="{Binding Telefone}" PlaceholderText="(00) 00000-0000" />
+                <TextBlock Name="ErroTelefoneDoCliente" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroTelefone}" IsVisible="{Binding ErroTelefone, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Telefone alternativo" />
+                <TextBox Name="CampoTelefoneAlternativoDoCliente" Width="200" Text="{Binding TelefoneAlternativo}" PlaceholderText="(00) 00000-0000" />
+                <TextBlock Name="ErroTelefoneAlternativoDoCliente" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroTelefoneAlternativo}" IsVisible="{Binding ErroTelefoneAlternativo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock Classes="subtitulo" Margin="0,4,0,8" Text="Endereço" />
+            <WrapPanel Orientation="Horizontal">
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="CEP" />
+                <TextBox Name="CampoCepDoCliente" Width="140" Text="{Binding Cep}" PlaceholderText="00000-000" />
+                <TextBlock Name="ErroCepDoCliente" Classes="erro" FontSize="12" MaxWidth="140" Text="{Binding ErroCep}" IsVisible="{Binding ErroCep, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Logradouro" />
+                <TextBox Name="CampoLogradouroDoCliente" Width="380" Text="{Binding Logradouro}" />
+                <TextBlock Name="ErroLogradouroDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding ErroLogradouro}" IsVisible="{Binding ErroLogradouro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Número" />
+                <TextBox Name="CampoNumeroDoCliente" Width="100" Text="{Binding Numero}" />
+                <TextBlock Name="ErroNumeroDoCliente" Classes="erro" FontSize="12" MaxWidth="100" Text="{Binding ErroNumero}" IsVisible="{Binding ErroNumero, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Complemento" />
+                <TextBox Name="CampoComplementoDoCliente" Width="220" Text="{Binding Complemento}" />
+                <TextBlock Name="ErroComplementoDoCliente" Classes="erro" FontSize="12" MaxWidth="220" Text="{Binding ErroComplemento}" IsVisible="{Binding ErroComplemento, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Bairro" />
+                <TextBox Name="CampoBairroDoCliente" Width="220" Text="{Binding Bairro}" />
+                <TextBlock Name="ErroBairroDoCliente" Classes="erro" FontSize="12" MaxWidth="220" Text="{Binding ErroBairro}" IsVisible="{Binding ErroBairro, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Cidade" />
+                <TextBox Name="CampoCidadeDoCliente" Width="220" Text="{Binding Cidade}" />
+                <TextBlock Name="ErroCidadeDoCliente" Classes="erro" FontSize="12" MaxWidth="220" Text="{Binding ErroCidade}" IsVisible="{Binding ErroCidade, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="UF" />
+                <TextBox Name="CampoUfDoCliente" Width="70" Text="{Binding Uf}" MaxLength="2" />
+                <TextBlock Name="ErroUfDoCliente" Classes="erro" FontSize="12" MaxWidth="70" Text="{Binding ErroUf}" IsVisible="{Binding ErroUf, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </WrapPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Name="AbaConfiguracoesDoCliente" Header="Configurações">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="0,16,8,0" Spacing="4">
+            <WrapPanel Orientation="Horizontal">
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Região" />
+                <ComboBox Name="SeletorDeRegiaoDoCliente" Width="260" PlaceholderText="Escolha a região" ItemsSource="{Binding Regioes}" SelectedItem="{Binding RegiaoSelecionada}" />
+                <TextBlock Name="ErroeRegiaoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroRegiao}" IsVisible="{Binding ErroRegiao, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Tipo de cobrança padrão" />
+                <ComboBox Name="SeletorDeTipoDoCliente" Width="260" ItemsSource="{Binding TiposDeCobranca}" SelectedItem="{Binding TipoSelecionado}" />
+                <TextBlock Name="ErroeTipoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroTipoCobranca}" IsVisible="{Binding ErroTipoCobranca, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Classes="rotulo" Text="Plano de pagamento padrão" />
+                <ComboBox Name="SeletorDePlanoDoCliente" Width="260" ItemsSource="{Binding Planos}" SelectedItem="{Binding PlanoSelecionado}" />
+                <TextBlock Name="ErroePlanoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroPlanoPagamento}" IsVisible="{Binding ErroPlanoPagamento, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="24" Margin="0,0,0,12">
+              <CheckBox Name="OpcaoConsumidorFinalDoCliente" Content="Consumidor final" IsChecked="{Binding ConsumidorFinal}" />
+              <CheckBox Name="OpcaoContribuinteDoCliente" Content="Contribuinte do ICMS" IsChecked="{Binding Contribuinte}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="rotulo" Text="Observações" />
+              <TextBox Name="CampoObservacoesDoCliente" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Text="{Binding Observacoes}" />
+              <TextBlock Name="ErroObservacoesDoCliente" Classes="erro" FontSize="12" Text="{Binding ErroObservacoes}" IsVisible="{Binding ErroObservacoes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+
+    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button Name="BotaoCancelarCadastroDeCliente" Content="Cancelar" Command="{Binding CancelarCommand}" />
+      <Button Name="BotaoCadastrarCliente" Classes="principal" Content="{Binding TextoDoBotaoPrincipal}" Command="{Binding CadastrarCommand}" />
+    </StackPanel>
+
+  </Grid>
+
+</Window>
