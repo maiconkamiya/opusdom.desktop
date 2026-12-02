@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Pedidos;
 using Opusdom.Desktop.Core.Testes;
 
@@ -391,6 +392,99 @@ public sealed class CapturaDaJanelaTestes
             var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
             PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaObservacoes);
             SalvarCaptura(janela, "a6-observacoes.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_pesquisa_de_cliente_sem_resultado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+            janela.Width = 1100;
+            janela.Height = 720;
+            janela.Achar<Button>("BotaoNovoPedido").Command!.Execute(null);
+            AuxiliarDeInterface.Assentar();
+            var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
+            await editor.AguardarAsync();
+            editor.AlternarBuscaDeClienteCommand.Execute(null);
+            editor.TextoDaBuscaDeCliente = "Zélia Moura";
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.True(janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").IsEffectivelyVisible);
+            SalvarCaptura(janela, "a7-pesquisa-sem-resultado.png");
+            janela.Close();
+        });
+    }
+
+    private static async Task<(CadastroDoClienteViewModel Formulario, JanelaDeCadastroDeCliente Janela)> AbrirFormularioDeClienteAsync(AmbienteDeApp ambiente)
+    {
+        ambiente.Clientes.Padroes = (1, 2, 2);
+        await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+        var formulario = new CadastroDoClienteViewModel(ambiente.Cadastros.ClientesPendentes, ambiente.Cadastros.Catalogo, "Zélia Moura");
+        formulario.Documento = ClientesDeTeste.CpfNovo;
+        formulario.Telefone = "(92) 99999-0000";
+        formulario.Email = "zelia.moura@exemplo.test";
+        formulario.Cep = "69010-000";
+        formulario.Logradouro = "Rua das Palmeiras";
+        formulario.Numero = "10";
+        formulario.Bairro = "Centro";
+        formulario.Cidade = "Manaus";
+        formulario.Uf = "AM";
+        var janela = new JanelaDeCadastroDeCliente(formulario);
+        janela.Show();
+        AuxiliarDeInterface.Assentar();
+
+        return (formulario, janela);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_formulario_de_cliente_na_aba_Identificacao()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (_, janela) = await AbrirFormularioDeClienteAsync(ambiente);
+            SalvarCaptura(janela, "a7-formulario-identificacao.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_formulario_de_cliente_na_aba_Configuracoes()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await AbrirFormularioDeClienteAsync(ambiente);
+            formulario.AbaSelecionada = 2;
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a7-formulario-configuracoes.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tela_de_clientes_com_o_cliente_pendente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Clientes.Padroes = (1, 2, 2);
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+            janela.Width = 1100;
+            janela.Height = 720;
+            Assert.True(ambiente.Cadastros.ClientesPendentes.Criar(ClientesDeTeste.Valido(nome: "Zélia Moura")).Gravou);
+            inicial.IrParaClientes();
+            await inicial.Clientes.AguardarBuscaAsync();
+            AuxiliarDeInterface.Assentar();
+            await inicial.Clientes.AguardarBuscaAsync();
+            inicial.Clientes.Selecionado = inicial.Clientes.Resultados[0];
+            AuxiliarDeInterface.Assentar();
+            Assert.True(janela.Achar<Border>("PainelDoClientePendente").IsEffectivelyVisible);
+            SalvarCaptura(janela, "a7-cliente-pendente.png");
             janela.Close();
         });
     }
