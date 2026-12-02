@@ -39,6 +39,7 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
         _iniciando = true;
         ProdutoId = item.ProdutoId;
         Descricao = item.Descricao;
+        DescricaoTexto = item.DescricaoEditada ?? item.Descricao;
         UnidadeDeMedida = item.UnidadeDeMedida;
         QuantidadeTexto = LeitorDeNumero.Quantidade(item.Quantidade);
         PrecoTexto = Formatacao.Moeda(item.PrecoUnitario);
@@ -50,8 +51,15 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
     /// <summary>O id do produto no servidor.</summary>
     public long ProdutoId { get; }
 
-    /// <summary>O nome do produto quando o item foi incluído.</summary>
+    /// <summary>O nome do produto quando o item foi incluído (o texto editável da linha é <see cref="DescricaoTexto"/>).</summary>
     public string Descricao { get; }
+
+    /// <summary>
+    /// A descrição do item como o vendedor a deixou (nasce com o nome do produto). Só vai ao servidor quando é diferente do nome do produto; vazia, o
+    /// validador recusa o pedido.
+    /// </summary>
+    [ObservableProperty]
+    public partial string DescricaoTexto { get; set; } = string.Empty;
 
     /// <summary>A unidade de medida, se houver.</summary>
     public string? UnidadeDeMedida { get; }
@@ -116,7 +124,8 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
 
     /// <summary>O item como o pedido o guarda.</summary>
     /// <returns>O item.</returns>
-    public ItemDoPedidoLocal ParaItem() => new(ProdutoId, Descricao, UnidadeDeMedida, Quantidade, PrecoUnitario, Desconto);
+    public ItemDoPedidoLocal ParaItem() =>
+        new(ProdutoId, Descricao, UnidadeDeMedida, Quantidade, PrecoUnitario, Desconto, string.Equals(DescricaoTexto, Descricao, StringComparison.Ordinal) ? null : DescricaoTexto);
 
     /// <summary>Os problemas de leitura do texto (número inválido), com o campo no formato do validador.</summary>
     /// <returns>Um problema por campo ilegível.</returns>
@@ -172,6 +181,14 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
     /// <summary>Remove a linha do pedido.</summary>
     [RelayCommand]
     public void Remover() => _aoRemover(this);
+
+    partial void OnDescricaoTextoChanged(string value)
+    {
+        if (!_iniciando)
+        {
+            _aoAlterar();
+        }
+    }
 
     partial void OnQuantidadeTextoChanged(string value) => AoDigitar();
 
