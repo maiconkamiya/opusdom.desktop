@@ -171,6 +171,28 @@ test('atualiza no lugar: acha a instalação pela chave, fecha o programa, roda 
   assert.ok(instrucoesDosProcessos.some((l) => l.includes('/IM "OpusDomDesktop.exe"')), 'fecha o processo OpusDomDesktop.exe');
 });
 
+test('A8: aceita /REABRIR (FileFunc) e, só com ele e com sucesso, abre o programa sem privilégio de administrador pelo explorer.exe', () => {
+  assert.ok(instrucoesDoNsi.includes('!insertmacro GetParameters'));
+  assert.ok(instrucoesDoNsi.includes('!insertmacro GetOptions'));
+  const inicio = instrucoesDoNsi.indexOf('Function .onInstSuccess');
+  assert.ok(inicio >= 0, 'declara .onInstSuccess (só roda quando a instalação terminou bem)');
+  const fim = instrucoesDoNsi.indexOf('FunctionEnd', inicio);
+  const corpo = instrucoesDoNsi.slice(inicio + 1, fim);
+  assert.ok(corpo.includes('${GetParameters} $tmpA'));
+  assert.ok(corpo.includes('${GetOptions} $tmpA "/REABRIR" $tmpB'));
+  const exec = corpo.indexOf('Exec \'"$WINDIR\\explorer.exe" "$INSTDIR\\OpusDomDesktop.exe"\'');
+  assert.ok(exec >= 0, 'abre o app pelo explorer.exe, que lança sem elevação');
+  assert.ok(corpo.indexOf('${IfNot} ${Errors}') >= 0 && corpo.indexOf('${IfNot} ${Errors}') < exec, 'só abre quando /REABRIR foi informado');
+});
+
+test('A8: nenhum Exec abre o executável do app diretamente (elevado); só o explorer.exe o abre', () => {
+  const execs = todasAsInstrucoes.filter((l) => /^Exec\b/.test(l));
+  assert.ok(execs.length >= 2, 'a página final e o .onInstSuccess abrem o programa');
+  for (const linha of execs) {
+    assert.match(linha, /explorer\.exe/, `Exec fora do explorer.exe herdaria a elevação: ${linha}`);
+  }
+});
+
 test('a identidade é própria: GUID v5 do APP_ID recalculado, chaves derivadas dele e nenhuma string de outros produtos', () => {
   assert.equal(definicoes.get('APP_ID'), 'br.com.opusdom.desktop');
   assert.equal(definicoes.get('APP_GUID'), uuidV5(definicoes.get('APP_ID')));
