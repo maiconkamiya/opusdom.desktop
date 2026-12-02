@@ -3,6 +3,19 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.10.0] – 2026-12-02
+
+No cadastro de cliente, agora você pode **buscar os dados pelo CNPJ, pelo CEP e na SEFAZ**, como no OpusDom web.
+
+### Adicionado
+
+- **Buscar pelo CNPJ**: o botão "Buscar" ao lado do CNPJ preenche razão social, nome fantasia, e-mail, telefone e endereço, e mostra a situação do CNPJ na Receita (com aviso quando não está ativa).
+- **Buscar pelo CEP**: o botão "Buscar" ao lado do CEP (ou Enter no campo) preenche rua, bairro, cidade e UF.
+- **Consultar a SEFAZ**: o botão ao lado da Inscrição Estadual consulta o cadastro de contribuinte na UF e preenche a IE e se é contribuinte. Quando a SEFAZ devolve mais de uma inscrição, você escolhe a certa numa lista. Ao buscar um CNPJ, o aplicativo já tenta a SEFAZ sozinho e só preenche se houver uma única inscrição.
+- As consultas **nunca apagam o que você já digitou** (só preenchem o que vier com valor) e não mexem em Região, Tipo de cobrança e Plano de pagamento.
+- As consultas precisam de internet: sem conexão os botões ficam desativados, e o cadastro continua funcionando digitando tudo à mão.
+- Precisa do servidor OpusDom atualizado; num servidor antigo o aplicativo avisa que a consulta ainda não está disponível.
+
 ## [0.9.0] – 2026-12-02
 
 O aplicativo agora **avisa quando existe uma versão nova e se atualiza sozinho**, sem você baixar nada no navegador.
