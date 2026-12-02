@@ -3,6 +3,24 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.8.0] – 2026-12-02
+
+Agora você pode **cadastrar um cliente novo sem sair do pedido**, mesmo sem internet.
+
+### Adicionado
+
+- **Botão "Cadastrar cliente"** na pesquisa de cliente do pedido. Quando a pesquisa não acha ninguém, o aplicativo oferece cadastrar o que você digitou: 11 ou 14 dígitos viram CPF ou CNPJ, o resto vira o nome.
+- **Formulário com três abas**: "Identificação", "Contato e endereço" e "Configurações". Região, tipo de cobrança e plano de pagamento já vêm preenchidos com os padrões definidos em "Parâmetros Gerais" do OpusDom.
+- **Funciona sem internet.** O cliente fica "Pendente" neste computador, já pode ser escolhido no pedido e é cadastrado no servidor antes do pedido ser enviado. Repetir o envio não duplica o cadastro.
+- **CPF ou CNPJ que já existe**: o aplicativo avisa na hora, se o cadastro já está baixado, e oferece "Usar este cliente". Se o servidor descobrir o repetido no envio, o pedido é ligado ao cadastro que já existia, e você vê um aviso.
+- **Tela "Clientes"**: mostra os clientes pendentes e recusados, com filtro "Pendentes". Você pode corrigir ou excluir um cliente que ainda não foi cadastrado (a exclusão só vale se nenhum pedido o usa).
+- Um pedido cujo cliente ainda não foi cadastrado aparece como "Aguardando o cadastro do cliente" e sai sozinho quando o servidor aceita.
+- O aviso ao sair da conta também conta os clientes que ainda não foram cadastrados.
+
+### Alterado
+
+- O botão "Cadastrar cliente" só aparece para quem tem a permissão de gerenciar clientes.
+
 ## [0.7.0] – 2026-12-02
 
 O pedido de venda agora tem **abas**, como no OpusDom da web, e os **campos que faltavam**.
