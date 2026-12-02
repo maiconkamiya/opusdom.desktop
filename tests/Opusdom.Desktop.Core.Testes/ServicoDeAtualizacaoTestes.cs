@@ -184,6 +184,7 @@ public sealed class ServicoDeAtualizacaoTestes
         Assert.Equal([FaseDaAtualizacao.Baixando, FaseDaAtualizacao.Conferindo, FaseDaAtualizacao.Instalando], fases);
         Assert.Single(ambiente.Executor.Abertos);
         Assert.Equal("opusdom-desktop-0.9.0-instalador.exe", Path.GetFileName(ambiente.Executor.Abertos[0]));
+        Assert.Equal([AmbienteDeAtualizacao.Sha256(ambiente.Conteudo)], ambiente.Executor.HashesRecebidos);
         Assert.Equal(1, pedidosParaFechar);
         Assert.True(instaladorJaAbertoQuandoPediu, "o app só fecha depois de o instalador já ter sido aberto");
         Assert.Equal(FaseDaAtualizacao.Instalando, ambiente.Servico.Estado.Fase);
@@ -211,6 +212,25 @@ public sealed class ServicoDeAtualizacaoTestes
         Assert.Empty(ambiente.Executor.Abertos);
         Assert.Empty(ambiente.ArquivosBaixados());
         Assert.True(ambiente.Servico.DeveAvisar, "depois de falhar, a faixa continua para tentar de novo");
+    }
+
+    [Fact]
+    public async Task Arquivo_trocado_depois_do_download_recusado_pelo_executor_vira_Falhou_apaga_o_instalador_e_nao_fecha()
+    {
+        using var ambiente = await AmbienteDeAtualizacao.CriarAsync();
+        ambiente.Publicar("0.9.0");
+        await ambiente.Servico.VerificarAsync();
+        ambiente.Executor.Lancar = new FalhaNaAtualizacaoException(MotivoDaFalhaNaAtualizacao.HashDivergente);
+        var fechou = false;
+        ambiente.Servico.PedidoParaFechar += () => fechou = true;
+
+        await ambiente.Servico.BaixarEInstalarAsync();
+
+        Assert.Equal(FaseDaAtualizacao.Falhou, ambiente.Servico.Estado.Fase);
+        Assert.Equal("O arquivo baixado não confere com o publicado (SHA-256). Ele foi descartado.", ambiente.Servico.Estado.Mensagem);
+        Assert.False(fechou);
+        Assert.Empty(ambiente.Executor.Abertos);
+        Assert.Empty(ambiente.ArquivosBaixados());
     }
 
     [Fact]

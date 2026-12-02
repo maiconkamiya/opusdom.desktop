@@ -150,9 +150,12 @@ internal sealed class ExecutorFalso : IExecutorDoInstalador
 {
     public List<string> Abertos { get; } = [];
 
+    /// <summary>O SHA-256 que o serviço passou em cada abertura, na mesma ordem de <see cref="Abertos"/>.</summary>
+    public List<string> HashesRecebidos { get; } = [];
+
     public Exception? Lancar { get; set; }
 
-    public void Executar(string caminhoDoInstalador)
+    public void Executar(string caminhoDoInstalador, string sha256Esperado)
     {
         if (Lancar is not null)
         {
@@ -160,6 +163,7 @@ internal sealed class ExecutorFalso : IExecutorDoInstalador
         }
 
         Abertos.Add(caminhoDoInstalador);
+        HashesRecebidos.Add(sha256Esperado);
     }
 }
 

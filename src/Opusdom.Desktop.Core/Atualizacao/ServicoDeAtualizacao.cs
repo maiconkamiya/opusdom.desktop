@@ -330,7 +330,7 @@ public sealed class ServicoDeAtualizacao : IDisposable
             }
 
             DefinirEstado(new EstadoDaAtualizacao(FaseDaAtualizacao.Instalando));
-            _executor.Executar(instalador);
+            _executor.Executar(instalador, informacao.Sha256);
             abriu = true;
         }
         catch (OperationCanceledException)
