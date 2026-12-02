@@ -489,6 +489,88 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_faixa_de_nova_versao()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            Assert.True(janela.Achar<Border>("FaixaDeAtualizacao").IsEffectivelyVisible);
+            SalvarCaptura(janela, "a8-faixa.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_dialogo_de_atualizacao()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            var dialogo = AtualizacaoTestes.AbrirDialogo(janela);
+            SalvarCaptura(dialogo, "a8-dialogo.png");
+            dialogo.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_dialogo_baixando()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var travou = AtualizacaoTestes.DownloadQueTrava(ambiente, bytesEntregues: 30_030_000);
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            var dialogo = AtualizacaoTestes.AbrirDialogo(janela);
+            var tarefa = AtualizacaoTestes.ClicarAsync(dialogo, "BotaoBaixarEInstalar");
+            await travou.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            AuxiliarDeInterface.Assentar();
+            Assert.StartsWith("Baixando", dialogo.Achar<TextBlock>("TextoDoAndamento").Text, StringComparison.Ordinal);
+            SalvarCaptura(dialogo, "a8-baixando.png");
+            AtualizacaoTestes.Clicar(dialogo, "BotaoCancelarDownload");
+            await tarefa.WaitAsync(TimeSpan.FromSeconds(10));
+            dialogo.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_dialogo_com_falha_no_download()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, sha256: new string('d', 64));
+            var dialogo = AtualizacaoTestes.AbrirDialogo(janela);
+            await AtualizacaoTestes.ClicarAsync(dialogo, "BotaoBaixarEInstalar");
+            AuxiliarDeInterface.Assentar();
+            Assert.True(dialogo.Achar<TextBlock>("MensagemDeFalhaDaAtualizacao").IsEffectivelyVisible);
+            SalvarCaptura(dialogo, "a8-falha.png");
+            dialogo.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_sobre_com_versao_nova()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = await AtualizacaoTestes.AbrirComVersaoNovaAsync(ambiente, tamanho: AtualizacaoTestes.TamanhoInformado);
+            var sobre = new JanelaSobre(janela.ViewModelDaJanela.Atualizacao);
+            sobre.Show();
+            AuxiliarDeInterface.Assentar();
+            Assert.True(sobre.Achar<Button>("BotaoAtualizarNoSobre").IsEffectivelyVisible);
+            SalvarCaptura(sobre, "a8-sobre.png");
+            sobre.Close();
+            janela.Close();
+        });
+    }
+
     /// <summary>Quatro pedidos fictícios da "Loja Demonstração": dois rascunhos, um orçamento e um fechado, em dias diferentes.</summary>
     private static void GravarPedidosDeDemonstracao(AmbienteDeApp ambiente)
     {

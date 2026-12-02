@@ -55,7 +55,7 @@ public sealed class AtualizacaoTestes
         return janela;
     }
 
-    private static JanelaDeAtualizacao AbrirDialogo(JanelaPrincipal janela)
+    internal static JanelaDeAtualizacao AbrirDialogo(JanelaPrincipal janela)
     {
         var dialogo = new JanelaDeAtualizacao(janela.ViewModelDaJanela.Atualizacao);
         dialogo.Show();
@@ -64,10 +64,10 @@ public sealed class AtualizacaoTestes
         return dialogo;
     }
 
-    private static void Clicar(Visual raiz, string nome) =>
+    internal static void Clicar(Visual raiz, string nome) =>
         raiz.Achar<Button>(nome).Command!.Execute(null);
 
-    private static Task ClicarAsync(Visual raiz, string nome) =>
+    internal static Task ClicarAsync(Visual raiz, string nome) =>
         ((IAsyncRelayCommand)raiz.Achar<Button>(nome).Command!).ExecuteAsync(null);
 
     [Fact]
@@ -250,7 +250,7 @@ public sealed class AtualizacaoTestes
     }
 
     /// <summary>Um servidor de arquivos que entrega parte do arquivo, avisa que travou e fica esperando o cancelamento (para ver o download no meio).</summary>
-    private static TaskCompletionSource DownloadQueTrava(AmbienteDeApp ambiente, long bytesEntregues)
+    internal static TaskCompletionSource DownloadQueTrava(AmbienteDeApp ambiente, long bytesEntregues)
     {
         var travou = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         ambiente.RespostaDoDownload = (_, _) =>
