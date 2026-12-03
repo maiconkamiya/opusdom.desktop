@@ -92,10 +92,18 @@ public partial class EditorDoPedidoView : UserControl
 
     private void AoPedirFoco(string campo)
     {
-        // A aba do campo acabou de ser aberta: o conteúdo dela entra na árvore visual, então o foco vai logo depois.
+        // A aba e a sub-aba do campo acabaram de ser abertas: o conteúdo delas entra na árvore visual, então o foco vai logo depois (em até duas tentativas).
         if (!TentarFocar(campo))
         {
-            Dispatcher.UIThread.Post(() => TentarFocar(campo), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (!TentarFocar(campo))
+                    {
+                        Dispatcher.UIThread.Post(() => TentarFocar(campo), DispatcherPriority.Background);
+                    }
+                },
+                DispatcherPriority.Loaded);
         }
     }
 

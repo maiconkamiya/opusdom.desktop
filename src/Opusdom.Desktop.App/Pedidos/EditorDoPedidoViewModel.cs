@@ -76,6 +76,24 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>A posição da aba Observações.</summary>
     public const int AbaObservacoes = 3;
 
+    /// <summary>A posição da sub-aba Cliente (ID do cliente, empresa, vendedor e região) da aba Cabeçalho.</summary>
+    public const int SubAbaCliente = 0;
+
+    /// <summary>A posição da sub-aba Condições (tipo de cobrança, plano, data prevista, tipo do pedido e parcelas) da aba Cabeçalho.</summary>
+    public const int SubAbaCondicoes = 1;
+
+    /// <summary>A posição da sub-aba Entrega (sem endereço, retirada ou entrega ao cliente) da aba Cabeçalho.</summary>
+    public const int SubAbaEntrega = 2;
+
+    /// <summary>A posição da sub-aba Transporte (transportadora, modalidade do frete e presença do comprador) da aba Cabeçalho.</summary>
+    public const int SubAbaTransporte = 3;
+
+    /// <summary>A posição da sub-aba Fiscal (natureza da operação, CPF ou CNPJ do consumidor e volumes) da aba Cabeçalho.</summary>
+    public const int SubAbaFiscal = 4;
+
+    /// <summary>A posição da sub-aba Frete e desconto da aba Cabeçalho.</summary>
+    public const int SubAbaFreteEDesconto = 5;
+
     /// <summary>Por quanto tempo o "Adicionado" fica à vista na aba Produto.</summary>
     public static readonly TimeSpan DuracaoDoAvisoDeAdicionado = TimeSpan.FromMilliseconds(1500);
 
@@ -630,6 +648,10 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     public partial int AbaSelecionada { get; set; }
 
+    /// <summary>A sub-aba aberta dentro da aba Cabeçalho: 0 Cliente, 1 Condições, 2 Entrega, 3 Transporte, 4 Fiscal, 5 Frete e desconto. Fica lembrada ao sair da aba e voltar.</summary>
+    [ObservableProperty]
+    public partial int SubAbaSelecionada { get; set; }
+
     /// <summary>Como o pedido chega ao cliente.</summary>
     [ObservableProperty]
     public partial ModoDeEndereco ModoDoEndereco { get; set; }
@@ -783,6 +805,24 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     /// <summary>O título da aba Cabeçalho, com o ponto quando há problema nos campos dela.</summary>
     public string TituloDaAbaCabecalho => "Cabeçalho" + PontoDaAba(AbaCabecalho);
+
+    /// <summary>O título da sub-aba Cliente, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaSubAbaCliente => "Cliente" + PontoDaSubAba(SubAbaCliente);
+
+    /// <summary>O título da sub-aba Condições, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaSubAbaCondicoes => "Condições" + PontoDaSubAba(SubAbaCondicoes);
+
+    /// <summary>O título da sub-aba Entrega, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaSubAbaEntrega => "Entrega" + PontoDaSubAba(SubAbaEntrega);
+
+    /// <summary>O título da sub-aba Transporte, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaSubAbaTransporte => "Transporte" + PontoDaSubAba(SubAbaTransporte);
+
+    /// <summary>O título da sub-aba Fiscal, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaSubAbaFiscal => "Fiscal" + PontoDaSubAba(SubAbaFiscal);
+
+    /// <summary>O título da sub-aba Frete e desconto, com o ponto quando há problema nos campos dela.</summary>
+    public string TituloDaSubAbaFreteEDesconto => "Frete e desconto" + PontoDaSubAba(SubAbaFreteEDesconto);
 
     /// <summary>O título da aba Itens com a quantidade de itens.</summary>
     public string TituloDaAbaItens => $"Itens ({Formatacao.Inteiro(Itens.Count)})" + PontoDaAba(AbaItens);
@@ -1358,6 +1398,22 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         _ => AbaCabecalho,
     };
 
+    /// <summary>A sub-aba da aba Cabeçalho em que está o campo (a primeira, Cliente, para o que não tem sub-aba própria).</summary>
+    private static int SubAbaDoCampo(string campo) => campo switch
+    {
+        "Cabecalho.TipoCobranca" or "Cabecalho.PlanoPagamento" or "Cabecalho.DataPrevista" => SubAbaCondicoes,
+        "Cabecalho.Endereco" or "Cabecalho.EnderecoRetirada" => SubAbaEntrega,
+        "Cabecalho.Transportadora" or "Cabecalho.FreteModalidade" or "Cabecalho.IndicadorPresenca" => SubAbaTransporte,
+        "Cabecalho.Natureza" or "Cabecalho.CpfCnpjConsumidor" or "Cabecalho.Especie" or "Cabecalho.Volume" or "Cabecalho.PesoBruto" or "Cabecalho.PesoLiquido" => SubAbaFiscal,
+        "Cabecalho.Frete" or "Cabecalho.Desconto" => SubAbaFreteEDesconto,
+        _ => SubAbaCliente,
+    };
+
+    private string PontoDaSubAba(int subAba) =>
+        _mostrarErrosDoCabecalho && Problemas.Any(problema => AbaDoCampoSemTrava(problema.Campo) == AbaCabecalho && SubAbaDoCampo(problema.Campo) == subAba)
+            ? " •"
+            : string.Empty;
+
     private string PontoDaAba(int aba) =>
         Problemas.Any(problema => AbaDoCampoSemTrava(problema.Campo) == aba && (_mostrarErrosDoCabecalho || problema.Campo.StartsWith("Itens[", StringComparison.Ordinal)))
             ? " •"
@@ -1367,7 +1423,13 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private void SolicitarFoco(string campo)
     {
         var aba = AbaDoCampoSemTrava(campo);
-        AbaSelecionada = aba == AbaItens && !ItensHabilitada ? AbaCabecalho : aba;
+        var abaAberta = aba == AbaItens && !ItensHabilitada ? AbaCabecalho : aba;
+        if (abaAberta == AbaCabecalho)
+        {
+            SubAbaSelecionada = SubAbaDoCampo(campo);
+        }
+
+        AbaSelecionada = abaAberta;
         FocoSolicitado?.Invoke(campo);
     }
 
@@ -1407,6 +1469,14 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     {
         AoAlterar();
         BuscarNaAbaProduto();
+    }
+
+    partial void OnSubAbaSelecionadaChanged(int value)
+    {
+        if (value is < SubAbaCliente or > SubAbaFreteEDesconto)
+        {
+            SubAbaSelecionada = SubAbaCliente;
+        }
     }
 
     partial void OnAbaSelecionadaChanged(int value)
@@ -1963,6 +2033,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             nameof(ErroDaRetirada), nameof(ErroDaTransportadora), nameof(ErroDaModalidade), nameof(ErroDaPresenca), nameof(ErroDaNatureza), nameof(ErroDoCpfCnpj),
             nameof(ErroDaEspecie), nameof(ErroDoVolume), nameof(ErroDoPesoBruto), nameof(ErroDoPesoLiquido), nameof(ErroDasInformacoes),
             nameof(TituloDaAbaCabecalho), nameof(TituloDaAbaItens), nameof(TituloDaAbaObservacoes),
+            nameof(TituloDaSubAbaCliente), nameof(TituloDaSubAbaCondicoes), nameof(TituloDaSubAbaEntrega), nameof(TituloDaSubAbaTransporte), nameof(TituloDaSubAbaFiscal),
+            nameof(TituloDaSubAbaFreteEDesconto),
         })
         {
             OnPropertyChanged(nome);

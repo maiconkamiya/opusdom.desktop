@@ -6,7 +6,7 @@
         x:DataType="vm:JanelaPrincipalViewModel"
         Title="{Binding Titulo}"
         Icon="avares://OpusDomDesktop/Recursos/icone.ico"
-        Width="1100" Height="720" MinWidth="900" MinHeight="600"
+        Width="1100" Height="720" MinWidth="900" MinHeight="680"
         WindowStartupLocation="CenterScreen">
 
   <Window.DataTemplates>

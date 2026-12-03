@@ -177,8 +177,8 @@ public sealed class CapturaDaJanelaTestes
                 ],
             });
             inicial.IrParaPedidos();
-            janela.Width = 1200;
-            janela.Height = 1260;
+            janela.Width = 1100;
+            janela.Height = 720;
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
             Assert.Empty(editor.Problemas);
             Assert.Equal("Mínimo R$ 80,00", editor.Itens[0].MinimoTexto);
@@ -220,8 +220,8 @@ public sealed class CapturaDaJanelaTestes
         {
             using var ambiente = new AmbienteDeApp();
             var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente);
-            janela.Width = 1200;
-            janela.Height = 1000;
+            janela.Width = 1100;
+            janela.Height = 720;
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, cenario.Recusado.Id);
             AuxiliarDeInterface.Assentar();
             Assert.True(editor.EstaRecusado);
@@ -283,8 +283,8 @@ public sealed class CapturaDaJanelaTestes
         {
             using var ambiente = new AmbienteDeApp();
             var (janela, inicial, cenario) = await AbrirComMudancasAsync(ambiente);
-            janela.Width = 1200;
-            janela.Height = 1000;
+            janela.Width = 1100;
+            janela.Height = 720;
             await PedidosTestes.AbrirEditorAsync(inicial, cenario.BloqueadoUm.Id);
             ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromMinutes(5));
             inicial.Pedidos.AtualizarTextosDeEspera();
@@ -298,7 +298,7 @@ public sealed class CapturaDaJanelaTestes
     }
 
     /// <summary>Um pedido fictício completo da "Loja Demonstração", com os campos da A6, aberto no editor em abas.</summary>
-    private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoEmAbasAsync(AmbienteDeApp ambiente, double altura = 1260)
+    private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoEmAbasAsync(AmbienteDeApp ambiente, double altura = 720, double largura = 1100, ItemDoPedidoLocal[]? itens = null)
     {
         var (janela, inicial) = await CadastrosTestes.AbrirComDadosAsync(ambiente);
         var pedido = PedidosTestes.GravarPedidoValido(ambiente, original => original with
@@ -318,15 +318,17 @@ public sealed class CapturaDaJanelaTestes
             DataPrevista = new DateOnly(2026, 12, 4),
             Observacao = "Entregar no período da manhã.",
             InfoAdicionais = "Pedido conferido com o cliente por telefone. Mercadoria com seguro contratado.",
-            Itens =
-            [
-                new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
-                new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
-                new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
-            ],
+            Itens = itens is not null
+                ? [.. itens]
+                :
+                [
+                    new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                    new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+                    new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
+                ],
         });
         inicial.IrParaPedidos();
-        janela.Width = 1200;
+        janela.Width = largura;
         janela.Height = altura;
         var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
         Assert.Empty(editor.Problemas);
@@ -347,7 +349,7 @@ public sealed class CapturaDaJanelaTestes
         await SessaoDeInterface.Rodar(async () =>
         {
             using var ambiente = new AmbienteDeApp();
-            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, 1750);
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
             PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaCabecalho);
             Assert.False(string.IsNullOrEmpty(editor.TransportadoraNome));
             SalvarCaptura(janela, "a6-cabecalho.png");
@@ -366,6 +368,120 @@ public sealed class CapturaDaJanelaTestes
             SalvarCaptura(janela, "a6-itens.png");
             janela.Close();
         });
+    }
+
+    // ---- A12: sub-abas do Cabeçalho e editor sem barra de rolagem ----
+
+    private static readonly (int SubAba, string Arquivo)[] SubAbasParaCaptura =
+    [
+        (Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaCliente, "a12-cabecalho-cliente.png"),
+        (Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaCondicoes, "a12-cabecalho-condicoes.png"),
+        (Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaEntrega, "a12-cabecalho-entrega.png"),
+        (Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaTransporte, "a12-cabecalho-transporte.png"),
+        (Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaFiscal, "a12-cabecalho-fiscal.png"),
+        (Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaFreteEDesconto, "a12-cabecalho-frete-e-desconto.png"),
+    ];
+
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_de_cada_sub_aba_do_Cabecalho_em_1100_por_720()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            foreach (var (subAba, arquivo) in SubAbasParaCaptura)
+            {
+                PedidosTestes.IrParaSubAba(editor, subAba);
+                SalvarCaptura(janela, arquivo);
+            }
+
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_da_aba_Itens_com_poucos_e_com_muitos_itens()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            SalvarCaptura(janela, "a12-itens-poucos.png");
+            janela.Close();
+        });
+
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, itens: ItensParaCapturaDeRolagem(14));
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            Assert.Equal(14, editor.Itens.Count);
+            SalvarCaptura(janela, "a12-itens-muitos.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_das_abas_Produto_e_Observacoes_em_1100_por_720()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaProduto);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a12-produto.png");
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaObservacoes);
+            SalvarCaptura(janela, "a12-observacoes.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_pedido_recusado_sem_barra_de_rolagem()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente);
+            janela.Width = 1100;
+            janela.Height = 720;
+            var editor = await PedidosTestes.AbrirEditorAsync(inicial, cenario.Recusado.Id);
+            AuxiliarDeInterface.Assentar();
+            Assert.True(editor.EstaRecusado);
+            SalvarCaptura(janela, "a12-recusado.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_do_tamanho_minimo_900_por_680()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, altura: 680, largura: 900);
+            PedidosTestes.IrParaSubAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaCliente);
+            SalvarCaptura(janela, "a12-900x680-cliente.png");
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            SalvarCaptura(janela, "a12-900x680-itens.png");
+            janela.Close();
+        });
+    }
+
+    private static ItemDoPedidoLocal[] ItensParaCapturaDeRolagem(int quantidade)
+    {
+        var modelos = new[]
+        {
+            new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+            new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+            new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
+            new ItemDoPedidoLocal(4, "Feijão Carioca 1 kg", "UN", 8m, 9.5m, 0m),
+        };
+
+        return [.. Enumerable.Range(0, quantidade).Select(indice => modelos[indice % modelos.Length])];
     }
 
     // ---- A10: pesquisa em diálogo e linha de entrada de item ----
@@ -481,8 +597,8 @@ public sealed class CapturaDaJanelaTestes
     private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoNovoParaCapturaAsync(AmbienteDeApp ambiente)
     {
         var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
-        janela.Width = 1200;
-        janela.Height = 1000;
+        janela.Width = 1100;
+        janela.Height = 720;
         janela.Achar<Button>("BotaoNovoPedido").Command!.Execute(null);
         AuxiliarDeInterface.Assentar();
         var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);

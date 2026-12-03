@@ -3,6 +3,17 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.13.0] – 2026-12-03
+
+O pedido de venda **não rola mais como uma página**: o Cabeçalho ganhou sub-abas, e só as listagens de dados têm barra de rolagem.
+
+### Alterado
+
+- **Sub-abas no Cabeçalho do pedido**: Cliente, Condições, Entrega, Transporte, Fiscal e Frete e desconto. Cada uma cabe na janela sem barra de rolagem. Uma sub-aba com ponto pendente ganha um marcador (•), e ao clicar num ponto pendente o aplicativo abre a aba e a sub-aba do campo.
+- **Aba Itens**: a linha de entrada do item e os totais ficam sempre à vista; só a tabela de itens rola.
+- A barra de rolagem fica só nas listagens de dados (itens, parcelas, pontos pendentes, listas das janelas de pesquisa) e nas caixas de texto longas, como as Observações.
+- A altura mínima da janela passou de 600 para 680 pixels, para o pedido enviado ou recusado e a faixa de sincronização caberem sem rolar.
+
 ## [0.12.0] – 2026-12-03
 
 No pedido, agora você **informa o cliente pelo ID**, e o que não for um ID abre a pesquisa já preenchida.

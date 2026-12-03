@@ -95,15 +95,23 @@ public sealed class PedidoEmAbasTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
             var editor = await NovoPedidoAsync(janela, inicial);
 
+            // O Cabeçalho abre na sub-aba Cliente: os campos das outras sub-abas só entram na tela quando a sub-aba abre (A12).
+            Assert.Equal(EditorDoPedidoViewModel.SubAbaCliente, editor.SubAbaSelecionada);
+            Assert.True(janela.Existe<ComboBox>("SeletorDeEmpresaDoPedido"));
+            Assert.False(janela.Existe<ComboBox>("SeletorDeModalidadeDoFrete"));
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaTransporte);
             Assert.True(janela.Existe<ComboBox>("SeletorDeModalidadeDoFrete"));
+            Assert.False(janela.Existe<ComboBox>("SeletorDeEmpresaDoPedido"));
             Assert.False(janela.Existe<TextBox>("CampoObservacao"));
             Assert.Equal("9 · Sem transporte", editor.ModalidadeSelecionada!.Nome);
             Assert.Equal("1 · Presencial", editor.PresencaSelecionada!.Nome);
             Assert.Equal("1 · Presencial", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDePresencaDoComprador").SelectedItem!).Nome);
             Assert.Equal(["0 · Emitente", "1 · Destinatário", "2 · Terceiros", "3 · Transporte próprio por conta do remetente", "4 · Transporte próprio por conta do destinatário", "9 · Sem transporte"],
                 EditorDoPedidoViewModel.ModalidadesDeFrete.Select(opcao => opcao.Nome).ToArray());
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCliente);
             Assert.Equal("Ana Souza (você)", janela.Achar<TextBox>("CampoVendedorDoPedido").Text);
             Assert.True(janela.Achar<TextBox>("CampoVendedorDoPedido").IsReadOnly);
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
             Assert.False(janela.Achar<ToggleSwitch>("InterruptorGerarNfe").IsEnabled);
             Assert.True(janela.Achar<ToggleSwitch>("InterruptorGerarNfe").IsChecked);
 
@@ -189,6 +197,7 @@ public sealed class PedidoEmAbasTestes
 
             // Sem cliente a entrega nem pode ser escolhida.
             var novo = await NovoPedidoAsync(janela, inicial);
+            PedidosTestes.IrParaSubAba(novo, EditorDoPedidoViewModel.SubAbaEntrega);
             Assert.False(janela.Achar<RadioButton>("OpcaoEntregaAoCliente").IsEffectivelyEnabled);
             Assert.True(janela.Achar<RadioButton>("OpcaoSemEndereco").IsChecked);
             await novo.VoltarCommand.ExecuteAsync(null);
@@ -196,6 +205,7 @@ public sealed class PedidoEmAbasTestes
 
             var pedido = PedidosTestes.GravarPedidoValido(ambiente, p => p with { Itens = [] });
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaEntrega);
 
             // O pedido veio com o primeiro endereço do cliente: modo "Entrega ao cliente".
             Assert.Equal(ModoDeEndereco.Entrega, editor.ModoDoEndereco);
@@ -260,10 +270,13 @@ public sealed class PedidoEmAbasTestes
             var pedidoDaEmpresa = PedidosTestes.GravarPedidoValido(ambiente, p => p with { Itens = [] });
             var daMercearia = await PedidosTestes.AbrirEditorAsync(inicial, pedidoDaEmpresa.Id);
             Assert.False(daMercearia.MostrarCpfCnpjConsumidor);
+            PedidosTestes.IrParaSubAba(daMercearia, EditorDoPedidoViewModel.SubAbaFiscal);
             Assert.False(janela.Achar<StackPanel>("PainelDoCpfCnpjDoConsumidor").IsEffectivelyVisible);
 
             // Trocar para o consumidor final (Ana Paula Ferreira) mostra o campo; trocar de volta apaga o que foi digitado.
+            // Escolher o cliente pode levar o foco à sub-aba Cliente: a pessoa abre a sub-aba Fiscal para ver o campo.
             await EscolherClienteAsync(ambiente, daMercearia, "Ana Paula");
+            PedidosTestes.IrParaSubAba(daMercearia, EditorDoPedidoViewModel.SubAbaFiscal);
             Assert.True(daMercearia.MostrarCpfCnpjConsumidor);
             Assert.True(janela.Achar<StackPanel>("PainelDoCpfCnpjDoConsumidor").IsEffectivelyVisible);
             janela.Achar<TextBox>("CampoCpfCnpjDoConsumidor").Text = "529.982.247-24";
@@ -279,6 +292,7 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("529.982.247-25", ambiente.Pedidos.Repositorio.Obter(pedidoDaEmpresa.Id)!.CpfCnpjConsumidor);
 
             await EscolherClienteAsync(ambiente, daMercearia, "Mercearia");
+            PedidosTestes.IrParaSubAba(daMercearia, EditorDoPedidoViewModel.SubAbaFiscal);
             Assert.False(daMercearia.MostrarCpfCnpjConsumidor);
             Assert.Equal(string.Empty, daMercearia.CpfCnpjConsumidorTexto);
             await daMercearia.SalvarAgoraAsync();
@@ -299,6 +313,7 @@ public sealed class PedidoEmAbasTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
             var pedido = PedidosTestes.GravarPedidoValido(ambiente);
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaTransporte);
             Assert.Equal("Nenhuma transportadora", janela.Achar<TextBlock>("NomeDaTransportadoraDoPedido").Text);
             Assert.False(janela.Achar<Button>("BotaoRemoverTransportadora").IsEffectivelyVisible);
 
@@ -489,12 +504,13 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("Entregar na doca 2.", ambiente.Pedidos.Repositorio.Obter(editor.Id)!.InfoAdicionais);
 
             janela.Achar<TextBox>("CampoObservacao").Text = "Ligar antes.";
-            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaFiscal);
             janela.Achar<TextBox>("CampoNaturezaDaOperacao").Text = "Venda de mercadoria";
             janela.Achar<TextBox>("CampoEspecieDosVolumes").Text = "Caixas";
             janela.Achar<TextBox>("CampoVolumeDoPedido").Text = "12";
             janela.Achar<TextBox>("CampoPesoBrutoDoPedido").Text = "123,456";
             janela.Achar<TextBox>("CampoPesoLiquidoDoPedido").Text = "120,5";
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaTransporte);
             janela.Achar<ComboBox>("SeletorDeModalidadeDoFrete").SelectedItem = EditorDoPedidoViewModel.ModalidadesDeFrete.First(opcao => opcao.Id == 1);
             janela.Achar<ComboBox>("SeletorDePresencaDoComprador").SelectedItem = EditorDoPedidoViewModel.PresencasDoComprador.First(opcao => opcao.Id == 2);
             await editor.AguardarAsync();
@@ -547,25 +563,51 @@ public sealed class PedidoEmAbasTestes
                 editor.AbaSelecionada = EditorDoPedidoViewModel.AbaProduto;
                 Assert.NotEqual(EditorDoPedidoViewModel.AbaProduto, editor.AbaSelecionada);
 
+                // Cada sub-aba do Cabeçalho fica somente leitura (os campos só existem na tela com a sub-aba aberta), e os títulos das sub-abas continuam clicáveis.
                 PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
-                foreach (var nome in new[] { "SeletorDeRegiaoDoPedido", "SeletorDeModalidadeDoFrete", "SeletorDePresencaDoComprador", "SeletorDeEmpresaDoPedido" })
+                foreach (var nomeDaSubAba in new[] { "SubAbaDoCliente", "SubAbaDasCondicoes", "SubAbaDaEntrega", "SubAbaDoTransporte", "SubAbaDoFiscal", "SubAbaDoFreteEDesconto" })
+                {
+                    Assert.True(janela.Achar<TabItem>(nomeDaSubAba).IsEnabled, nomeDaSubAba);
+                }
+
+                PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCliente);
+                foreach (var nome in new[] { "SeletorDeRegiaoDoPedido", "SeletorDeEmpresaDoPedido" })
                 {
                     Assert.False(janela.Achar<ComboBox>(nome).IsEffectivelyEnabled, nome);
                 }
 
-                foreach (var nome in new[] { "CampoFrete", "CampoDescontoDoPedido", "CampoNaturezaDaOperacao", "CampoEspecieDosVolumes", "CampoVolumeDoPedido", "CampoPesoBrutoDoPedido", "CampoPesoLiquidoDoPedido" })
+                Assert.False(janela.Achar<Button>("BotaoEscolherCliente").IsEffectivelyEnabled);
+
+                PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
+                foreach (var nome in new[] { "SeletorDeTipoDoPedido", "SeletorDePlanoDoPedido" })
+                {
+                    Assert.False(janela.Achar<ComboBox>(nome).IsEffectivelyEnabled, nome);
+                }
+
+                PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaEntrega);
+                foreach (var nome in new[] { "OpcaoSemEndereco", "OpcaoRetiradaEmEmpresa", "OpcaoEntregaAoCliente" })
+                {
+                    Assert.False(janela.Achar<RadioButton>(nome).IsEffectivelyEnabled, nome);
+                }
+
+                PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaTransporte);
+                foreach (var nome in new[] { "SeletorDeModalidadeDoFrete", "SeletorDePresencaDoComprador" })
+                {
+                    Assert.False(janela.Achar<ComboBox>(nome).IsEffectivelyEnabled, nome);
+                }
+
+                Assert.False(janela.Achar<Button>("BotaoEscolherTransportadora").IsEffectivelyEnabled);
+
+                PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaFiscal);
+                foreach (var nome in new[] { "CampoNaturezaDaOperacao", "CampoEspecieDosVolumes", "CampoVolumeDoPedido", "CampoPesoBrutoDoPedido", "CampoPesoLiquidoDoPedido" })
                 {
                     Assert.False(janela.Achar<TextBox>(nome).IsEffectivelyEnabled, nome);
                 }
 
-                foreach (var nome in new[] { "BotaoEscolherCliente", "BotaoEscolherTransportadora" })
+                PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaFreteEDesconto);
+                foreach (var nome in new[] { "CampoFrete", "CampoDescontoDoPedido" })
                 {
-                    Assert.False(janela.Achar<Button>(nome).IsEffectivelyEnabled, nome);
-                }
-
-                foreach (var nome in new[] { "OpcaoSemEndereco", "OpcaoRetiradaEmEmpresa", "OpcaoEntregaAoCliente" })
-                {
-                    Assert.False(janela.Achar<RadioButton>(nome).IsEffectivelyEnabled, nome);
+                    Assert.False(janela.Achar<TextBox>(nome).IsEffectivelyEnabled, nome);
                 }
 
                 PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
@@ -599,6 +641,7 @@ public sealed class PedidoEmAbasTestes
             var pedido = PedidosTestes.GravarPedidoValido(ambiente);
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
             var hoje = Hoje(ambiente);
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
 
             // "30 e 60 dias" (primeiro vencimento em 30 dias, intervalo de 30) sobre R$ 200,00.
             Assert.True(janela.Achar<Border>("PainelDasParcelas").IsEffectivelyVisible);
@@ -648,6 +691,7 @@ public sealed class PedidoEmAbasTestes
 
             var pedido = PedidosTestes.GravarPedidoValido(ambiente);
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+            PedidosTestes.IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
 
             Assert.True(janela.Achar<Border>("PainelDasParcelas").IsEffectivelyVisible);
             Assert.Empty(editor.LinhasDasParcelas);
