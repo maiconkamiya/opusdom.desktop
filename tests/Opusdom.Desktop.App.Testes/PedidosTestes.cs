@@ -111,6 +111,15 @@ public sealed class PedidosTestes
         Assert.Equal(aba, editor.AbaSelecionada);
     }
 
+    /// <summary>Abre a aba Cabeçalho e uma das sub-abas dela (só a sub-aba aberta tem os campos na árvore visual) e espera a tela assentar.</summary>
+    internal static void IrParaSubAba(EditorDoPedidoViewModel editor, int subAba)
+    {
+        IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
+        editor.SubAbaSelecionada = subAba;
+        AuxiliarDeInterface.Assentar();
+        Assert.Equal(subAba, editor.SubAbaSelecionada);
+    }
+
     /// <summary>Abre o editor de um pedido gravado e espera a primeira conferência.</summary>
     internal static async Task<EditorDoPedidoViewModel> AbrirEditorAsync(InicialViewModel inicial, Guid id)
     {
@@ -204,6 +213,7 @@ public sealed class PedidosTestes
             Assert.Equal("30 e 60 dias", editor.PlanoSelecionado!.Nome);
             Assert.StartsWith("Entrega", editor.EnderecoSelecionado!.Nome, StringComparison.Ordinal);
             Assert.Equal("Capital", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDeRegiaoDoPedido").SelectedItem!).Nome);
+            IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
             Assert.Equal("Boleto", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDeTipoDoPedido").SelectedItem!).Nome);
             Assert.Equal("30 e 60 dias", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDePlanoDoPedido").SelectedItem!).Nome);
 
@@ -226,7 +236,7 @@ public sealed class PedidosTestes
             AuxiliarDeInterface.Assentar();
             Assert.Equal("300,00", janela.Achar<TextBlock>("TextoDoTotalDoItem").Text);
             Assert.Equal("R$ 300,00", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
-            IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
+            IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaFreteEDesconto);
             janela.Achar<TextBox>("CampoFrete").Text = "20,50";
             janela.Achar<TextBox>("CampoDescontoDoPedido").Text = "10";
             AuxiliarDeInterface.Assentar();
@@ -247,7 +257,7 @@ public sealed class PedidosTestes
             Assert.True(janela.Achar<Button>("BotaoReabrirPedido").IsEffectivelyVisible);
             Assert.False(janela.Achar<Button>("BotaoFecharPedido").IsEffectivelyVisible);
             Assert.False(janela.Achar<TextBox>("CampoQuantidade").IsEffectivelyEnabled);
-            IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
+            IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCliente);
             Assert.False(janela.Achar<ComboBox>("SeletorDeRegiaoDoPedido").IsEffectivelyEnabled);
 
             var gravado = ambiente.Pedidos.Repositorio.Obter(editor.Id)!;
@@ -363,7 +373,7 @@ public sealed class PedidosTestes
 
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
             janela.Achar<TextBox>("CampoQuantidade").Text = "abc";
-            IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
+            IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaFreteEDesconto);
             janela.Achar<TextBox>("CampoFrete").Text = "12x";
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
@@ -779,6 +789,7 @@ public sealed class PedidosTestes
             var editor = await AbrirEditorAsync(inicial, pedido.Id);
 
             Assert.True(editor.Orcamento);
+            IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
             Assert.True(janela.Achar<ToggleSwitch>("InterruptorDeOrcamento").IsChecked);
             Assert.Contains(editor.Problemas, problema => problema.Campo == "Cabecalho.DataPrevista");
 
@@ -867,6 +878,7 @@ public sealed class PedidosTestes
             Assert.Equivalent(new[] { "Padrão do cliente", "30 e 60 dias", "À vista" }, editor.Planos.Select(opcao => opcao.Nome).ToArray());
 
             // "Dinheiro" só aceita "À vista": o plano "30 e 60 dias" continua escolhido (nada é apagado), mas vira problema até a pessoa escolher outro.
+            IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCondicoes);
             janela.Achar<ComboBox>("SeletorDeTipoDoPedido").SelectedItem = editor.TiposDeCobranca.First(opcao => opcao.Nome == "Dinheiro");
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
