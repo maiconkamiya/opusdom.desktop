@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 
 using Avalonia.Threading;
 
+using Opusdom.Desktop.App.Pedidos;
 using Opusdom.Desktop.App.Servicos;
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
@@ -101,6 +103,68 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
 
         return Task.FromResult(modelo.Resultado ?? ResultadoDoFormularioDeCliente.Cancelado);
     }
+
+    /// <summary>Os diálogos "Pesquisar cliente", "Pesquisar transportadora" e "Pesquisar fornecedor" que a interface abriu, na ordem.</summary>
+    public List<PesquisaDePessoaViewModel> PesquisasDePessoa { get; } = [];
+
+    /// <summary>O que o "usuário" faz no diálogo de pessoa: digita, marca uma linha e seleciona (ou cadastra). Sem ação, o diálogo é cancelado.</summary>
+    public Func<PesquisaDePessoaViewModel, Task>? AoPesquisarPessoa { get; set; }
+
+    /// <summary>Os diálogos "Pesquisar produto" que a interface abriu, na ordem.</summary>
+    public List<PesquisaDeProdutoViewModel> PesquisasDeProduto { get; } = [];
+
+    /// <summary>O que o "usuário" faz no diálogo de produto. Sem ação, o diálogo é cancelado.</summary>
+    public Func<PesquisaDeProdutoViewModel, Task>? AoPesquisarProduto { get; set; }
+
+    public async Task<ItemDeCliente?> PesquisarPessoaAsync(PesquisaDePessoaViewModel modelo)
+    {
+        PesquisasDePessoa.Add(modelo);
+        await modelo.AguardarBuscaAsync();
+        if (AoPesquisarPessoa is { } acao)
+        {
+            await acao(modelo);
+        }
+
+        return modelo.Escolhido;
+    }
+
+    public async Task<LinhaDoProdutoDaAba?> PesquisarProdutoAsync(PesquisaDeProdutoViewModel modelo)
+    {
+        PesquisasDeProduto.Add(modelo);
+        await modelo.AguardarBuscaAsync();
+        if (AoPesquisarProduto is { } acao)
+        {
+            await acao(modelo);
+        }
+
+        return modelo.Escolhido;
+    }
+
+    /// <summary>O "usuário" digita o texto no diálogo de pessoa, marca a primeira linha e seleciona.</summary>
+    /// <param name="texto">O que digitar na caixa de busca.</param>
+    public void EscolherPessoaDigitando(string texto) =>
+        AoPesquisarPessoa = async modelo =>
+        {
+            modelo.Texto = texto;
+            await modelo.AguardarBuscaAsync();
+            modelo.Selecionado = modelo.Resultados.First();
+            modelo.SelecionarCommand.Execute(null);
+        };
+
+    /// <summary>O "usuário" digita o texto no diálogo de produto, marca a primeira linha e seleciona.</summary>
+    /// <param name="texto">O que digitar na caixa de busca; <c>null</c> deixa o texto que já veio.</param>
+    public void EscolherProdutoDigitando(string? texto = null) =>
+        AoPesquisarProduto = async modelo =>
+        {
+            if (texto is not null)
+            {
+                modelo.Texto = texto;
+                await modelo.AguardarBuscaAsync();
+            }
+
+            modelo.Selecionado = modelo.Resultados.First();
+            modelo.SelecionarCommand.Execute(null);
+        };
 }
 
 /// <summary>

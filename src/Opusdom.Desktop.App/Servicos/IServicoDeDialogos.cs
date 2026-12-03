@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
+using Opusdom.Desktop.App.Pedidos;
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.Core.Configuracao;
 
@@ -42,4 +43,14 @@ public interface IServicoDeDialogos
     /// <param name="modelo">O view model do formulário, já com o texto digitado ou o cliente em correção.</param>
     /// <returns>O desfecho; fechar a janela por qualquer outro meio conta como cancelado.</returns>
     Task<ResultadoDoFormularioDeCliente> CadastrarClienteAsync(CadastroDoClienteViewModel modelo);
+
+    /// <summary>Abre o diálogo de pesquisa de cliente, transportadora ou fornecedor (o modo está no view model).</summary>
+    /// <param name="modelo">O view model da pesquisa, já com a primeira busca disparada.</param>
+    /// <returns>O cadastro escolhido, ou <c>null</c> se o usuário cancelou (botão, Esc ou fechar a janela).</returns>
+    Task<ItemDeCliente?> PesquisarPessoaAsync(PesquisaDePessoaViewModel modelo);
+
+    /// <summary>Abre o diálogo de pesquisa de produto.</summary>
+    /// <param name="modelo">O view model da pesquisa, já com a primeira busca disparada.</param>
+    /// <returns>O produto escolhido (com o preço de tabela), ou <c>null</c> se o usuário cancelou.</returns>
+    Task<LinhaDoProdutoDaAba?> PesquisarProdutoAsync(PesquisaDeProdutoViewModel modelo);
 }
