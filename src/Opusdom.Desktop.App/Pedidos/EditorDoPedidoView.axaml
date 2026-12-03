@@ -5,10 +5,14 @@
              x:Class="Opusdom.Desktop.App.Pedidos.EditorDoPedidoView"
              x:DataType="pd:EditorDoPedidoViewModel">
 
-  <DockPanel>
+  <!--
+    O editor ocupa a janela e nao rola como pagina (A12): barra do editor, avisos compactos, as abas no espaco que sobra e o painel de pontos pendentes embaixo.
+    So rolam as listagens de dados (a tabela de itens, a lista da aba Produto, as parcelas, os pontos pendentes, os campos recusados) e as caixas de texto das observacoes.
+  -->
+  <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
 
     <!-- Barra do editor: voltar, titulo e situacao, estado do salvamento e as acoes. -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,0,1" Padding="24,12">
+    <Border Grid.Row="0" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,0,1" Padding="24,8">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
         <Button Name="BotaoVoltarParaLista" Grid.Column="0" Margin="0,0,16,0" Command="{Binding VoltarCommand}">
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -48,47 +52,55 @@
       </Grid>
     </Border>
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="24,20" Spacing="16" MaxWidth="1180" HorizontalAlignment="Stretch">
+    <!-- Avisos compactos: texto longo quebra em ate 3 linhas e o resto fica na dica; nada empurra as abas para fora da janela. -->
+    <StackPanel Grid.Row="1">
 
-        <Border Name="AvisoDoPedidoFechado" Classes="faixa" IsVisible="{Binding NaFila}">
-          <StackPanel Spacing="4">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Path Classes="icone" Data="{StaticResource Icone.Enviar}" />
-              <TextBlock Name="TextoDoPedidoFechado" Text="{Binding TextoDoPedidoFechado}" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock Name="TextoDoUltimoErroDoEnvio" Classes="secundario" Margin="30,0,0,0" TextWrapping="Wrap" Text="{Binding TextoDoUltimoErroDoEnvio}"
-                       IsVisible="{Binding MostrarUltimoErroDoEnvio}" />
-          </StackPanel>
-        </Border>
-        <Border Name="AvisoDoPedidoEnviando" Classes="faixa" IsVisible="{Binding EstaEnviando}">
+      <Border Name="AvisoDoPedidoFechado" Classes="faixa" Padding="24,6" IsVisible="{Binding NaFila}">
+        <StackPanel Spacing="2">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Path Classes="icone" Data="{StaticResource Icone.Enviar}" />
-            <TextBlock Name="TextoDoPedidoEnviando" Text="{Binding TextoDoPedidoEnviando}" VerticalAlignment="Center" />
+            <TextBlock Name="TextoDoPedidoFechado" Text="{Binding TextoDoPedidoFechado}" VerticalAlignment="Center" />
           </StackPanel>
-        </Border>
-        <Border Name="AvisoDaRecusaAnterior" Classes="faixa" IsVisible="{Binding MostrarRecusaAnterior}">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
-            <TextBlock Name="TextoDaRecusaAnterior" Text="{Binding TextoDaRecusaAnterior}" VerticalAlignment="Center" TextWrapping="Wrap" />
-          </StackPanel>
-        </Border>
+          <TextBlock Name="TextoDoUltimoErroDoEnvio" Classes="secundario" Margin="30,0,0,0" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                     Text="{Binding TextoDoUltimoErroDoEnvio}" ToolTip.Tip="{Binding TextoDoUltimoErroDoEnvio}" IsVisible="{Binding MostrarUltimoErroDoEnvio}" />
+        </StackPanel>
+      </Border>
+      <Border Name="AvisoDoPedidoEnviando" Classes="faixa" Padding="24,6" IsVisible="{Binding EstaEnviando}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path Classes="icone" Data="{StaticResource Icone.Enviar}" />
+          <TextBlock Name="TextoDoPedidoEnviando" Text="{Binding TextoDoPedidoEnviando}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+      <Border Name="AvisoDaRecusaAnterior" Classes="faixa" Padding="24,6" IsVisible="{Binding MostrarRecusaAnterior}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+          <TextBlock Name="TextoDaRecusaAnterior" Text="{Binding TextoDaRecusaAnterior}" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding TextoDaRecusaAnterior}" />
+        </StackPanel>
+      </Border>
 
-        <!-- O pedido que o servidor aceitou: somente leitura, com o resultado em texto claro, o numero no servidor e a data do envio. -->
-        <Border Name="PainelDoPedidoEnviado" Classes="cartao" Padding="20" IsVisible="{Binding EstaEnviado}">
-          <StackPanel Spacing="6">
+      <!-- O pedido que o servidor aceitou: somente leitura, em duas colunas (o resultado de um lado, o andamento no servidor do outro), para nao tomar a altura das abas. -->
+      <Border Name="PainelDoPedidoEnviado" Classes="cartao" Margin="24,8,24,0" Padding="16,10" IsVisible="{Binding EstaEnviado}">
+        <Grid ColumnDefinitions="*,*">
+          <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0">
             <TextBlock Classes="subtitulo" Text="Pedido enviado" />
-            <TextBlock Name="TextoDoResultadoDoEnvio" FontSize="16" Text="{Binding TextoDoResultadoDoEnvio}" TextWrapping="Wrap" />
+            <TextBlock Name="TextoDoResultadoDoEnvio" FontSize="14" Text="{Binding TextoDoResultadoDoEnvio}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding TextoDoResultadoDoEnvio}" />
             <TextBlock Name="TextoDoNumeroNoServidor" Classes="secundario" Text="{Binding TextoDoNumeroNoServidor}" />
             <TextBlock Name="TextoDaDataDoEnvio" Classes="secundario" Text="{Binding TextoDaDataDoEnvio}" />
             <TextBlock Name="TextoDoTotalDoServidor" Classes="secundario" Text="{Binding TextoDoTotalDoServidor}" IsVisible="{Binding TemTotalDoServidor}" />
+          </StackPanel>
 
-            <!-- O andamento no servidor: a mudanca de status, a idade da informacao e o botao para consultar agora. -->
-            <TextBlock Name="TextoDaMudancaDeStatus" Text="{Binding TextoDaMudanca}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding TemMudanca}" />
+          <!-- O andamento no servidor: a mudanca de status, a idade da informacao e o botao para consultar agora. -->
+          <StackPanel Grid.Column="1" Spacing="3">
+            <TextBlock Name="TextoDaMudancaDeStatus" Text="{Binding TextoDaMudanca}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding TextoDaMudanca}" IsVisible="{Binding TemMudanca}" />
             <TextBlock Name="TextoDoNaoEncontrado" Classes="erro" FontWeight="SemiBold" Text="{Binding TextoDoNaoEncontrado}" IsVisible="{Binding MostrarNaoEncontrado}" />
-            <TextBlock Name="TextoDaExplicacaoDoNaoEncontrado" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDaExplicacaoDoNaoEncontrado}" IsVisible="{Binding MostrarNaoEncontrado}" />
-            <TextBlock Name="TextoDoPedidoTerminal" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDoPedidoTerminal}" IsVisible="{Binding MostrarPedidoTerminal}" />
-            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,6,0,0" IsVisible="{Binding MostrarBotaoAtualizarStatus}">
+            <TextBlock Name="TextoDaExplicacaoDoNaoEncontrado" Classes="secundario" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                       Text="{Binding TextoDaExplicacaoDoNaoEncontrado}" ToolTip.Tip="{Binding TextoDaExplicacaoDoNaoEncontrado}" IsVisible="{Binding MostrarNaoEncontrado}" />
+            <TextBlock Name="TextoDoPedidoTerminal" Classes="secundario" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding TextoDoPedidoTerminal}"
+                       ToolTip.Tip="{Binding TextoDoPedidoTerminal}" IsVisible="{Binding MostrarPedidoTerminal}" />
+            <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding MostrarBotaoAtualizarStatus}">
               <Button Name="BotaoAtualizarStatus" Command="{Binding AtualizarStatusCommand}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Path Classes="icone" Data="{StaticResource Icone.Sincronizar}" />
@@ -97,18 +109,28 @@
               </Button>
               <TextBlock Name="TextoDaAtualizacaoDoStatus" Classes="secundario" VerticalAlignment="Center" Text="{Binding TextoDaAtualizacao}" />
             </StackPanel>
-            <TextBlock Name="TextoDoMotivoDeNaoAtualizarStatus" Classes="secundario" TextWrapping="Wrap" Text="{Binding MotivoDeNaoAtualizarStatus}"
-                       IsVisible="{Binding MostrarMotivoDeNaoAtualizarStatus}" />
-            <TextBlock Name="TextoDeComoCancelar" Classes="secundario" TextWrapping="Wrap" Margin="0,6,0,0" Text="{Binding TextoDeComoCancelar}" />
+            <TextBlock Name="TextoDoMotivoDeNaoAtualizarStatus" Classes="secundario" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding MotivoDeNaoAtualizarStatus}"
+                       ToolTip.Tip="{Binding MotivoDeNaoAtualizarStatus}" IsVisible="{Binding MostrarMotivoDeNaoAtualizarStatus}" />
+            <TextBlock Name="TextoDeComoCancelar" Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding TextoDeComoCancelar}"
+                       ToolTip.Tip="{Binding TextoDeComoCancelar}" />
           </StackPanel>
-        </Border>
+        </Grid>
+      </Border>
 
-        <!-- O pedido que o servidor recusou: o motivo, os campos, os precos e o caminho para corrigir. -->
-        <Border Name="PainelDoPedidoRecusado" Classes="cartao" Padding="20" IsVisible="{Binding EstaRecusado}">
-          <StackPanel Spacing="8">
+      <!-- O pedido que o servidor recusou: o motivo e o caminho para corrigir de um lado; os campos recusados do outro, em lista com rolagem propria. -->
+      <Border Name="PainelDoPedidoRecusado" Classes="cartao" Margin="24,8,24,0" Padding="16,10" IsVisible="{Binding EstaRecusado}">
+        <Grid ColumnDefinitions="*,*">
+          <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0">
             <TextBlock Classes="subtitulo" Text="O servidor recusou este pedido" />
-            <TextBlock Name="TextoDaRecusa" Classes="erro" FontSize="14" Text="{Binding TextoDaRecusa}" />
-            <ItemsControl Name="ListaDeLinhasDaRecusa" ItemsSource="{Binding LinhasDaRecusa}" IsVisible="{Binding TemLinhasDaRecusa}">
+            <TextBlock Name="TextoDaRecusa" Classes="erro" FontSize="14" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding TextoDaRecusa}" ToolTip.Tip="{Binding TextoDaRecusa}" />
+            <TextBlock Name="TextoDoPrecoDaRecusa" Text="{Binding TextoDoPrecoDaRecusa}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding TextoDoPrecoDaRecusa}" IsVisible="{Binding TemPrecoDaRecusa}" />
+            <TextBlock Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                       Text="Clique em Corrigir para voltar o pedido a rascunho, ajustar e fechar de novo. Ele continua sendo o mesmo pedido." />
+          </StackPanel>
+          <ScrollViewer Name="RolagemDasLinhasDaRecusa" Grid.Column="1" MaxHeight="84" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                        IsVisible="{Binding TemLinhasDaRecusa}">
+            <ItemsControl Name="ListaDeLinhasDaRecusa" ItemsSource="{Binding LinhasDaRecusa}" Margin="0,0,12,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
                   <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
@@ -118,446 +140,467 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Name="TextoDoPrecoDaRecusa" Text="{Binding TextoDoPrecoDaRecusa}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding TemPrecoDaRecusa}" />
-            <TextBlock Classes="secundario" TextWrapping="Wrap" Text="Clique em Corrigir para voltar o pedido a rascunho, ajustar e fechar de novo. Ele continua sendo o mesmo pedido." />
-          </StackPanel>
-        </Border>
-        <Border Name="AvisoDeOutraSituacao" Classes="faixa" IsVisible="{Binding EmOutraSituacao}">
-          <TextBlock Text="Este pedido não pode mais ser editado aqui." VerticalAlignment="Center" />
-        </Border>
-        <TextBlock Name="MensagemDeErroDoEditor" Classes="erro" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
+          </ScrollViewer>
+        </Grid>
+      </Border>
+      <Border Name="AvisoDeOutraSituacao" Classes="faixa" Padding="24,6" IsVisible="{Binding EmOutraSituacao}">
+        <TextBlock Text="Este pedido não pode mais ser editado aqui." VerticalAlignment="Center" />
+      </Border>
+      <TextBlock Name="MensagemDeErroDoEditor" Classes="erro" Margin="24,6,24,0" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
 
-        <!-- As quatro abas, como no pedido do OpusDom na web. Pedido fechado, enviando ou enviado: tudo somente leitura, em todas as abas. -->
-        <TabControl Name="AbasDoPedido" SelectedIndex="{Binding AbaSelecionada}">
+    </StackPanel>
 
-          <!-- Aba 1: cliente, condicoes, endereco, transporte, fiscal e volumes, frete e desconto. -->
-          <TabItem Name="AbaDoCabecalho" Header="{Binding TituloDaAbaCabecalho}">
-            <StackPanel Spacing="16" Margin="0,16,0,0">
+    <!-- As quatro abas, como no pedido do OpusDom na web. Pedido fechado, enviando ou enviado: tudo somente leitura, em todas as abas. -->
+    <TabControl Name="AbasDoPedido" Grid.Row="2" Classes="compacta" Margin="24,8,24,8" SelectedIndex="{Binding AbaSelecionada}">
 
-              <Border Classes="cartao" Padding="20" IsEnabled="{Binding Editavel}">
-                <StackPanel Spacing="16">
-                  <TextBlock Classes="subtitulo" Text="Cliente e condições" />
+      <!-- Aba 1: o cabecalho em sub-abas (cliente, condicoes, entrega, transporte, fiscal, frete e desconto), cada uma cabendo sem rolar. -->
+      <TabItem Name="AbaDoCabecalho" Header="{Binding TituloDaAbaCabecalho}">
+        <TabControl Name="SubAbasDoCabecalho" Classes="secundaria" Margin="0,6,0,0" SelectedIndex="{Binding SubAbaSelecionada}">
 
-                  <StackPanel Spacing="6">
-                    <!-- Como o ID do produto: só dígitos busca pelo id; CPF, CNPJ ou texto abre a pesquisa já com o que foi digitado. Enter e Tab conferem; F2 e a lupa abrem a pesquisa. -->
-                    <Grid ColumnDefinitions="Auto,*,Auto">
-                      <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock Classes="rotulo" Text="ID do cliente" />
-                        <StackPanel Orientation="Horizontal" Spacing="4">
-                          <TextBox Name="CampoIdDoCliente" Width="240" Text="{Binding IdDoClienteTexto}" PlaceholderText="ID, CPF, CNPJ ou nome" IsEnabled="{Binding PodeTrocarEmpresaECliente}"
-                                   KeyDown="AoApertarTeclaNoIdDoCliente" />
-                          <Button Name="BotaoPesquisarCliente" Command="{Binding PesquisarClienteDoCampoCommand}" IsEnabled="{Binding PodeTrocarEmpresaECliente}" IsTabStop="False"
-                                  ToolTip.Tip="Pesquisar cliente (F2)" AutomationProperties.Name="Pesquisar cliente">
-                            <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
-                          </Button>
-                        </StackPanel>
-                      </StackPanel>
-                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Bottom">
-                        <TextBlock Name="NomeDoClienteDoPedido" FontWeight="SemiBold" Text="{Binding ClienteNome}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Name="DetalheDoClienteDoPedido" Classes="secundario" FontSize="12" Text="{Binding ClienteDetalhe}" />
-                      </StackPanel>
-                      <Button Name="BotaoEscolherCliente" Grid.Column="2" VerticalAlignment="Bottom" Command="{Binding EscolherClienteCommand}" IsEnabled="{Binding PodeTrocarEmpresaECliente}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+          <!-- Cliente: o ID do cliente, a empresa, o vendedor e a regiao. -->
+          <TabItem Name="SubAbaDoCliente" Header="{Binding TituloDaSubAbaCliente}">
+            <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
+              <StackPanel Spacing="12">
+
+                <StackPanel Spacing="6">
+                  <!-- Como o ID do produto: só dígitos busca pelo id; CPF, CNPJ ou texto abre a pesquisa já com o que foi digitado. Enter e Tab conferem; F2 e a lupa abrem a pesquisa. -->
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                      <TextBlock Classes="rotulo" Text="ID do cliente" />
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBox Name="CampoIdDoCliente" Width="240" Text="{Binding IdDoClienteTexto}" PlaceholderText="ID, CPF, CNPJ ou nome" IsEnabled="{Binding PodeTrocarEmpresaECliente}"
+                                 KeyDown="AoApertarTeclaNoIdDoCliente" />
+                        <Button Name="BotaoPesquisarCliente" Command="{Binding PesquisarClienteDoCampoCommand}" IsEnabled="{Binding PodeTrocarEmpresaECliente}" IsTabStop="False"
+                                ToolTip.Tip="Pesquisar cliente (F2)" AutomationProperties.Name="Pesquisar cliente">
                           <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
-                          <TextBlock Text="Escolher cliente" VerticalAlignment="Center" />
-                        </StackPanel>
-                      </Button>
-                    </Grid>
-                    <TextBlock Name="MensagemDoClienteDoPedido" Classes="erro" Text="{Binding MensagemDoCliente}" IsVisible="{Binding TemMensagemDoCliente}" />
-                    <TextBlock Name="TextoDaTravaDeEmpresaECliente" Classes="secundario" FontSize="12" Text="{Binding TextoDaTravaDeEmpresaECliente}" IsVisible="{Binding TemTravaDeEmpresaECliente}" />
-                    <TextBlock Name="AvisoDoClienteNovoDoPedido" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding AvisoDoClienteNovo}" IsVisible="{Binding TemAvisoDoClienteNovo}" />
-                    <TextBlock Name="ErroDoClienteDoPedido" Classes="erro" Text="{Binding ErroDoCliente}" IsVisible="{Binding ErroDoCliente, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  </StackPanel>
-
-                  <WrapPanel Orientation="Horizontal">
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Empresa" />
-                      <ComboBox Name="SeletorDeEmpresaDoPedido" Width="240" PlaceholderText="Escolha a empresa" ItemsSource="{Binding Empresas}" SelectedItem="{Binding EmpresaSelecionada}"
-                                IsEnabled="{Binding PodeTrocarEmpresaECliente}" />
-                      <TextBlock Name="ErroDaEmpresaDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDaEmpresa}" IsVisible="{Binding ErroDaEmpresa, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Vendedor" />
-                      <TextBox Name="CampoVendedorDoPedido" Width="240" IsReadOnly="True" Text="{Binding VendedorTexto, Mode=OneWay}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Região" />
-                      <ComboBox Name="SeletorDeRegiaoDoPedido" Width="240" PlaceholderText="Escolha a região" ItemsSource="{Binding Regioes}" SelectedItem="{Binding RegiaoSelecionada}" />
-                      <TextBlock Name="ErroDaRegiaoDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDaRegiao}" IsVisible="{Binding ErroDaRegiao, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Tipo de cobrança" />
-                      <ComboBox Name="SeletorDeTipoDoPedido" Width="240" ItemsSource="{Binding TiposDeCobranca}" SelectedItem="{Binding TipoSelecionado}" />
-                      <TextBlock Name="ErroDoTipoDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDoTipo}" IsVisible="{Binding ErroDoTipo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Plano de pagamento" />
-                      <ComboBox Name="SeletorDePlanoDoPedido" Width="240" ItemsSource="{Binding Planos}" SelectedItem="{Binding PlanoSelecionado}" />
-                      <TextBlock Name="ErroDoPlanoDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDoPlano}" IsVisible="{Binding ErroDoPlano, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Data prevista" />
-                      <CalendarDatePicker Name="CampoDataPrevista" Width="200" SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" SelectedDate="{Binding DataPrevista}" />
-                      <TextBlock Name="ErroDaDataDoPedido" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroDaData}" IsVisible="{Binding ErroDaData, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Tipo do pedido" />
-                      <ToggleSwitch Name="InterruptorDeOrcamento" IsChecked="{Binding Orcamento}" OnContent="Orçamento" OffContent="Pedido de venda" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Nota fiscal" />
-                      <ToggleSwitch Name="InterruptorGerarNfe" IsChecked="True" IsEnabled="False" OnContent="Gerar NF-e: Sim" OffContent="Gerar NF-e: Sim" />
-                    </StackPanel>
-                  </WrapPanel>
-
-                  <TextBlock Name="TextoDeApoioDasAbas" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding TextoDeApoioDasAbas}" IsVisible="{Binding TemApoioDasAbas}" />
-
-                  <!-- A prévia das parcelas do plano sobre o total estimado: só estimativa, o servidor define datas e valores ao enviar. -->
-                  <Border Name="PainelDasParcelas" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,12,0,0" IsVisible="{Binding MostrarParcelas}">
-                    <StackPanel Spacing="4">
-                      <TextBlock Name="TituloDasParcelas" Classes="rotulo" Text="{Binding TituloDasParcelas}" />
-                      <ItemsControl Name="ListaDasParcelas" ItemsSource="{Binding LinhasDasParcelas}" IsVisible="{Binding ParcelasComData}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="x:String">
-                            <TextBlock Text="{Binding}" FontFamily="Consolas, Menlo, monospace" />
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <TextBlock Name="ResumoDasParcelas" Text="{Binding ResumoDasParcelas}" IsVisible="{Binding !ParcelasComData}" />
-                      <TextBlock Name="TextoDeApoioDasParcelas" Classes="secundario" FontSize="12" Text="{Binding TextoDeApoioDasParcelas}" />
-                    </StackPanel>
-                  </Border>
-                </StackPanel>
-              </Border>
-
-              <!-- Endereço: sem endereço, retirada em uma empresa ou entrega em um endereço do cliente. -->
-              <Border Classes="cartao" Padding="20" IsEnabled="{Binding Editavel}">
-                <StackPanel Spacing="12">
-                  <TextBlock Classes="subtitulo" Text="Endereço" />
-                  <StackPanel Orientation="Horizontal" Spacing="24">
-                    <RadioButton Name="OpcaoSemEndereco" GroupName="ModoDoEnderecoDoPedido" Content="Sem endereço" IsChecked="{Binding EnderecoSemEndereco}" />
-                    <RadioButton Name="OpcaoRetiradaEmEmpresa" GroupName="ModoDoEnderecoDoPedido" Content="Retirada em empresa" IsChecked="{Binding EnderecoRetirada}" />
-                    <RadioButton Name="OpcaoEntregaAoCliente" GroupName="ModoDoEnderecoDoPedido" Content="Entrega ao cliente" IsChecked="{Binding EnderecoEntrega}" IsEnabled="{Binding PodeEscolherEntrega}" />
-                  </StackPanel>
-                  <StackPanel IsVisible="{Binding EnderecoRetirada}">
-                    <TextBlock Classes="rotulo" Text="Empresa de retirada" />
-                    <ComboBox Name="SeletorDeRetiradaDoPedido" Width="360" PlaceholderText="Escolha a empresa" ItemsSource="{Binding EmpresasDeRetirada}" SelectedItem="{Binding RetiradaSelecionada}" />
-                    <TextBlock Name="ErroDaRetiradaDoPedido" Classes="erro" FontSize="12" MaxWidth="360" Text="{Binding ErroDaRetirada}" IsVisible="{Binding ErroDaRetirada, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  </StackPanel>
-                  <StackPanel IsVisible="{Binding EnderecoEntrega}">
-                    <TextBlock Classes="rotulo" Text="Endereço de entrega" />
-                    <ComboBox Name="SeletorDeEnderecoDoPedido" Width="480" ItemsSource="{Binding Enderecos}" SelectedItem="{Binding EnderecoSelecionado}" />
-                  </StackPanel>
-                  <TextBlock Name="ErroDoEnderecoDoPedido" Classes="erro" FontSize="12" Text="{Binding ErroDoEndereco}" IsVisible="{Binding ErroDoEndereco, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
-              </Border>
-
-              <!-- Transporte: transportadora (só clientes marcados como transportadora), modalidade do frete e presença do comprador. -->
-              <Border Classes="cartao" Padding="20" IsEnabled="{Binding Editavel}">
-                <StackPanel Spacing="12">
-                  <TextBlock Classes="subtitulo" Text="Transporte" />
-                  <StackPanel Spacing="6">
-                    <TextBlock Classes="rotulo" Text="Transportadora" />
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                      <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Name="NomeDaTransportadoraDoPedido" FontWeight="SemiBold" Text="{Binding TransportadoraNome}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Name="DetalheDaTransportadoraDoPedido" Classes="secundario" FontSize="12" Text="{Binding TransportadoraDetalhe}" />
+                        </Button>
                       </StackPanel>
-                      <Button Name="BotaoEscolherTransportadora" Grid.Column="1" Margin="0,0,8,0" Command="{Binding EscolherTransportadoraCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
-                          <TextBlock Text="Escolher transportadora" VerticalAlignment="Center" />
-                        </StackPanel>
-                      </Button>
-                      <Button Name="BotaoRemoverTransportadora" Grid.Column="2" Command="{Binding LimparTransportadoraCommand}" IsVisible="{Binding TemTransportadora}">
-                        <TextBlock Text="Remover" VerticalAlignment="Center" />
-                      </Button>
-                    </Grid>
-                    <TextBlock Name="ErroDaTransportadoraDoPedido" Classes="erro" Text="{Binding ErroDaTransportadora}" IsVisible="{Binding ErroDaTransportadora, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  </StackPanel>
-                  <WrapPanel Orientation="Horizontal">
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Modalidade do frete" />
-                      <ComboBox Name="SeletorDeModalidadeDoFrete" Width="360" ItemsSource="{x:Static pd:EditorDoPedidoViewModel.ModalidadesDeFrete}" SelectedItem="{Binding ModalidadeSelecionada}" />
-                      <TextBlock Name="ErroDaModalidadeDoPedido" Classes="erro" FontSize="12" MaxWidth="360" Text="{Binding ErroDaModalidade}" IsVisible="{Binding ErroDaModalidade, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Presença do comprador" />
-                      <ComboBox Name="SeletorDePresencaDoComprador" Width="280" ItemsSource="{x:Static pd:EditorDoPedidoViewModel.PresencasDoComprador}" SelectedItem="{Binding PresencaSelecionada}" />
-                      <TextBlock Name="ErroDaPresencaDoPedido" Classes="erro" FontSize="12" MaxWidth="280" Text="{Binding ErroDaPresenca}" IsVisible="{Binding ErroDaPresenca, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Bottom">
+                      <TextBlock Name="NomeDoClienteDoPedido" FontWeight="SemiBold" Text="{Binding ClienteNome}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="DetalheDoClienteDoPedido" Classes="secundario" FontSize="12" Text="{Binding ClienteDetalhe}" />
                     </StackPanel>
-                  </WrapPanel>
+                    <Button Name="BotaoEscolherCliente" Grid.Column="2" VerticalAlignment="Bottom" Command="{Binding EscolherClienteCommand}" IsEnabled="{Binding PodeTrocarEmpresaECliente}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                        <TextBlock Text="Escolher cliente" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                  <TextBlock Name="MensagemDoClienteDoPedido" Classes="erro" Text="{Binding MensagemDoCliente}" IsVisible="{Binding TemMensagemDoCliente}" />
+                  <TextBlock Name="TextoDaTravaDeEmpresaECliente" Classes="secundario" FontSize="12" Text="{Binding TextoDaTravaDeEmpresaECliente}" IsVisible="{Binding TemTravaDeEmpresaECliente}" />
+                  <TextBlock Name="AvisoDoClienteNovoDoPedido" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding AvisoDoClienteNovo}" IsVisible="{Binding TemAvisoDoClienteNovo}" />
+                  <TextBlock Name="ErroDoClienteDoPedido" Classes="erro" Text="{Binding ErroDoCliente}" IsVisible="{Binding ErroDoCliente, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
-              </Border>
 
-              <!-- Fiscal e volumes. -->
-              <Border Classes="cartao" Padding="20" IsEnabled="{Binding Editavel}">
-                <StackPanel Spacing="12">
-                  <TextBlock Classes="subtitulo" Text="Fiscal e volumes" />
-                  <StackPanel>
+                <WrapPanel Orientation="Horizontal">
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Empresa" />
+                    <ComboBox Name="SeletorDeEmpresaDoPedido" Width="220" PlaceholderText="Escolha a empresa" ItemsSource="{Binding Empresas}" SelectedItem="{Binding EmpresaSelecionada}"
+                              IsEnabled="{Binding PodeTrocarEmpresaECliente}" />
+                    <TextBlock Name="ErroDaEmpresaDoPedido" Classes="erro" FontSize="12" MaxWidth="220" Text="{Binding ErroDaEmpresa}" IsVisible="{Binding ErroDaEmpresa, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Vendedor" />
+                    <TextBox Name="CampoVendedorDoPedido" Width="220" IsReadOnly="True" Text="{Binding VendedorTexto, Mode=OneWay}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Região" />
+                    <ComboBox Name="SeletorDeRegiaoDoPedido" Width="220" PlaceholderText="Escolha a região" ItemsSource="{Binding Regioes}" SelectedItem="{Binding RegiaoSelecionada}" />
+                    <TextBlock Name="ErroDaRegiaoDoPedido" Classes="erro" FontSize="12" MaxWidth="220" Text="{Binding ErroDaRegiao}" IsVisible="{Binding ErroDaRegiao, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <TextBlock Name="TextoDeApoioDasAbas" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding TextoDeApoioDasAbas}" IsVisible="{Binding TemApoioDasAbas}" />
+              </StackPanel>
+            </Border>
+          </TabItem>
+
+          <!-- Condicoes: cobranca, plano, data prevista, tipo do pedido e a previa das parcelas (a lista de parcelas rola sozinha). -->
+          <TabItem Name="SubAbaDasCondicoes" Header="{Binding TituloDaSubAbaCondicoes}">
+            <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
+              <Grid RowDefinitions="Auto,*">
+                <WrapPanel Grid.Row="0" Orientation="Horizontal">
+                  <StackPanel Margin="0,0,16,8">
+                    <TextBlock Classes="rotulo" Text="Tipo de cobrança" />
+                    <ComboBox Name="SeletorDeTipoDoPedido" Width="240" ItemsSource="{Binding TiposDeCobranca}" SelectedItem="{Binding TipoSelecionado}" />
+                    <TextBlock Name="ErroDoTipoDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDoTipo}" IsVisible="{Binding ErroDoTipo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,8">
+                    <TextBlock Classes="rotulo" Text="Plano de pagamento" />
+                    <ComboBox Name="SeletorDePlanoDoPedido" Width="240" ItemsSource="{Binding Planos}" SelectedItem="{Binding PlanoSelecionado}" />
+                    <TextBlock Name="ErroDoPlanoDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDoPlano}" IsVisible="{Binding ErroDoPlano, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,8">
+                    <TextBlock Classes="rotulo" Text="Data prevista" />
+                    <CalendarDatePicker Name="CampoDataPrevista" Width="200" SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" SelectedDate="{Binding DataPrevista}" />
+                    <TextBlock Name="ErroDaDataDoPedido" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroDaData}" IsVisible="{Binding ErroDaData, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,8">
+                    <TextBlock Classes="rotulo" Text="Tipo do pedido" />
+                    <ToggleSwitch Name="InterruptorDeOrcamento" IsChecked="{Binding Orcamento}" OnContent="Orçamento" OffContent="Pedido de venda" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,8">
+                    <TextBlock Classes="rotulo" Text="Nota fiscal" />
+                    <ToggleSwitch Name="InterruptorGerarNfe" IsChecked="True" IsEnabled="False" OnContent="Gerar NF-e: Sim" OffContent="Gerar NF-e: Sim" />
+                  </StackPanel>
+                </WrapPanel>
+
+                <!-- A prévia das parcelas do plano sobre o total estimado: só estimativa, o servidor define datas e valores ao enviar. -->
+                <Border Name="PainelDasParcelas" Grid.Row="1" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,8,0,0" IsVisible="{Binding MostrarParcelas}">
+                  <Grid RowDefinitions="Auto,*">
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12">
+                      <TextBlock Name="TituloDasParcelas" Classes="rotulo" Margin="0" Text="{Binding TituloDasParcelas}" />
+                      <TextBlock Name="TextoDeApoioDasParcelas" Classes="secundario" FontSize="12" VerticalAlignment="Top" Text="{Binding TextoDeApoioDasParcelas}" />
+                    </StackPanel>
+                    <ScrollViewer Name="RolagemDasParcelas" Grid.Row="1" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                      <StackPanel>
+                        <ItemsControl Name="ListaDasParcelas" ItemsSource="{Binding LinhasDasParcelas}" IsVisible="{Binding ParcelasComData}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" FontFamily="Consolas, Menlo, monospace" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Name="ResumoDasParcelas" Text="{Binding ResumoDasParcelas}" IsVisible="{Binding !ParcelasComData}" />
+                      </StackPanel>
+                    </ScrollViewer>
+                  </Grid>
+                </Border>
+              </Grid>
+            </Border>
+          </TabItem>
+
+          <!-- Entrega: sem endereço, retirada em uma empresa ou entrega em um endereço do cliente. -->
+          <TabItem Name="SubAbaDaEntrega" Header="{Binding TituloDaSubAbaEntrega}">
+            <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
+              <StackPanel Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="24">
+                  <RadioButton Name="OpcaoSemEndereco" GroupName="ModoDoEnderecoDoPedido" Content="Sem endereço" IsChecked="{Binding EnderecoSemEndereco}" />
+                  <RadioButton Name="OpcaoRetiradaEmEmpresa" GroupName="ModoDoEnderecoDoPedido" Content="Retirada em empresa" IsChecked="{Binding EnderecoRetirada}" />
+                  <RadioButton Name="OpcaoEntregaAoCliente" GroupName="ModoDoEnderecoDoPedido" Content="Entrega ao cliente" IsChecked="{Binding EnderecoEntrega}" IsEnabled="{Binding PodeEscolherEntrega}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding EnderecoRetirada}">
+                  <TextBlock Classes="rotulo" Text="Empresa de retirada" />
+                  <ComboBox Name="SeletorDeRetiradaDoPedido" Width="360" PlaceholderText="Escolha a empresa" ItemsSource="{Binding EmpresasDeRetirada}" SelectedItem="{Binding RetiradaSelecionada}" />
+                  <TextBlock Name="ErroDaRetiradaDoPedido" Classes="erro" FontSize="12" MaxWidth="360" Text="{Binding ErroDaRetirada}" IsVisible="{Binding ErroDaRetirada, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <StackPanel IsVisible="{Binding EnderecoEntrega}">
+                  <TextBlock Classes="rotulo" Text="Endereço de entrega" />
+                  <ComboBox Name="SeletorDeEnderecoDoPedido" Width="480" ItemsSource="{Binding Enderecos}" SelectedItem="{Binding EnderecoSelecionado}" />
+                </StackPanel>
+                <TextBlock Name="ErroDoEnderecoDoPedido" Classes="erro" FontSize="12" Text="{Binding ErroDoEndereco}" IsVisible="{Binding ErroDoEndereco, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Border>
+          </TabItem>
+
+          <!-- Transporte: transportadora (só clientes marcados como transportadora), modalidade do frete e presença do comprador. -->
+          <TabItem Name="SubAbaDoTransporte" Header="{Binding TituloDaSubAbaTransporte}">
+            <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="rotulo" Text="Transportadora" />
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Name="NomeDaTransportadoraDoPedido" FontWeight="SemiBold" Text="{Binding TransportadoraNome}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Name="DetalheDaTransportadoraDoPedido" Classes="secundario" FontSize="12" Text="{Binding TransportadoraDetalhe}" />
+                    </StackPanel>
+                    <Button Name="BotaoEscolherTransportadora" Grid.Column="1" Margin="0,0,8,0" Command="{Binding EscolherTransportadoraCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                        <TextBlock Text="Escolher transportadora" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                    <Button Name="BotaoRemoverTransportadora" Grid.Column="2" Command="{Binding LimparTransportadoraCommand}" IsVisible="{Binding TemTransportadora}">
+                      <TextBlock Text="Remover" VerticalAlignment="Center" />
+                    </Button>
+                  </Grid>
+                  <TextBlock Name="ErroDaTransportadoraDoPedido" Classes="erro" Text="{Binding ErroDaTransportadora}" IsVisible="{Binding ErroDaTransportadora, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <WrapPanel Orientation="Horizontal">
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Modalidade do frete" />
+                    <ComboBox Name="SeletorDeModalidadeDoFrete" Width="360" ItemsSource="{x:Static pd:EditorDoPedidoViewModel.ModalidadesDeFrete}" SelectedItem="{Binding ModalidadeSelecionada}" />
+                    <TextBlock Name="ErroDaModalidadeDoPedido" Classes="erro" FontSize="12" MaxWidth="360" Text="{Binding ErroDaModalidade}" IsVisible="{Binding ErroDaModalidade, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Presença do comprador" />
+                    <ComboBox Name="SeletorDePresencaDoComprador" Width="280" ItemsSource="{x:Static pd:EditorDoPedidoViewModel.PresencasDoComprador}" SelectedItem="{Binding PresencaSelecionada}" />
+                    <TextBlock Name="ErroDaPresencaDoPedido" Classes="erro" FontSize="12" MaxWidth="280" Text="{Binding ErroDaPresenca}" IsVisible="{Binding ErroDaPresenca, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </TabItem>
+
+          <!-- Fiscal e volumes. -->
+          <TabItem Name="SubAbaDoFiscal" Header="{Binding TituloDaSubAbaFiscal}">
+            <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="0">
                     <TextBlock Classes="rotulo" Text="Natureza da operação" />
                     <TextBox Name="CampoNaturezaDaOperacao" Text="{Binding NaturezaTexto}" MaxLength="255" PlaceholderText="Opcional" />
                     <TextBlock Name="TextoDeApoioDaNatureza" Classes="secundario" FontSize="12" Text="{Binding TextoDeApoioDaNatureza}" />
                     <TextBlock Name="ErroDaNaturezaDoPedido" Classes="erro" FontSize="12" Text="{Binding ErroDaNatureza}" IsVisible="{Binding ErroDaNatureza, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
-                  <StackPanel Name="PainelDoCpfCnpjDoConsumidor" IsVisible="{Binding MostrarCpfCnpjConsumidor}">
+                  <StackPanel Name="PainelDoCpfCnpjDoConsumidor" Grid.Column="1" Margin="16,0,0,0" IsVisible="{Binding MostrarCpfCnpjConsumidor}">
                     <TextBlock Classes="rotulo" Text="CPF ou CNPJ do consumidor" />
                     <TextBox Name="CampoCpfCnpjDoConsumidor" Width="260" HorizontalAlignment="Left" Text="{Binding CpfCnpjConsumidorTexto}" MaxLength="18" PlaceholderText="Opcional" LostFocus="AoPerderOFocoDoDocumento" />
-                    <TextBlock Name="ErroDoCpfCnpjDoConsumidor" Classes="erro" FontSize="12" Text="{Binding ErroDoCpfCnpj}" IsVisible="{Binding ErroDoCpfCnpj, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Name="ErroDoCpfCnpjDoConsumidor" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroDoCpfCnpj}" IsVisible="{Binding ErroDoCpfCnpj, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
-                  <WrapPanel Orientation="Horizontal">
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Espécie" />
-                      <TextBox Name="CampoEspecieDosVolumes" Width="240" Text="{Binding EspecieTexto}" MaxLength="60" PlaceholderText="Caixas, fardos..." />
-                      <TextBlock Name="ErroDaEspecieDoPedido" Classes="erro" FontSize="12" MaxWidth="240" Text="{Binding ErroDaEspecie}" IsVisible="{Binding ErroDaEspecie, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Volume" />
-                      <TextBox Name="CampoVolumeDoPedido" Width="140" HorizontalContentAlignment="Right" Text="{Binding VolumeTexto}" PlaceholderText="0" />
-                      <TextBlock Name="ErroDoVolumeDoPedido" Classes="erro" FontSize="12" MaxWidth="180" Text="{Binding ErroDoVolume}" IsVisible="{Binding ErroDoVolume, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Peso bruto (kg)" />
-                      <TextBox Name="CampoPesoBrutoDoPedido" Width="160" HorizontalContentAlignment="Right" Text="{Binding PesoBrutoTexto}" PlaceholderText="0,000" />
-                      <TextBlock Name="ErroDoPesoBrutoDoPedido" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroDoPesoBruto}" IsVisible="{Binding ErroDoPesoBruto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,16,12">
-                      <TextBlock Classes="rotulo" Text="Peso líquido (kg)" />
-                      <TextBox Name="CampoPesoLiquidoDoPedido" Width="160" HorizontalContentAlignment="Right" Text="{Binding PesoLiquidoTexto}" PlaceholderText="0,000" />
-                      <TextBlock Name="ErroDoPesoLiquidoDoPedido" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroDoPesoLiquido}" IsVisible="{Binding ErroDoPesoLiquido, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                  </WrapPanel>
-                </StackPanel>
-              </Border>
-
-              <!-- Frete e desconto do pedido. -->
-              <Border Classes="cartao" Padding="20" IsEnabled="{Binding Editavel}">
-                <StackPanel Spacing="12">
-                  <TextBlock Classes="subtitulo" Text="Frete e desconto" />
-                  <WrapPanel Orientation="Horizontal">
-                    <StackPanel Margin="0,0,24,8">
-                      <TextBlock Classes="rotulo" Text="Frete (R$)" />
-                      <TextBox Name="CampoFrete" Width="150" HorizontalContentAlignment="Right" PlaceholderText="0,00" Text="{Binding FreteTexto}" />
-                      <TextBlock Name="ErroDoFreteDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoFrete}" IsVisible="{Binding ErroDoFrete, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                    <StackPanel Margin="0,0,24,8">
-                      <TextBlock Classes="rotulo" Text="Desconto do pedido (R$)" />
-                      <TextBox Name="CampoDescontoDoPedido" Width="150" HorizontalContentAlignment="Right" PlaceholderText="0,00" Text="{Binding DescontoTexto}" />
-                      <TextBlock Name="ErroDoDescontoDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoDesconto}" IsVisible="{Binding ErroDoDesconto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                  </WrapPanel>
-                </StackPanel>
-              </Border>
-            </StackPanel>
+                </Grid>
+                <WrapPanel Orientation="Horizontal">
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Espécie" />
+                    <TextBox Name="CampoEspecieDosVolumes" Width="200" Text="{Binding EspecieTexto}" MaxLength="60" PlaceholderText="Caixas, fardos..." />
+                    <TextBlock Name="ErroDaEspecieDoPedido" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroDaEspecie}" IsVisible="{Binding ErroDaEspecie, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Volume" />
+                    <TextBox Name="CampoVolumeDoPedido" Width="120" HorizontalContentAlignment="Right" Text="{Binding VolumeTexto}" PlaceholderText="0" />
+                    <TextBlock Name="ErroDoVolumeDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoVolume}" IsVisible="{Binding ErroDoVolume, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Peso bruto (kg)" />
+                    <TextBox Name="CampoPesoBrutoDoPedido" Width="150" HorizontalContentAlignment="Right" Text="{Binding PesoBrutoTexto}" PlaceholderText="0,000" />
+                    <TextBlock Name="ErroDoPesoBrutoDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoPesoBruto}" IsVisible="{Binding ErroDoPesoBruto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,16,0">
+                    <TextBlock Classes="rotulo" Text="Peso líquido (kg)" />
+                    <TextBox Name="CampoPesoLiquidoDoPedido" Width="150" HorizontalContentAlignment="Right" Text="{Binding PesoLiquidoTexto}" PlaceholderText="0,000" />
+                    <TextBlock Name="ErroDoPesoLiquidoDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoPesoLiquido}" IsVisible="{Binding ErroDoPesoLiquido, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </StackPanel>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
           </TabItem>
 
-          <!-- Aba 2: itens do pedido e totais. Só abre com a empresa e o cliente escolhidos. -->
-          <TabItem Name="AbaDosItens" Header="{Binding TituloDaAbaItens}" IsEnabled="{Binding ItensHabilitada}">
-            <StackPanel Spacing="16" Margin="0,16,0,0">
-              <Border Classes="cartao" Padding="20">
-                <StackPanel Spacing="12">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="subtitulo" Text="Itens" VerticalAlignment="Center" />
-                    <TextBlock Name="QuantidadeDeItensDoPedido" Grid.Column="1" Classes="secundario" VerticalAlignment="Center" Text="{Binding QuantidadeDeItensTexto}" />
-                  </Grid>
-
-                  <!--
-                    A linha de entrada de item: digite o ID do produto (so numeros busca pelo id; texto abre a pesquisa de produto), a quantidade, o valor unitario
-                    e o desconto. Enter no ID ou Tab confere o produto; F2 e a lupa abrem a pesquisa; Enter no ultimo campo ou "Adicionar" lanca o item.
-                  -->
-                  <Border Name="LinhaDeEntradaDeItem" Classes="cartao" Padding="12" IsEnabled="{Binding Editavel}" KeyDown="AoApertarTeclaNaEntrada">
-                    <StackPanel Spacing="6">
-                      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*">
-                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                          <TextBlock Classes="rotulo" Text="ID do produto" />
-                          <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBox Name="CampoIdDoProduto" Width="170" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome do produto" KeyDown="AoApertarTeclaNoIdDoProduto" />
-                            <Button Name="BotaoPesquisarProduto" Command="{Binding PesquisarProdutoCommand}" IsTabStop="False" ToolTip.Tip="Pesquisar produto (F2)"
-                                    AutomationProperties.Name="Pesquisar produto">
-                              <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
-                            </Button>
-                          </StackPanel>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                          <TextBlock Classes="rotulo" Text="Quantidade" />
-                          <TextBox Name="CampoQuantidadeDaEntrada" Width="110" HorizontalContentAlignment="Right" Text="{Binding QuantidadeDaEntradaTexto}" PlaceholderText="1" KeyDown="AoApertarTeclaNaQuantidadeDaEntrada" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Margin="0,0,12,0">
-                          <TextBlock Classes="rotulo" Text="Valor unitário (R$)" />
-                          <TextBox Name="CampoPrecoDaEntrada" Width="140" HorizontalContentAlignment="Right" Text="{Binding PrecoDaEntradaTexto}" PlaceholderText="Preço da tabela" KeyDown="AoApertarTeclaNoPrecoDaEntrada" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="3" Margin="0,0,12,0">
-                          <TextBlock Classes="rotulo" Text="Desconto (R$)" />
-                          <TextBox Name="CampoDescontoDaEntrada" Width="120" HorizontalContentAlignment="Right" Text="{Binding DescontoDaEntradaTexto}" PlaceholderText="0,00" KeyDown="AoApertarTeclaNoDescontoDaEntrada" />
-                        </StackPanel>
-                        <Button Name="BotaoAdicionarItem" Grid.Column="4" Classes="principal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Command="{Binding AdicionarItemDaEntradaCommand}">
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Path Classes="icone" Data="{StaticResource Icone.Adicionar}" />
-                            <TextBlock Text="Adicionar" VerticalAlignment="Center" />
-                          </StackPanel>
-                        </Button>
-                      </Grid>
-                      <TextBlock Name="TextoDoProdutoDaEntrada" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding TextoDoProdutoDaEntrada}" IsVisible="{Binding TemProdutoDaEntrada}" />
-                      <TextBlock Name="MensagemDaEntradaDeItem" Classes="erro" Text="{Binding MensagemDaEntrada}" IsVisible="{Binding TemMensagemDaEntrada}" />
-                    </StackPanel>
-                  </Border>
-
-                  <TextBlock Name="MensagemDosItensDoPedido" Classes="erro" Text="{Binding MensagemDosItens}" IsVisible="{Binding TemMensagemDosItens}" />
-                  <TextBlock Name="TextoSemItensNoPedido" Classes="secundario" Text="Nenhum item ainda. Digite o ID do produto acima (ou tecle F2 para pesquisar) e clique em Adicionar." IsVisible="{Binding SemItens}" />
-
-                  <!-- Cabecalho da tabela (so aparece com itens). -->
-                  <Grid ColumnDefinitions="32,*,110,170,120,130,40" IsVisible="{Binding !SemItens}" Margin="0,4,0,0">
-                    <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
-                    <TextBlock Grid.Column="1" Classes="rotulo" Text="Produto e descrição" />
-                    <TextBlock Grid.Column="2" Classes="rotulo" Text="Quantidade" />
-                    <TextBlock Grid.Column="3" Classes="rotulo" Text="Preço unitário (R$)" />
-                    <TextBlock Grid.Column="4" Classes="rotulo" Text="Desconto (R$)" />
-                    <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Total do item" />
-                  </Grid>
-
-                  <ItemsControl Name="TabelaDeItensDoPedido" ItemsSource="{Binding Itens}" IsEnabled="{Binding Editavel}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
-                        <Border Classes="linha-de-tabela">
-                          <StackPanel Spacing="4">
-                            <Grid ColumnDefinitions="32,*,110,170,120,130,40">
-                              <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Margin="0,10,0,0" Text="{Binding Numero}" />
-                              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Top" Margin="0,0,12,0">
-                                <TextBox Name="CampoDescricaoDoItem" Text="{Binding DescricaoTexto}" MaxLength="120" />
-                                <TextBlock Classes="secundario" FontSize="12" Text="{Binding UnidadeTexto}" />
-                              </StackPanel>
-                              <TextBox Name="CampoQuantidade" Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Top" HorizontalContentAlignment="Right" Text="{Binding QuantidadeTexto}"
-                                       Classes.invalido="{Binding QuantidadeComErro}" />
-                              <StackPanel Grid.Column="3" Spacing="2" Margin="0,0,10,0">
-                                <TextBox Name="CampoPreco" HorizontalContentAlignment="Right" Text="{Binding PrecoTexto}" Classes.invalido="{Binding PrecoComErro}" />
-                                <TextBlock Name="TextoDoMinimo" Classes="secundario" FontSize="12" HorizontalAlignment="Right" Text="{Binding MinimoTexto}" />
-                              </StackPanel>
-                              <TextBox Name="CampoDescontoDoItem" Grid.Column="4" Margin="0,0,10,0" VerticalAlignment="Top" HorizontalContentAlignment="Right" Text="{Binding DescontoTexto}"
-                                       Classes.invalido="{Binding DescontoComErro}" />
-                              <TextBlock Name="TextoDoTotalDoItem" Grid.Column="5" VerticalAlignment="Top" Margin="0,10,0,0" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
-                              <Button Name="BotaoRemoverItem" Grid.Column="6" Classes="link" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}">
-                                <Path Classes="icone" Data="{StaticResource Icone.Excluir}" />
-                              </Button>
-                            </Grid>
-                            <TextBlock Name="TextoDoErroDoItem" Classes="erro" FontSize="12" Margin="32,0,0,0" Text="{Binding TextoDoErro}" IsVisible="{Binding TemErro}" />
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
+          <!-- Frete e desconto do pedido. -->
+          <TabItem Name="SubAbaDoFreteEDesconto" Header="{Binding TituloDaSubAbaFreteEDesconto}">
+            <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
+              <WrapPanel Orientation="Horizontal">
+                <StackPanel Margin="0,0,24,0">
+                  <TextBlock Classes="rotulo" Text="Frete (R$)" />
+                  <TextBox Name="CampoFrete" Width="150" HorizontalContentAlignment="Right" PlaceholderText="0,00" Text="{Binding FreteTexto}" />
+                  <TextBlock Name="ErroDoFreteDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoFrete}" IsVisible="{Binding ErroDoFrete, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
-              </Border>
-
-              <!-- Totais estimados (o frete e o desconto do pedido ficam no Cabecalho). -->
-              <Border Classes="cartao" Padding="20">
-                <StackPanel Spacing="12">
-                  <TextBlock Classes="subtitulo" Text="Totais" />
-                  <StackPanel Margin="0,0,24,8" MinWidth="160" HorizontalAlignment="Left">
-                    <TextBlock Classes="rotulo" Text="Subtotal" />
-                    <TextBlock Name="SubtotalDoPedido" FontSize="16" Text="{Binding SubtotalTexto}" />
-                  </StackPanel>
-                  <Border BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
-                    <StackPanel Spacing="2" HorizontalAlignment="Right">
-                      <TextBlock Classes="rotulo" HorizontalAlignment="Right" Text="Total estimado" />
-                      <TextBlock Name="TotalEstimadoDoPedido" Classes="titulo" HorizontalAlignment="Right" Text="{Binding TotalTexto}" />
-                      <TextBlock Name="TextoDeApoioDoTotal" Classes="secundario" FontSize="12" HorizontalAlignment="Right" Text="{Binding TextoDeApoioDoTotal}" />
-                    </StackPanel>
-                  </Border>
+                <StackPanel Margin="0,0,24,0">
+                  <TextBlock Classes="rotulo" Text="Desconto do pedido (R$)" />
+                  <TextBox Name="CampoDescontoDoPedido" Width="150" HorizontalContentAlignment="Right" PlaceholderText="0,00" Text="{Binding DescontoTexto}" />
+                  <TextBlock Name="ErroDoDescontoDoPedido" Classes="erro" FontSize="12" MaxWidth="150" Text="{Binding ErroDoDesconto}" IsVisible="{Binding ErroDoDesconto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
-              </Border>
-            </StackPanel>
-          </TabItem>
-
-          <!-- Aba 3: busca de produtos com o preço da tabela. Só abre com a empresa escolhida. -->
-          <TabItem Name="AbaDoProduto" Header="{Binding TituloDaAbaProduto}" IsEnabled="{Binding ProdutoHabilitada}">
-            <StackPanel Spacing="16" Margin="0,16,0,0">
-              <Border Classes="cartao" Padding="20">
-                <StackPanel Spacing="12">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Classes="subtitulo" Text="Produto" VerticalAlignment="Center" />
-                    <TextBlock Name="TextoDeAdicionado" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding TextoDeAdicionado}" IsVisible="{Binding MostrarAdicionado}" />
-                  </Grid>
-                  <TextBox Name="CampoDeBuscaDaAbaProduto" Text="{Binding TextoDaBuscaDaAbaProduto}" PlaceholderText="Buscar por nome, SKU ou código de barras" />
-                  <TextBlock Name="TextoDeApoioDaAbaProduto" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding TextoDeApoioDaAbaProduto}" />
-                  <TextBlock Name="MensagemDosItensDaAbaProduto" Classes="erro" Text="{Binding MensagemDosItens}" IsVisible="{Binding TemMensagemDosItens}" />
-                  <Grid ColumnDefinitions="70,*,160,60,120" Margin="12,4,12,0">
-                    <TextBlock Grid.Column="0" Classes="rotulo" Text="ID" />
-                    <TextBlock Grid.Column="1" Classes="rotulo" Text="Nome" />
-                    <TextBlock Grid.Column="2" Classes="rotulo" Text="SKU" />
-                    <TextBlock Grid.Column="3" Classes="rotulo" Text="UN" />
-                    <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Preço (R$)" />
-                  </Grid>
-                  <ListBox Name="ListaDeProdutosDaAba" MaxHeight="420" ItemsSource="{Binding ProdutosDaAba}" SelectedItem="{Binding ProdutoDaAbaSelecionado}"
-                           DoubleTapped="AoDarDuploCliqueNoProduto" KeyDown="AoApertarTeclaNaListaDeProdutos">
-                    <ListBox.ItemTemplate>
-                      <DataTemplate x:DataType="pd:LinhaDoProdutoDaAba">
-                        <Grid ColumnDefinitions="70,*,160,60,120">
-                          <TextBlock Grid.Column="0" Classes="secundario" Text="{Binding Id}" />
-                          <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-                          <TextBlock Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="3" Classes="secundario" Text="{Binding Unidade}" />
-                          <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding PrecoTexto}" />
-                        </Grid>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
-                  <TextBlock Classes="secundario" FontSize="12" Text="Dê um duplo clique, ou tecle Enter, para incluir 1 unidade no pedido." />
-                </StackPanel>
-              </Border>
-            </StackPanel>
-          </TabItem>
-
-          <!-- Aba 4: observação interna e informações complementares da NF-e. -->
-          <TabItem Name="AbaDasObservacoes" Header="{Binding TituloDaAbaObservacoes}">
-            <StackPanel Spacing="16" Margin="0,16,0,0">
-              <Border Classes="cartao" Padding="20" IsEnabled="{Binding Editavel}">
-                <StackPanel Spacing="16">
-                  <StackPanel>
-                    <TextBlock Classes="rotulo" Text="Observação interna" />
-                    <TextBox Name="CampoObservacao" Text="{Binding ObservacaoTexto}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxLength="1000"
-                             PlaceholderText="Observação do pedido (opcional)" />
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock Classes="rotulo" Text="Informações complementares da NF-e" />
-                    <TextBox Name="CampoInfoAdicionais" Text="{Binding InfoAdicionaisTexto}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="120" MaxLength="2000"
-                             PlaceholderText="Opcional" />
-                    <TextBlock Name="TextoDeApoioDasInformacoes" Classes="secundario" FontSize="12" Text="{Binding TextoDeApoioDasInformacoes}" />
-                    <TextBlock Name="ErroDasInformacoesDoPedido" Classes="erro" FontSize="12" Text="{Binding ErroDasInformacoes}" IsVisible="{Binding ErroDasInformacoes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  </StackPanel>
-                </StackPanel>
-              </Border>
-            </StackPanel>
+              </WrapPanel>
+            </Border>
           </TabItem>
 
         </TabControl>
+      </TabItem>
 
-        <!-- O que impede fechar o pedido: cada ponto leva ao campo. -->
-        <Border Name="PainelDeProblemasDoPedido" Classes="cartao" Padding="20" IsVisible="{Binding TemProblemas}">
-          <StackPanel Spacing="8">
-            <TextBlock Name="TituloDosProblemasDoPedido" Classes="subtitulo" Text="{Binding TextoDosProblemas}" />
-            <TextBlock Name="MensagemDoFechamentoDoPedido" Classes="erro" Text="{Binding MensagemDeFechamento}" IsVisible="{Binding TemMensagemDeFechamento}" />
-            <ItemsControl Name="ListaDeProblemasDoPedido" ItemsSource="{Binding Problemas}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="pd:ItemDeProblema">
-                  <Button Classes="link" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Click="AoClicarNoProblema">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
-                      <TextBlock Text="{Binding Texto}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                    </StackPanel>
-                  </Button>
+      <!-- Aba 2: itens do pedido e totais. Só abre com a empresa e o cliente escolhidos. A linha de entrada e os totais ficam fixos; só a tabela de itens rola. -->
+      <TabItem Name="AbaDosItens" Header="{Binding TituloDaAbaItens}" IsEnabled="{Binding ItensHabilitada}">
+        <Grid RowDefinitions="Auto,*,Auto" Margin="0,8,0,0">
+
+          <!--
+            A linha de entrada de item: digite o ID do produto (so numeros busca pelo id; texto abre a pesquisa de produto), a quantidade, o valor unitario
+            e o desconto. Enter no ID ou Tab confere o produto; F2 e a lupa abrem a pesquisa; Enter no ultimo campo ou "Adicionar" lanca o item.
+          -->
+          <Border Name="LinhaDeEntradaDeItem" Grid.Row="0" Classes="cartao" Padding="12,8" IsEnabled="{Binding Editavel}" KeyDown="AoApertarTeclaNaEntrada">
+            <StackPanel Spacing="4">
+              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*">
+                <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                  <TextBlock Classes="rotulo" Text="ID do produto" />
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBox Name="CampoIdDoProduto" Width="140" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome do produto" KeyDown="AoApertarTeclaNoIdDoProduto" />
+                    <Button Name="BotaoPesquisarProduto" Command="{Binding PesquisarProdutoCommand}" IsTabStop="False" ToolTip.Tip="Pesquisar produto (F2)"
+                            AutomationProperties.Name="Pesquisar produto">
+                      <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                    </Button>
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                  <TextBlock Classes="rotulo" Text="Quantidade" />
+                  <TextBox Name="CampoQuantidadeDaEntrada" Width="100" HorizontalContentAlignment="Right" Text="{Binding QuantidadeDaEntradaTexto}" PlaceholderText="1" KeyDown="AoApertarTeclaNaQuantidadeDaEntrada" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                  <TextBlock Classes="rotulo" Text="Valor unitário (R$)" />
+                  <TextBox Name="CampoPrecoDaEntrada" Width="130" HorizontalContentAlignment="Right" Text="{Binding PrecoDaEntradaTexto}" PlaceholderText="Preço da tabela" KeyDown="AoApertarTeclaNoPrecoDaEntrada" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Margin="0,0,12,0">
+                  <TextBlock Classes="rotulo" Text="Desconto (R$)" />
+                  <TextBox Name="CampoDescontoDaEntrada" Width="110" HorizontalContentAlignment="Right" Text="{Binding DescontoDaEntradaTexto}" PlaceholderText="0,00" KeyDown="AoApertarTeclaNoDescontoDaEntrada" />
+                </StackPanel>
+                <Button Name="BotaoAdicionarItem" Grid.Column="4" Classes="principal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Command="{Binding AdicionarItemDaEntradaCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="icone" Data="{StaticResource Icone.Adicionar}" />
+                    <TextBlock Text="Adicionar" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <TextBlock Name="TextoDoProdutoDaEntrada" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding TextoDoProdutoDaEntrada}" IsVisible="{Binding TemProdutoDaEntrada}" />
+              <TextBlock Name="MensagemDaEntradaDeItem" Classes="erro" TextTrimming="CharacterEllipsis" MaxLines="1" Text="{Binding MensagemDaEntrada}" ToolTip.Tip="{Binding MensagemDaEntrada}"
+                         IsVisible="{Binding TemMensagemDaEntrada}" />
+            </StackPanel>
+          </Border>
+
+          <!-- A tabela de itens: o cabecalho das colunas fica fixo e so as linhas rolam. -->
+          <Border Grid.Row="1" Classes="cartao" Margin="0,8,0,0" Padding="12,8,12,0">
+            <Grid RowDefinitions="Auto,Auto,Auto,*">
+              <TextBlock Name="MensagemDosItensDoPedido" Grid.Row="0" Classes="erro" Margin="0,0,0,4" Text="{Binding MensagemDosItens}" IsVisible="{Binding TemMensagemDosItens}" />
+              <TextBlock Name="TextoSemItensNoPedido" Grid.Row="1" Classes="secundario" Margin="0,0,0,8" TextWrapping="Wrap"
+                         Text="Nenhum item ainda. Digite o ID do produto acima (ou tecle F2 para pesquisar) e clique em Adicionar." IsVisible="{Binding SemItens}" />
+
+              <!-- Cabecalho da tabela (so aparece com itens). -->
+              <Grid Grid.Row="2" ColumnDefinitions="32,*,90,130,100,110,40" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
+                <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
+                <TextBlock Grid.Column="1" Classes="rotulo" Text="Produto e descrição" />
+                <TextBlock Grid.Column="2" Classes="rotulo" Text="Quantidade" />
+                <TextBlock Grid.Column="3" Classes="rotulo" Text="Preço unitário (R$)" />
+                <TextBlock Grid.Column="4" Classes="rotulo" Text="Desconto (R$)" />
+                <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Total do item" />
+              </Grid>
+
+              <ScrollViewer Name="RolagemDaTabelaDeItens" Grid.Row="3" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsControl Name="TabelaDeItensDoPedido" ItemsSource="{Binding Itens}" IsEnabled="{Binding Editavel}" Margin="0,0,12,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
+                      <Border Classes="linha-de-tabela" Padding="0,4">
+                        <StackPanel Spacing="4">
+                          <Grid ColumnDefinitions="32,*,90,130,100,110,40">
+                            <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Margin="0,6,0,0" Text="{Binding Numero}" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Top" Margin="0,0,12,0">
+                              <TextBox Name="CampoDescricaoDoItem" Padding="8,4" Text="{Binding DescricaoTexto}" MaxLength="120" />
+                              <TextBlock Classes="secundario" FontSize="12" Text="{Binding UnidadeTexto}" />
+                            </StackPanel>
+                            <TextBox Name="CampoQuantidade" Grid.Column="2" Padding="8,4" Margin="0,0,10,0" VerticalAlignment="Top" HorizontalContentAlignment="Right" Text="{Binding QuantidadeTexto}"
+                                     Classes.invalido="{Binding QuantidadeComErro}" />
+                            <StackPanel Grid.Column="3" Spacing="2" Margin="0,0,10,0">
+                              <TextBox Name="CampoPreco" Padding="8,4" HorizontalContentAlignment="Right" Text="{Binding PrecoTexto}" Classes.invalido="{Binding PrecoComErro}" />
+                              <TextBlock Name="TextoDoMinimo" Classes="secundario" FontSize="12" HorizontalAlignment="Right" Text="{Binding MinimoTexto}" />
+                            </StackPanel>
+                            <TextBox Name="CampoDescontoDoItem" Grid.Column="4" Padding="8,4" Margin="0,0,10,0" VerticalAlignment="Top" HorizontalContentAlignment="Right" Text="{Binding DescontoTexto}"
+                                     Classes.invalido="{Binding DescontoComErro}" />
+                            <TextBlock Name="TextoDoTotalDoItem" Grid.Column="5" VerticalAlignment="Top" Margin="0,6,0,0" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
+                            <Button Name="BotaoRemoverItem" Grid.Column="6" Classes="link" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}">
+                              <Path Classes="icone" Data="{StaticResource Icone.Excluir}" />
+                            </Button>
+                          </Grid>
+                          <TextBlock Name="TextoDoErroDoItem" Classes="erro" FontSize="12" Margin="32,0,0,0" Text="{Binding TextoDoErro}" IsVisible="{Binding TemErro}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+
+          <!-- Totais estimados, numa faixa fixa na base da aba (o frete e o desconto do pedido ficam no Cabecalho). -->
+          <Border Grid.Row="2" Classes="cartao" Margin="0,8,0,0" Padding="16,8">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+              <TextBlock Name="QuantidadeDeItensDoPedido" Grid.Column="0" Classes="secundario" VerticalAlignment="Center" Margin="0,0,24,0" Text="{Binding QuantidadeDeItensTexto}" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Classes="rotulo" Margin="0" VerticalAlignment="Center" Text="Subtotal" />
+                <TextBlock Name="SubtotalDoPedido" FontSize="16" VerticalAlignment="Center" Text="{Binding SubtotalTexto}" />
+              </StackPanel>
+              <TextBlock Name="TextoDeApoioDoTotal" Grid.Column="2" Classes="secundario" FontSize="12" Margin="24,0" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                         Text="{Binding TextoDeApoioDoTotal}" ToolTip.Tip="{Binding TextoDeApoioDoTotal}" />
+              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Classes="rotulo" Margin="0" VerticalAlignment="Center" Text="Total estimado" />
+                <TextBlock Name="TotalEstimadoDoPedido" Classes="titulo" VerticalAlignment="Center" Text="{Binding TotalTexto}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- Aba 3: busca de produtos com o preço da tabela. Só abre com a empresa escolhida. Só a lista rola. -->
+      <TabItem Name="AbaDoProduto" Header="{Binding TituloDaAbaProduto}" IsEnabled="{Binding ProdutoHabilitada}">
+        <Border Classes="cartao" Margin="0,8,0,0" Padding="12,8">
+          <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+              <TextBox Name="CampoDeBuscaDaAbaProduto" Text="{Binding TextoDaBuscaDaAbaProduto}" PlaceholderText="Buscar por nome, SKU ou código de barras" />
+              <TextBlock Name="TextoDeAdicionado" Grid.Column="1" Margin="12,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding TextoDeAdicionado}" IsVisible="{Binding MostrarAdicionado}" />
+            </Grid>
+            <StackPanel Grid.Row="1" Margin="0,4,0,0">
+              <TextBlock Name="TextoDeApoioDaAbaProduto" Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding TextoDeApoioDaAbaProduto}" />
+              <TextBlock Name="MensagemDosItensDaAbaProduto" Classes="erro" Text="{Binding MensagemDosItens}" IsVisible="{Binding TemMensagemDosItens}" />
+            </StackPanel>
+            <Grid Grid.Row="2" ColumnDefinitions="70,*,160,60,120" Margin="12,8,12,0">
+              <TextBlock Grid.Column="0" Classes="rotulo" Text="ID" />
+              <TextBlock Grid.Column="1" Classes="rotulo" Text="Nome" />
+              <TextBlock Grid.Column="2" Classes="rotulo" Text="SKU" />
+              <TextBlock Grid.Column="3" Classes="rotulo" Text="UN" />
+              <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Preço (R$)" />
+            </Grid>
+            <ListBox Name="ListaDeProdutosDaAba" Grid.Row="3" ItemsSource="{Binding ProdutosDaAba}" SelectedItem="{Binding ProdutoDaAbaSelecionado}"
+                     DoubleTapped="AoDarDuploCliqueNoProduto" KeyDown="AoApertarTeclaNaListaDeProdutos">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="pd:LinhaDoProdutoDaAba">
+                  <Grid ColumnDefinitions="70,*,160,60,120">
+                    <TextBlock Grid.Column="0" Classes="secundario" Text="{Binding Id}" />
+                    <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                    <TextBlock Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Classes="secundario" Text="{Binding Unidade}" />
+                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding PrecoTexto}" />
+                  </Grid>
                 </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Grid.Row="4" Margin="0,6,0,4" Classes="secundario" FontSize="12" Text="Dê um duplo clique, ou tecle Enter, para incluir 1 unidade no pedido." />
+          </Grid>
         </Border>
+      </TabItem>
 
-        <Border Name="PedidoProntoParaFechar" Classes="faixa" IsVisible="{Binding MostrarPedidoPronto}">
-          <TextBlock Name="TextoPedidoProntoParaFechar" Text="Nenhum ponto pendente. O pedido pode ser fechado." VerticalAlignment="Center" />
+      <!-- Aba 4: observação interna e informações complementares da NF-e. As duas caixas de texto preenchem a altura. -->
+      <TabItem Name="AbaDasObservacoes" Header="{Binding TituloDaAbaObservacoes}">
+        <Border Classes="cartao" Padding="16,12" Margin="0,8,0,0" IsEnabled="{Binding Editavel}">
+          <Grid RowDefinitions="Auto,*,Auto,*,Auto">
+            <TextBlock Grid.Row="0" Classes="rotulo" Text="Observação interna" />
+            <TextBox Name="CampoObservacao" Grid.Row="1" Text="{Binding ObservacaoTexto}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" VerticalContentAlignment="Top" MaxLength="1000"
+                     PlaceholderText="Observação do pedido (opcional)" />
+            <TextBlock Grid.Row="2" Classes="rotulo" Margin="0,12,0,4" Text="Informações complementares da NF-e" />
+            <TextBox Name="CampoInfoAdicionais" Grid.Row="3" Text="{Binding InfoAdicionaisTexto}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48" VerticalContentAlignment="Top" MaxLength="2000"
+                     PlaceholderText="Opcional" />
+            <StackPanel Grid.Row="4">
+              <TextBlock Name="TextoDeApoioDasInformacoes" Classes="secundario" FontSize="12" Text="{Binding TextoDeApoioDasInformacoes}" />
+              <TextBlock Name="ErroDasInformacoesDoPedido" Classes="erro" FontSize="12" Text="{Binding ErroDasInformacoes}" IsVisible="{Binding ErroDasInformacoes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </Grid>
         </Border>
+      </TabItem>
 
-      </StackPanel>
-    </ScrollViewer>
+    </TabControl>
 
-  </DockPanel>
+    <!-- O que impede fechar o pedido: cada ponto leva ao campo. A altura é limitada (3 pontos) e a lista rola sozinha quando passa disso. -->
+    <Border Name="PainelDeProblemasDoPedido" Grid.Row="3" Classes="cartao" Margin="24,0,24,8" Padding="12,8" IsVisible="{Binding TemProblemas}">
+      <Grid ColumnDefinitions="260,*">
+        <StackPanel Grid.Column="0" Spacing="4" Margin="0,0,16,0">
+          <TextBlock Name="TituloDosProblemasDoPedido" Classes="subtitulo" FontSize="14" TextWrapping="Wrap" Text="{Binding TextoDosProblemas}" />
+          <TextBlock Name="MensagemDoFechamentoDoPedido" Classes="erro" FontSize="12" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding MensagemDeFechamento}"
+                     ToolTip.Tip="{Binding MensagemDeFechamento}" IsVisible="{Binding TemMensagemDeFechamento}" />
+        </StackPanel>
+        <ScrollViewer Name="RolagemDosProblemasDoPedido" Grid.Column="1" MaxHeight="72" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <ItemsControl Name="ListaDeProblemasDoPedido" ItemsSource="{Binding Problemas}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="pd:ItemDeProblema">
+                <Button Classes="link" Padding="4,1" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Click="AoClicarNoProblema">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
+                    <TextBlock Text="{Binding Texto}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Border Name="PedidoProntoParaFechar" Grid.Row="4" Classes="faixa" Padding="24,6" IsVisible="{Binding MostrarPedidoPronto}">
+      <TextBlock Name="TextoPedidoProntoParaFechar" Text="Nenhum ponto pendente. O pedido pode ser fechado." VerticalAlignment="Center" />
+    </Border>
+
+  </Grid>
 
 </UserControl>

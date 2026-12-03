@@ -252,4 +252,33 @@
     <Setter Property="Background" Value="{StaticResource Marca.Primaria}" />
   </Style>
 
+  <!--
+    Abas do editor do pedido (A12): as de cima ficam mais baixas para sobrar altura ao conteudo; as sub-abas do Cabecalho (classe "secundaria") sao
+    pastilhas discretas, sem sublinhado: a aberta ganha o realce da marca. Tudo na paleta da marca, sem gradiente e sem sombra.
+  -->
+  <Style Selector="TabControl.compacta TabItem">
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Padding" Value="16,6" />
+  </Style>
+  <Style Selector="TabControl.secundaria TabItem">
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+  </Style>
+  <Style Selector="TabControl.secundaria TabItem:selected /template/ Border#PART_SelectedPipe">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="TabControl.secundaria TabItem:selected">
+    <Setter Property="Background" Value="{StaticResource Marca.RealceForte}" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="TabControl.secundaria TabItem:pointerover">
+    <Setter Property="Background" Value="{StaticResource Marca.Realce}" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="TabControl.secundaria TabItem:selected:pointerover">
+    <Setter Property="Background" Value="{StaticResource Marca.RealceForte}" />
+  </Style>
+
 </Styles>
