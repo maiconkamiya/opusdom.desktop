@@ -1993,7 +1993,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             textoInicial,
             _atrasoDaBusca,
             cadastrar: _cadastroDeCliente is null ? null : CadastrarClienteDoPedidoAsync,
-            podeCadastrar: () => _cadastroDeCliente?.TemPermissao() == true);
+            podeCadastrar: () => _cadastroDeCliente?.TemPermissao() == true,
+            idAposOCadastro: IdDoClienteAposOCadastro);
         try
         {
             var escolhido = await _dialogos.PesquisarPessoaAsync(modelo);
@@ -2145,12 +2146,12 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         return resultado.Desfecho == DesfechoDoFormularioDeCliente.Cancelado ? null : resultado.IdDoCliente;
     }
 
-    /// <summary>O id que vale para o pedido: o cliente cadastrado só aqui troca de id quando o servidor o aceita, e o editor aberto ainda pode ter o antigo.</summary>
-    private long? ClienteIdAtual()
+    /// <summary>Com conexão o servidor pode aceitar o cliente novo antes de a pesquisa lê-lo: devolve então o id do servidor, que é o que o catálogo passa a ter.</summary>
+    private long IdDoClienteAposOCadastro(long id)
     {
-        if (_cadastroDeCliente is null || _clienteId is not { } id || id >= 0)
+        if (_cadastroDeCliente is null || id >= 0)
         {
-            return _clienteId;
+            return id;
         }
 
         try
@@ -2162,6 +2163,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return id;
         }
     }
+
+    /// <summary>O id que vale para o pedido: o cliente cadastrado só aqui troca de id quando o servidor o aceita, e o editor aberto ainda pode ter o antigo.</summary>
+    private long? ClienteIdAtual() => _clienteId is { } id ? IdDoClienteAposOCadastro(id) : null;
 
     private void AoMudarOsClientesCadastrados()
     {
@@ -2246,7 +2250,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         IReadOnlyList<PlanoDePagamentoLocal> planos = _planos;
         try
         {
-            cliente = await Task.Run(() => _modulo.Catalogo.ObterCliente(clienteId));
+            cliente = await Task.Run(() => LerCliente(clienteId));
         }
         catch (SqliteException)
         {
@@ -2286,6 +2290,19 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         AoAlterar();
 
         return AplicacaoDoCliente.Aplicado;
+    }
+
+    /// <summary>Lê o cliente no banco local; um cliente novo que o servidor aceitou entre a escolha e a leitura é lido pelo id que o servidor deu.</summary>
+    private ClienteLocal? LerCliente(long clienteId)
+    {
+        if (_modulo.Catalogo.ObterCliente(clienteId) is { } cliente)
+        {
+            return cliente;
+        }
+
+        var idAtual = IdDoClienteAposOCadastro(clienteId);
+
+        return idAtual == clienteId ? null : _modulo.Catalogo.ObterCliente(idAtual);
     }
 
     /// <summary>O que aconteceu ao tentar fazer um cadastro o cliente do pedido.</summary>

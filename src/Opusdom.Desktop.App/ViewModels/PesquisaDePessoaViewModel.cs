@@ -32,6 +32,7 @@ public sealed class PesquisaDePessoaViewModel : PesquisaEmDialogoViewModel
     private readonly CatalogoLocal _catalogo;
     private readonly Func<string, Task<long?>>? _cadastrar;
     private readonly Func<bool>? _podeCadastrar;
+    private readonly Func<long, long>? _idAposOCadastro;
 
     /// <summary>Abre a pesquisa e dispara a primeira busca.</summary>
     /// <param name="catalogo">Os cadastros locais.</param>
@@ -40,13 +41,15 @@ public sealed class PesquisaDePessoaViewModel : PesquisaEmDialogoViewModel
     /// <param name="atraso">O atraso entre a última tecla e a busca; <c>null</c> usa 250 ms.</param>
     /// <param name="cadastrar">Abre o formulário de cadastro com o texto digitado e devolve o id do cliente gravado (<c>null</c> se cancelou); só vale no modo Cliente.</param>
     /// <param name="podeCadastrar">Diz se o usuário pode cadastrar (a permissão muda com o <c>/me</c>, então é lida na hora); <c>null</c> deixa cadastrar.</param>
+    /// <param name="idAposOCadastro">Com conexão o servidor pode aceitar o cliente novo antes de o diálogo lê-lo; converte o id local no que o catálogo tem agora. <c>null</c> usa o id como veio.</param>
     public PesquisaDePessoaViewModel(
         CatalogoLocal catalogo,
         ModoDePesquisaDePessoa modo,
         string? textoInicial = null,
         TimeSpan? atraso = null,
         Func<string, Task<long?>>? cadastrar = null,
-        Func<bool>? podeCadastrar = null)
+        Func<bool>? podeCadastrar = null,
+        Func<long, long>? idAposOCadastro = null)
         : base(TituloDoModo(modo), TextoDoCampoDoModo(modo), textoInicial, atraso)
     {
         ArgumentNullException.ThrowIfNull(catalogo);
@@ -55,6 +58,7 @@ public sealed class PesquisaDePessoaViewModel : PesquisaEmDialogoViewModel
         Modo = modo;
         _cadastrar = modo == ModoDePesquisaDePessoa.Cliente ? cadastrar : null;
         _podeCadastrar = podeCadastrar;
+        _idAposOCadastro = idAposOCadastro;
         _ = BuscarAgora();
     }
 
@@ -86,7 +90,7 @@ public sealed class PesquisaDePessoaViewModel : PesquisaEmDialogoViewModel
 
         try
         {
-            if (_catalogo.ObterCliente(idDoCliente) is { } cliente)
+            if ((_catalogo.ObterCliente(idDoCliente) ?? (_idAposOCadastro is null ? null : _catalogo.ObterCliente(_idAposOCadastro(idDoCliente)))) is { } cliente)
             {
                 var resumo = new ClienteResumo(cliente.Id, cliente.Nome, cliente.NomeFantasia, cliente.Documento, cliente.Enderecos.FirstOrDefault()?.Cidade, cliente.Ativo);
                 Concluir(ItemDeCliente.De(resumo));
