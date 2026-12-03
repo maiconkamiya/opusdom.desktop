@@ -263,7 +263,7 @@ public sealed class ClienteApi : IDisposable
             }
         }
 
-        return new ErroDaApi(status, MensagemDoErro(status, mensagemDoServidor, espera), codigo, erros, espera, extras);
+        return new ErroDaApi(status, MensagemDoErro(status, mensagemDoServidor, espera), codigo, erros, espera, extras, string.IsNullOrWhiteSpace(mensagemDoServidor) ? null : mensagemDoServidor.Trim());
     }
 
     /// <summary>

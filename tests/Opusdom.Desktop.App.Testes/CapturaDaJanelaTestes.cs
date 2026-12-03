@@ -368,6 +368,174 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    // ---- A10: pesquisa em diálogo e linha de entrada de item ----
+
+    private static async Task CapturarPesquisaDePessoaAsync(string arquivo, ModoDePesquisaDePessoa modo, string texto, string inicioDoSelecionado)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+            var modelo = new PesquisaDePessoaViewModel(
+                ambiente.Cadastros.Catalogo,
+                modo,
+                texto,
+                TimeSpan.Zero,
+                modo == ModoDePesquisaDePessoa.Cliente ? _ => Task.FromResult<long?>(null) : null);
+            var pesquisa = new JanelaDePesquisa(modelo);
+            pesquisa.Show();
+            await modelo.AguardarBuscaAsync();
+            modelo.Selecionado = modelo.Resultados.OfType<ItemDeCliente>().First(item => item.Titulo.StartsWith(inicioDoSelecionado, StringComparison.Ordinal));
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(pesquisa, arquivo);
+            pesquisa.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente() => CapturarPesquisaDePessoaAsync("a10-pesquisa-cliente.png", ModoDePesquisaDePessoa.Cliente, string.Empty, "Mercearia");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_transportadora() => CapturarPesquisaDePessoaAsync("a10-pesquisa-transportadora.png", ModoDePesquisaDePessoa.Transportadora, string.Empty, "Distribuidora");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_fornecedor() => CapturarPesquisaDePessoaAsync("a10-pesquisa-fornecedor.png", ModoDePesquisaDePessoa.Fornecedor, string.Empty, "Padaria");
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_pesquisa_de_produto()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+            var modelo = new PesquisaDeProdutoViewModel(
+                texto => Opusdom.Desktop.App.Pedidos.BuscaDeProdutosComPreco.Buscar(ambiente.Pedidos, texto, 1, 1, PesquisaEmDialogoViewModel.LimiteDeResultados),
+                string.Empty,
+                TimeSpan.Zero);
+            var pesquisa = new JanelaDePesquisa(modelo);
+            pesquisa.Show();
+            await modelo.AguardarBuscaAsync();
+            modelo.Selecionado = modelo.Resultados.OfType<Opusdom.Desktop.App.Pedidos.LinhaDoProdutoDaAba>().First(linha => linha.Id == 3);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(pesquisa, "a10-pesquisa-produto.png");
+            pesquisa.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_linha_de_entrada_com_produto_achado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            editor.IdDoProdutoTexto = "4";
+            await editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+            editor.QuantidadeDaEntradaTexto = "6";
+            editor.DescontoDaEntradaTexto = "2,50";
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Feijão Carioca 1 kg · UN", janela.Achar<TextBlock>("TextoDoProdutoDaEntrada").Text);
+            SalvarCaptura(janela, "a10-entrada-produto-achado.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_linha_de_entrada_com_erro()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            editor.IdDoProdutoTexto = "99";
+            await editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Produto 99 não encontrado neste computador.", janela.Achar<TextBlock>("MensagemDaEntradaDeItem").Text);
+            SalvarCaptura(janela, "a10-entrada-erro.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Itens_com_itens_lancados_pela_linha_de_entrada()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            await PedidosTestes.AdicionarProdutoPelaEntradaAsync(editor, 4, quantidade: "6", preco: "9,80", desconto: "2,50");
+            Assert.Equal(4, editor.Itens.Count);
+            SalvarCaptura(janela, "a10-itens.png");
+            janela.Close();
+        });
+    }
+
+    // ---- A11: campo ID do cliente no pedido ----
+
+    /// <summary>Abre um pedido novo da "Loja Demonstração" (Matriz escolhida, sem cliente) na aba Cabeçalho, com a janela larga como a do app.</summary>
+    private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoNovoParaCapturaAsync(AmbienteDeApp ambiente)
+    {
+        var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+        janela.Width = 1200;
+        janela.Height = 1000;
+        janela.Achar<Button>("BotaoNovoPedido").Command!.Execute(null);
+        AuxiliarDeInterface.Assentar();
+        var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
+        await editor.AguardarAsync();
+        editor.EmpresaSelecionada = editor.Empresas.First(opcao => opcao.Id == 1);
+        PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaCabecalho);
+
+        return (janela, editor);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_campo_ID_do_cliente_com_cliente_achado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoNovoParaCapturaAsync(ambiente);
+            editor.IdDoClienteTexto = "1";
+            await editor.ConfirmarClienteDoCampoCommand.ExecuteAsync(null);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Mercearia Boa Vista Ltda", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
+            SalvarCaptura(janela, "a11-campo-cliente-achado.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_campo_ID_do_cliente_com_erro()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoNovoParaCapturaAsync(ambiente);
+            editor.IdDoClienteTexto = "99";
+            await editor.ConfirmarClienteDoCampoCommand.ExecuteAsync(null);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Cliente 99 não encontrado neste computador.", janela.Achar<TextBlock>("MensagemDoClienteDoPedido").Text);
+            SalvarCaptura(janela, "a11-campo-cliente-erro.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente_aberta_por_CPF() => CapturarPesquisaDePessoaAsync("a11-pesquisa-por-cpf.png", ModoDePesquisaDePessoa.Cliente, "529.982.247-25", "Ana");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente_aberta_por_CNPJ() => CapturarPesquisaDePessoaAsync("a11-pesquisa-por-cnpj.png", ModoDePesquisaDePessoa.Cliente, "11.444.777/0001-61", "Mercearia");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente_aberta_por_razao_social() => CapturarPesquisaDePessoaAsync("a11-pesquisa-por-razao-social.png", ModoDePesquisaDePessoa.Cliente, "distribuidora", "Distribuidora");
+
     [FatoComCaptura]
     public async Task Gera_a_captura_da_aba_Produto_do_pedido()
     {
@@ -409,12 +577,18 @@ public sealed class CapturaDaJanelaTestes
             AuxiliarDeInterface.Assentar();
             var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
             await editor.AguardarAsync();
-            editor.AlternarBuscaDeClienteCommand.Execute(null);
-            editor.TextoDaBuscaDeCliente = "Zélia Moura";
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
-            Assert.True(janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").IsEffectivelyVisible);
-            SalvarCaptura(janela, "a7-pesquisa-sem-resultado.png");
+            ambiente.Dialogos.AoPesquisarPessoa = async modelo =>
+            {
+                var pesquisa = new JanelaDePesquisa(modelo);
+                pesquisa.Show();
+                modelo.Texto = "Zélia Moura";
+                await modelo.AguardarBuscaAsync();
+                AuxiliarDeInterface.Assentar();
+                Assert.True(pesquisa.Achar<TextBlock>("TextoDeNenhumNaPesquisa").IsEffectivelyVisible);
+                SalvarCaptura(pesquisa, "a7-pesquisa-sem-resultado.png");
+                pesquisa.Close();
+            };
+            await editor.EscolherClienteCommand.ExecuteAsync(null);
             janela.Close();
         });
     }
@@ -462,6 +636,89 @@ public sealed class CapturaDaJanelaTestes
             formulario.AbaSelecionada = 2;
             AuxiliarDeInterface.Assentar();
             SalvarCaptura(janela, "a7-formulario-configuracoes.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_consulta_de_CNPJ_no_formulario_de_cliente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            formulario.Uf = string.Empty;
+            await formulario.BuscarCnpjCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-cnpj.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_consulta_de_CEP_no_formulario_de_cliente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            ConsultasDoClienteTestes.IrParaAba(formulario, 1);
+            formulario.Cep = "69010-000";
+            await formulario.BuscarCepCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-cep.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_consulta_de_SEFAZ_no_formulario_de_cliente()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            formulario.Uf = "AM";
+            await formulario.ConsultarSefazCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-sefaz.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_lista_de_ocorrencias_da_SEFAZ()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente);
+            formulario.Uf = "AM";
+            ambiente.Consultas.RespostaDaSefaz = (_, _) => ServidorDeConsultasFalso.Json(
+                System.Net.HttpStatusCode.OK,
+                ServidorDeConsultasFalso.CorpoDaSefaz(
+                    ServidorDeConsultasFalso.Ocorrencia("041234567", municipio: "Manaus"),
+                    ServidorDeConsultasFalso.Ocorrencia("049999999", habilitado: false, situacao: "Suspenso", municipio: "Itacoatiara")));
+            await formulario.ConsultarSefazCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            janela.Height = 820;
+            janela.Achar<Avalonia.Controls.ListBox>("ListaDeOcorrenciasDaSefaz").SelectedIndex = 0;
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-ocorrencias.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_formulario_de_cliente_sem_internet()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (formulario, janela) = await ConsultasDoClienteTestes.AbrirAsync(ambiente, comConexao: false);
+            formulario.Uf = "AM";
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a9-offline.png");
             janela.Close();
         });
     }

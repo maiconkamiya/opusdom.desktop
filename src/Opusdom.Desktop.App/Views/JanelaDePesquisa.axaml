@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+        xmlns:pd="using:Opusdom.Desktop.App.Pedidos"
+        x:Class="Opusdom.Desktop.App.Views.JanelaDePesquisa"
+        x:DataType="vm:PesquisaEmDialogoViewModel"
+        Title="{Binding Titulo}" Width="760" Height="600" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <!--
+    A pesquisa em dialogo: a mesma janela para cliente, transportadora, fornecedor e produto. So o titulo, a busca e a linha da lista mudam.
+    Duplo clique ou Enter na lista seleciona; Esc cancela.
+  -->
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="24">
+
+    <TextBlock Name="TituloDaPesquisa" Grid.Row="0" Classes="titulo" Margin="0,0,0,12" Text="{Binding Titulo}" />
+
+    <TextBox Name="CampoDePesquisa" Grid.Row="1" Text="{Binding Texto}" PlaceholderText="{Binding TextoDoCampo}" Margin="0,0,0,8" />
+
+    <TextBlock Name="MensagemDeErroDaPesquisa" Grid.Row="2" Classes="erro" Margin="0,0,0,8" Text="{Binding MensagemDeErro}" IsVisible="{Binding TemMensagemDeErro}" />
+
+    <TextBlock Name="TextoDeNenhumNaPesquisa" Grid.Row="3" Classes="secundario" TextWrapping="Wrap" Margin="0,0,0,8" Text="{Binding TextoDeNenhum}" IsVisible="{Binding MostrarNenhum}" />
+
+    <Border Grid.Row="4" Classes="cartao" Padding="4" Margin="0,0,0,16">
+      <ListBox Name="ListaDaPesquisa" ItemsSource="{Binding Resultados}" SelectedItem="{Binding Selecionado}" Background="Transparent"
+               DoubleTapped="AoDarDuploClique">
+        <ListBox.DataTemplates>
+          <!-- Cliente, transportadora e fornecedor: nome, fantasia, documento e cidade, e o selo de cadastro ainda nao aceito pelo servidor. -->
+          <DataTemplate DataType="vm:ItemDeCliente">
+            <StackPanel Spacing="2" Margin="4,2">
+              <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="secundario" Classes.erro="{Binding Recusado}" FontSize="12" FontWeight="SemiBold" Text="{Binding TextoDaSituacao}" IsVisible="{Binding TemSituacao}" />
+            </StackPanel>
+          </DataTemplate>
+          <!-- Produto: id, nome, SKU, unidade e preco de tabela. -->
+          <DataTemplate DataType="pd:LinhaDoProdutoDaAba">
+            <Grid ColumnDefinitions="64,*,140,48,110" Margin="4,4">
+              <TextBlock Grid.Column="0" Classes="secundario" Text="{Binding Id}" />
+              <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+              <TextBlock Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="3" Classes="secundario" Text="{Binding Unidade}" />
+              <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding PrecoTexto}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.DataTemplates>
+      </ListBox>
+    </Border>
+
+    <Grid Grid.Row="5" ColumnDefinitions="Auto,*,Auto,Auto">
+      <Button Name="BotaoCadastrarClienteNaPesquisa" Grid.Column="0" Content="Cadastrar cliente" Command="{Binding CadastrarCommand}" IsVisible="{Binding PodeCadastrar}" />
+      <Button Name="BotaoCancelarPesquisa" Grid.Column="2" Margin="0,0,8,0" Content="Cancelar" Command="{Binding CancelarCommand}" />
+      <Button Name="BotaoSelecionarNaPesquisa" Grid.Column="3" Classes="principal" Content="Selecionar" Command="{Binding SelecionarCommand}" />
+    </Grid>
+
+  </Grid>
+
+</Window>

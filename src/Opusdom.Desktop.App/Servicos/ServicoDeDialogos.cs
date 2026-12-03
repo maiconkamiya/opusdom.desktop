@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 
 using Avalonia.Controls;
 
+using Opusdom.Desktop.App.Pedidos;
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
 using Opusdom.Desktop.Core.Configuracao;
@@ -14,6 +15,7 @@ namespace Opusdom.Desktop.App.Servicos;
 public sealed class ServicoDeDialogos : IServicoDeDialogos
 {
     private readonly Func<Window?> _dona;
+    private readonly Stack<Window> _janelasDePesquisa = new();
 
     /// <summary>Cria o serviço.</summary>
     /// <param name="dona">Devolve a janela que será a dona dos diálogos.</param>
@@ -28,7 +30,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     {
         var dialogo = new DialogoConfirmacao(mensagem, textoDeConfirmar, textoDeCancelar);
 
-        return _dona() is { } dona && await dialogo.ShowDialog<bool>(dona);
+        return DonaAtual() is { } dona && await dialogo.ShowDialog<bool>(dona);
     }
 
     /// <inheritdoc />
@@ -36,7 +38,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     {
         var dialogo = new DialogoEscolha(mensagem, opcoes, textoDeCancelar);
 
-        return _dona() is { } dona ? await dialogo.ShowDialog<int?>(dona) ?? -1 : -1;
+        return DonaAtual() is { } dona ? await dialogo.ShowDialog<int?>(dona) ?? -1 : -1;
     }
 
     /// <inheritdoc />
@@ -44,7 +46,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     {
         var dialogo = new DialogoServidor(new ServidorViewModel(configuracao));
 
-        return _dona() is { } dona && await dialogo.ShowDialog<bool>(dona);
+        return DonaAtual() is { } dona && await dialogo.ShowDialog<bool>(dona);
     }
 
     /// <inheritdoc />
@@ -52,7 +54,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     {
         ArgumentNullException.ThrowIfNull(atualizacao);
 
-        if (_dona() is { } dona)
+        if (DonaAtual() is { } dona)
         {
             await new JanelaSobre(atualizacao).ShowDialog(dona);
         }
@@ -63,7 +65,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     {
         ArgumentNullException.ThrowIfNull(atualizacao);
 
-        if (_dona() is { } dona)
+        if (DonaAtual() is { } dona)
         {
             await new JanelaDeAtualizacao(atualizacao).ShowDialog(dona);
         }
@@ -74,7 +76,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
     {
         ArgumentNullException.ThrowIfNull(modelo);
 
-        if (_dona() is not { } dona)
+        if (DonaAtual() is not { } dona)
         {
             return ResultadoDoFormularioDeCliente.Cancelado;
         }
@@ -82,5 +84,49 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
         var janela = new JanelaDeCadastroDeCliente(modelo);
 
         return await janela.ShowDialog<ResultadoDoFormularioDeCliente?>(dona) ?? ResultadoDoFormularioDeCliente.Cancelado;
+    }
+
+    /// <inheritdoc />
+    public async Task<ItemDeCliente?> PesquisarPessoaAsync(PesquisaDePessoaViewModel modelo)
+    {
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        await PesquisarAsync(modelo);
+
+        return modelo.Escolhido;
+    }
+
+    /// <inheritdoc />
+    public async Task<LinhaDoProdutoDaAba?> PesquisarProdutoAsync(PesquisaDeProdutoViewModel modelo)
+    {
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        await PesquisarAsync(modelo);
+
+        return modelo.Escolhido;
+    }
+
+    /// <summary>A janela que será a dona do próximo diálogo: a pesquisa aberta (o formulário "Cadastrar cliente" abre sobre ela) ou a principal.</summary>
+    private Window? DonaAtual() => _janelasDePesquisa.Count > 0 ? _janelasDePesquisa.Peek() : _dona();
+
+    private async Task PesquisarAsync(PesquisaEmDialogoViewModel modelo)
+    {
+        if (DonaAtual() is not { } dona)
+        {
+            modelo.Dispose();
+
+            return;
+        }
+
+        var janela = new JanelaDePesquisa(modelo);
+        _janelasDePesquisa.Push(janela);
+        try
+        {
+            await janela.ShowDialog(dona);
+        }
+        finally
+        {
+            _janelasDePesquisa.Pop();
+        }
     }
 }

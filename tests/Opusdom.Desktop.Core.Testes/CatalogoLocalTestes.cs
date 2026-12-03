@@ -48,6 +48,43 @@ public sealed class CatalogoLocalTestes
         Assert.Equal([5L], resultado.Select(c => c.Id).ToArray());
     }
 
+    [Fact]
+    public async Task Busca_de_fornecedores_traz_so_os_marcados_e_ativos()
+    {
+        using var ambiente = await AmbienteDeCadastros.CriarAsync();
+        ambiente.Servidor.Adicionar(Entidades.Clientes, 6, Cenario.Base.AddMinutes(60), new { tipo = "J", cpf_cnpj = "04252011000110", nome = "Fornecedora Inativa Ltda", regiao_id = 1, consumidor_final = false, fornecedor = true, enderecos = Array.Empty<object>() }, ativo: false);
+        ambiente.Servidor.Adicionar(Entidades.Clientes, 7, Cenario.Base.AddMinutes(70), new { tipo = "J", cpf_cnpj = "07526557000100", nome = "Transporte e Fornecimento Rio Ltda", regiao_id = 1, consumidor_final = false, transportadora = true, fornecedor = true, enderecos = Array.Empty<object>() });
+        await ambiente.Sincronizador.SincronizarAsync();
+
+        var fornecedores = ambiente.Catalogo.BuscarClientes(null, apenasFornecedores: true);
+        var todos = ambiente.Catalogo.BuscarClientes(null);
+
+        Assert.Equal([4L, 7L], fornecedores.Select(c => c.Id).Order().ToArray());
+        Assert.DoesNotContain(fornecedores, c => c.Id == 6);
+        Assert.Contains(todos, c => c.Id == 5);
+        Assert.Contains(ambiente.Catalogo.BuscarClientes(null, incluirInativos: true, apenasFornecedores: true), c => c.Id == 6);
+    }
+
+    [Fact]
+    public async Task Busca_de_fornecedores_combina_com_transportadora_e_com_o_texto()
+    {
+        using var ambiente = await AmbienteDeCadastros.CriarAsync();
+        ambiente.Servidor.Adicionar(Entidades.Clientes, 7, Cenario.Base.AddMinutes(70), new { tipo = "J", cpf_cnpj = "07526557000100", nome = "Transporte e Fornecimento Rio Ltda", regiao_id = 1, consumidor_final = false, transportadora = true, fornecedor = true, enderecos = Array.Empty<object>() });
+        await ambiente.Sincronizador.SincronizarAsync();
+
+        var ambos = ambiente.Catalogo.BuscarClientes(null, apenasTransportadoras: true, apenasFornecedores: true);
+        var porNome = ambiente.Catalogo.BuscarClientes("padaria", apenasFornecedores: true);
+        var porDocumento = ambiente.Catalogo.BuscarClientes("34.028.316/0001-03", apenasFornecedores: true);
+        var porCodigo = ambiente.Catalogo.BuscarClientes("4", apenasFornecedores: true);
+        var naoFornecedorPorNome = ambiente.Catalogo.BuscarClientes("sao jorge", apenasFornecedores: true);
+
+        Assert.Equal([7L], ambos.Select(c => c.Id).ToArray());
+        Assert.Equal([4L], porNome.Select(c => c.Id).ToArray());
+        Assert.Equal([4L], porDocumento.Select(c => c.Id).ToArray());
+        Assert.Contains(porCodigo, c => c.Id == 4);
+        Assert.Empty(naoFornecedorPorNome);
+    }
+
     [Theory]
     [InlineData("529982", 2)]
     [InlineData("529.982.247-25", 2)]

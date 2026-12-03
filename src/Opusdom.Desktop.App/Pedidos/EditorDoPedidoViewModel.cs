@@ -79,6 +79,30 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>Por quanto tempo o "Adicionado" fica à vista na aba Produto.</summary>
     public static readonly TimeSpan DuracaoDoAvisoDeAdicionado = TimeSpan.FromMilliseconds(1500);
 
+    /// <summary>O campo (no formato do foco) do ID do produto da linha de entrada de item.</summary>
+    public const string CampoDoIdDaEntrada = "Itens.Entrada.Id";
+
+    /// <summary>O campo da quantidade da linha de entrada de item.</summary>
+    public const string CampoDaQuantidadeDaEntrada = "Itens.Entrada.Quantidade";
+
+    /// <summary>O campo do valor unitário da linha de entrada de item.</summary>
+    public const string CampoDoPrecoDaEntrada = "Itens.Entrada.Preco";
+
+    /// <summary>O campo do desconto da linha de entrada de item.</summary>
+    public const string CampoDoDescontoDaEntrada = "Itens.Entrada.Desconto";
+
+    /// <summary>O campo (no formato do foco) do ID do cliente do cabeçalho.</summary>
+    public const string CampoDoIdDoCliente = "Cabecalho.IdDoCliente";
+
+    /// <summary>O campo que vem depois do ID do cliente: a empresa (o foco vai para ele quando o cliente foi escolhido).</summary>
+    private const string CampoDaEmpresa = "Cabecalho.Empresa";
+
+    /// <summary>O ID mostrado no campo quando o cliente do pedido ainda só existe neste computador (cadastrado offline, sem id no servidor).</summary>
+    private const string IdDoClienteNovo = "Novo";
+
+    /// <summary>Até quantos dígitos um texto só de números é lido como ID do cliente; acima disso (CPF, CNPJ, outros números) é texto de pesquisa.</summary>
+    private const int MaximoDeDigitosDoIdDoCliente = 9;
+
     private const int LimiteDasBuscas = 30;
     private const string PadraoDoCliente = "Padrão do cliente";
 
@@ -89,14 +113,16 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private readonly TimeSpan _atrasoDoSalvamento;
     private readonly SemaphoreSlim _trava = new(1, 1);
     private readonly BuscaEmSegundoPlano<PedidoLocal, ResultadoDaValidacao> _analise;
-    private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>> _buscaDeClientes;
-    private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ProdutoLocal>> _buscaDeProdutos;
-    private readonly BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>> _buscaDeTransportadoras;
     private readonly BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>> _buscaDaAbaProduto;
     private readonly string _vendedor;
     private readonly AcessoAoCadastroDeCliente? _cadastroDeCliente;
     private readonly SynchronizationContext? _contextoDaInterface = SynchronizationContext.Current;
-    private string _textoDosResultadosDeClientes = string.Empty;
+    private readonly TimeSpan _atrasoDaBusca;
+    private long? _produtoDaEntradaId;
+    private string? _precoPreenchidoPeloApp;
+    private bool _atualizandoEntrada;
+    private bool _atualizandoIdDoCliente;
+    private string? _textoDoIdDoClienteMostrado;
     private CancellationTokenSource? _cancelamentoDoAviso;
     private long? _transportadoraId;
     private long? _empresaDoPedido;
@@ -155,6 +181,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         _aoSair = aoSair;
         _atrasoDoSalvamento = atrasoDoSalvamento ?? AtrasoPadraoDoSalvamento;
         var atrasoDasBuscas = atrasoDaBusca ?? AtrasoPadraoDaBusca;
+        _atrasoDaBusca = atrasoDasBuscas;
         _persistido = pedido.NumeroLocal > 0;
 
         _tipos = modulo.Catalogo.ListarTiposDeCobranca(incluirInativos: true);
@@ -171,29 +198,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             entrada => modulo.Validador.Analisar(entrada),
             AoChegarAAnalise,
             TimeSpan.Zero);
-        _buscaDeClientes = new BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>>(
-            texto => modulo.Catalogo.BuscarClientes(texto, null, LimiteDasBuscas),
-            (resultado, texto) =>
-            {
-                _textoDosResultadosDeClientes = texto;
-                ResultadosDeClientes = [.. resultado.Select(ItemDeCliente.De)];
-                OnPropertyChanged(nameof(TextoDeNenhumClienteNaBusca));
-                OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
-            },
-            atrasoDasBuscas,
-            () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
-        _buscaDeProdutos = new BuscaEmSegundoPlano<string, IReadOnlyList<ProdutoLocal>>(
-            texto => modulo.Catalogo.BuscarProdutos(texto, LimiteDasBuscas),
-            (resultado, _) => ResultadosDeProdutos = [.. resultado.Select(ItemDeProduto.De)],
-            atrasoDasBuscas,
-            () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
-        _buscaDeTransportadoras = new BuscaEmSegundoPlano<string, IReadOnlyList<ClienteResumo>>(
-            texto => modulo.Catalogo.BuscarClientes(texto, null, LimiteDasBuscas, apenasTransportadoras: true),
-            (resultado, _) => ResultadosDeTransportadoras = [.. resultado.Select(ItemDeCliente.De)],
-            atrasoDasBuscas,
-            () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
         _buscaDaAbaProduto = new BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>>(
-            BuscarProdutosComPreco,
+            entrada => BuscaDeProdutosComPreco.Buscar(modulo, entrada.Texto, entrada.EmpresaId, entrada.RegiaoId, LimiteDasBuscas),
             (resultado, _) => ProdutosDaAba = resultado,
             atrasoDasBuscas,
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
@@ -437,27 +443,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
     }
 
-    /// <summary>O usuário pode cadastrar cliente (mostra o botão "Cadastrar cliente" na pesquisa).</summary>
-    public bool PodeCadastrarClienteNaBusca => _cadastroDeCliente is { } cadastro && cadastro.TemPermissao();
-
-    /// <summary>A pesquisa não achou ninguém para o texto digitado (mostra o estado vazio).</summary>
-    public bool MostrarNenhumClienteNaBusca => BuscaDeClienteAberta && ResultadosDeClientes.Count == 0 && string.Equals(_textoDosResultadosDeClientes, TextoDaBuscaDeCliente, StringComparison.Ordinal);
-
-    /// <summary>O texto do estado vazio da pesquisa de cliente; oferece o cadastro se o usuário puder cadastrar.</summary>
-    public string TextoDeNenhumClienteNaBusca
-    {
-        get
-        {
-            var texto = TextoDaBuscaDeCliente.Trim();
-            if (texto.Length == 0)
-            {
-                return "Nenhum cliente cadastrado neste computador.";
-            }
-
-            return PodeCadastrarClienteNaBusca ? $"Nenhum cliente encontrado para \"{texto}\". Cadastrar este cliente?" : $"Nenhum cliente encontrado para \"{texto}\".";
-        }
-    }
-
     /// <summary>O aviso sobre o cliente do pedido quando ele foi cadastrado neste computador ("Cliente novo...", "Cadastrado no servidor.").</summary>
     public string AvisoDoClienteNovo { get; private set; } = string.Empty;
 
@@ -563,38 +548,52 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     [NotifyPropertyChangedFor(nameof(TemProblemas), nameof(SemProblemas), nameof(MostrarPedidoPronto), nameof(TextoDosProblemas))]
     public partial IReadOnlyList<ItemDeProblema> Problemas { get; set; } = [];
 
-    /// <summary>O painel de busca de cliente está aberto.</summary>
+    /// <summary>O ID do produto digitado na linha de entrada de item (só dígitos busca pelo id; texto abre a pesquisa de produto).</summary>
     [ObservableProperty]
-    public partial bool BuscaDeClienteAberta { get; set; }
+    public partial string IdDoProdutoTexto { get; set; } = string.Empty;
 
-    /// <summary>O texto da busca de cliente.</summary>
+    /// <summary>
+    /// O campo "ID do cliente" do cabeçalho: só dígitos (até 9) busca o cliente pelo id; CPF, CNPJ, razão social ou qualquer outro texto abre a pesquisa já
+    /// com o que foi digitado. Com um cliente escolhido, mostra o id dele.
+    /// </summary>
     [ObservableProperty]
-    public partial string TextoDaBuscaDeCliente { get; set; } = string.Empty;
+    public partial string IdDoClienteTexto { get; set; } = string.Empty;
 
-    /// <summary>Os clientes encontrados.</summary>
+    /// <summary>O que impediu o campo "ID do cliente" de escolher o cliente ("Cliente 99 não encontrado neste computador.").</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<ItemDeCliente> ResultadosDeClientes { get; set; } = [];
+    [NotifyPropertyChangedFor(nameof(TemMensagemDoCliente))]
+    public partial string MensagemDoCliente { get; set; } = string.Empty;
 
-    /// <summary>O cliente clicado na lista de busca (escolhe o cliente e volta a ser <c>null</c>).</summary>
+    /// <summary>O campo "ID do cliente" tem mensagem para mostrar.</summary>
+    public bool TemMensagemDoCliente => MensagemDoCliente.Length > 0;
+
+    /// <summary>A quantidade da linha de entrada de item.</summary>
     [ObservableProperty]
-    public partial ItemDeCliente? ClienteEscolhido { get; set; }
+    public partial string QuantidadeDaEntradaTexto { get; set; } = string.Empty;
 
-    /// <summary>O painel de busca de produto está aberto.</summary>
+    /// <summary>O valor unitário (R$) da linha de entrada de item; vazio usa o preço da tabela.</summary>
     [ObservableProperty]
-    public partial bool BuscaDeProdutoAberta { get; set; }
+    public partial string PrecoDaEntradaTexto { get; set; } = string.Empty;
 
-    /// <summary>O texto da busca de produto.</summary>
+    /// <summary>O desconto (R$) da linha de entrada de item; vazio é zero.</summary>
     [ObservableProperty]
-    public partial string TextoDaBuscaDeProduto { get; set; } = string.Empty;
+    public partial string DescontoDaEntradaTexto { get; set; } = string.Empty;
 
-    /// <summary>Os produtos encontrados.</summary>
+    /// <summary>O nome e a unidade do produto achado pelo ID ("Café Torrado 500 g · UN"); vazio enquanto nenhum foi achado.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<ItemDeProduto> ResultadosDeProdutos { get; set; } = [];
+    [NotifyPropertyChangedFor(nameof(TemProdutoDaEntrada))]
+    public partial string TextoDoProdutoDaEntrada { get; set; } = string.Empty;
 
-    /// <summary>O produto clicado na lista de busca (inclui o item e volta a ser <c>null</c>).</summary>
+    /// <summary>O que impediu a linha de entrada de incluir o item ("Produto 99 não encontrado neste computador.").</summary>
     [ObservableProperty]
-    public partial ItemDeProduto? ProdutoEscolhido { get; set; }
+    [NotifyPropertyChangedFor(nameof(TemMensagemDaEntrada))]
+    public partial string MensagemDaEntrada { get; set; } = string.Empty;
 
+    /// <summary>A linha de entrada achou um produto (mostra o nome e a unidade abaixo do ID).</summary>
+    public bool TemProdutoDaEntrada => TextoDoProdutoDaEntrada.Length > 0;
+
+    /// <summary>A linha de entrada tem mensagem para mostrar.</summary>
+    public bool TemMensagemDaEntrada => MensagemDaEntrada.Length > 0;
 
     /// <summary>As modalidades do frete que o servidor aceita (a mesma lista do pedido web).</summary>
     public static IReadOnlyList<OpcaoDeFiltro> ModalidadesDeFrete { get; } =
@@ -682,22 +681,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>O documento da transportadora escolhida.</summary>
     [ObservableProperty]
     public partial string TransportadoraDetalhe { get; set; } = string.Empty;
-
-    /// <summary>O painel de busca de transportadora está aberto.</summary>
-    [ObservableProperty]
-    public partial bool BuscaDeTransportadoraAberta { get; set; }
-
-    /// <summary>O texto da busca de transportadora.</summary>
-    [ObservableProperty]
-    public partial string TextoDaBuscaDeTransportadora { get; set; } = string.Empty;
-
-    /// <summary>As transportadoras encontradas (só os clientes marcados como transportadora).</summary>
-    [ObservableProperty]
-    public partial IReadOnlyList<ItemDeCliente> ResultadosDeTransportadoras { get; set; } = [];
-
-    /// <summary>A transportadora clicada na lista de busca (escolhe e volta a ser <c>null</c>).</summary>
-    [ObservableProperty]
-    public partial ItemDeCliente? TransportadoraEscolhida { get; set; }
 
     /// <summary>As linhas da prévia das parcelas ("1/3  10/01/2027  R$ 333,33").</summary>
     [ObservableProperty]
@@ -922,9 +905,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         await _ultimaOperacao;
         await _ultimoSalvamento;
         await _analise.Ultima;
-        await _buscaDeClientes.Ultima;
-        await _buscaDeProdutos.Ultima;
-        await _buscaDeTransportadoras.Ultima;
         await _buscaDaAbaProduto.Ultima;
     }
 
@@ -1049,9 +1029,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             _cadastroDeCliente.Repositorio.Alterado -= AoMudarOsClientesCadastrados;
         }
 
-        _buscaDeClientes.Dispose();
-        _buscaDeProdutos.Dispose();
-        _buscaDeTransportadoras.Dispose();
         _buscaDaAbaProduto.Dispose();
         _cancelamentoDoAviso?.Cancel();
     }
@@ -1244,47 +1221,87 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         _aoSair();
     }
 
-    /// <summary>Abre ou fecha o painel de busca de cliente.</summary>
+    /// <summary>
+    /// Abre o diálogo "Pesquisar cliente" e, escolhido o cadastro, faz dele o cliente do pedido (com a trava de empresa e cliente de sempre). O botão
+    /// "Cadastrar cliente" do diálogo grava o cliente novo (inclusive offline) e ele volta já escolhido.
+    /// </summary>
+    /// <returns>Conclui quando o diálogo fechou e o cliente foi aplicado (ou não).</returns>
     [RelayCommand]
-    public void AlternarBuscaDeCliente()
+    public Task EscolherClienteAsync()
     {
-        if (!PodeTrocarEmpresaECliente)
-        {
-            return;
-        }
-
-        BuscaDeClienteAberta = !BuscaDeClienteAberta;
-        if (BuscaDeClienteAberta)
-        {
-            _ = _buscaDeClientes.BuscarAgora(TextoDaBuscaDeCliente);
-        }
-    }
-
-    /// <summary>Abre o formulário "Cadastrar cliente" com o que foi digitado na pesquisa e, gravado o cliente, escolhe-o no pedido.</summary>
-    /// <returns>Conclui quando o formulário fechou e o cliente foi escolhido (ou não).</returns>
-    [RelayCommand]
-    public Task CadastrarClienteAsync()
-    {
-        _ultimaOperacao = CadastrarEEscolherClienteAsync();
+        _ultimaOperacao = PesquisarEAplicarClienteAsync();
 
         return _ultimaOperacao;
     }
 
-    /// <summary>Abre ou fecha o painel de busca de produto ("Adicionar item").</summary>
+    /// <summary>
+    /// Confere o texto do campo "ID do cliente" (Enter ou Tab): só dígitos, até 9, busca o cliente pelo id e o faz cliente do pedido; qualquer outro texto (CPF,
+    /// CNPJ, razão social, parte do nome, números com 10 ou mais dígitos) abre o diálogo "Pesquisar cliente" já com o texto e a busca feita. Escolhido o cliente,
+    /// o foco vai ao próximo campo do cabeçalho.
+    /// </summary>
+    /// <returns>Conclui quando o cliente foi aplicado (ou o motivo de não aplicar foi mostrado).</returns>
     [RelayCommand]
-    public void AlternarBuscaDeProduto()
+    public Task ConfirmarClienteDoCampoAsync()
     {
-        if (!Editavel)
-        {
-            return;
-        }
+        _ultimaOperacao = ResolverClienteDoCampoAsync();
 
-        MensagemDosItens = string.Empty;
-        BuscaDeProdutoAberta = !BuscaDeProdutoAberta;
-        if (BuscaDeProdutoAberta)
-        {
-            _ = _buscaDeProdutos.BuscarAgora(TextoDaBuscaDeProduto);
-        }
+        return _ultimaOperacao;
+    }
+
+    /// <summary>Abre o diálogo "Pesquisar cliente" pela lupa ou pela tecla F2 do campo "ID do cliente"; o texto digitado (que não seja um ID) vai para a busca.</summary>
+    /// <returns>Conclui quando o diálogo fechou e o cliente escolhido foi aplicado (ou não).</returns>
+    [RelayCommand]
+    public Task PesquisarClienteDoCampoAsync()
+    {
+        var texto = IdDoClienteTexto.Trim();
+        var ehId = EhIdDoCliente(texto) || string.Equals(texto, _textoDoIdDoClienteMostrado, StringComparison.Ordinal);
+        _ultimaOperacao = PesquisarEAplicarClienteDoCampoAsync(ehId ? string.Empty : texto);
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>Abre o diálogo "Pesquisar transportadora" (só cadastros marcados como transportadora) e faz do escolhido a transportadora do pedido.</summary>
+    /// <returns>Conclui quando o diálogo fechou e a transportadora foi aplicada (ou não).</returns>
+    [RelayCommand]
+    public Task EscolherTransportadoraAsync()
+    {
+        _ultimaOperacao = PesquisarEAplicarTransportadoraAsync();
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>
+    /// Confere o ID digitado na linha de entrada (Enter ou Tab no campo): só dígitos busca o produto pelo id; texto abre o diálogo "Pesquisar produto" já com
+    /// o texto e a busca feita. Achado o produto, mostra nome e unidade, preenche o valor unitário e leva o foco à quantidade.
+    /// </summary>
+    /// <returns>Conclui quando o produto foi achado (ou o motivo de não achar foi mostrado).</returns>
+    [RelayCommand]
+    public Task ConfirmarProdutoDaEntradaAsync()
+    {
+        _ultimaOperacao = ResolverProdutoDaEntradaAsync();
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>Abre o diálogo "Pesquisar produto" (a lupa e a tecla F2 da linha de entrada); o texto com letras já digitado no ID vai para a busca.</summary>
+    /// <returns>Conclui quando o diálogo fechou e o produto escolhido foi conferido.</returns>
+    [RelayCommand]
+    public Task PesquisarProdutoAsync()
+    {
+        var texto = IdDoProdutoTexto.Trim();
+        _ultimaOperacao = PesquisarEEscolherProdutoAsync(SoTemDigitos(texto) ? string.Empty : texto);
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>Lança no pedido o item da linha de entrada (ID, quantidade, valor unitário e desconto), limpa a linha e devolve o foco ao ID.</summary>
+    /// <returns>Conclui quando o item entrou (ou o motivo de não entrar foi mostrado).</returns>
+    [RelayCommand]
+    public Task AdicionarItemDaEntradaAsync()
+    {
+        _ultimaOperacao = IncluirDaEntradaAsync();
+
+        return _ultimaOperacao;
     }
 
     /// <summary>Leva o foco ao campo do problema.</summary>
@@ -1295,22 +1312,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         if (problema is not null)
         {
             SolicitarFoco(problema.Campo);
-        }
-    }
-
-    /// <summary>Abre ou fecha o painel de busca de transportadora.</summary>
-    [RelayCommand]
-    public void AlternarBuscaDeTransportadora()
-    {
-        if (!Editavel)
-        {
-            return;
-        }
-
-        BuscaDeTransportadoraAberta = !BuscaDeTransportadoraAberta;
-        if (BuscaDeTransportadoraAberta)
-        {
-            _ = _buscaDeTransportadoras.BuscarAgora(TextoDaBuscaDeTransportadora);
         }
     }
 
@@ -1342,7 +1343,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return;
         }
 
-        var tarefa = IncluirProdutoAsync(alvo.Id, daAbaProduto: true);
+        var tarefa = IncluirProdutoAsync(alvo.Id);
         _ultimaOperacao = tarefa;
         if (await tarefa)
         {
@@ -1483,17 +1484,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     partial void OnInfoAdicionaisTextoChanged(string value) => AoAlterar();
 
-    partial void OnTextoDaBuscaDeTransportadoraChanged(string value) => _buscaDeTransportadoras.Agendar(value);
-
     partial void OnTextoDaBuscaDaAbaProdutoChanged(string value) => BuscarNaAbaProduto();
-
-    partial void OnTransportadoraEscolhidaChanged(ItemDeCliente? value)
-    {
-        if (value is not null)
-        {
-            _ultimaOperacao = EscolherTransportadoraAsync(value.Id);
-        }
-    }
 
     partial void OnTipoSelecionadoChanged(OpcaoDeFiltro? value)
     {
@@ -1520,30 +1511,29 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     partial void OnDescontoTextoChanged(string value) => AoAlterar();
 
-    partial void OnTextoDaBuscaDeClienteChanged(string value)
+    partial void OnIdDoClienteTextoChanged(string value)
     {
-        _buscaDeClientes.Agendar(value);
-        OnPropertyChanged(nameof(TextoDeNenhumClienteNaBusca));
-        OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
-    }
-
-    partial void OnBuscaDeClienteAbertaChanged(bool value) => OnPropertyChanged(nameof(MostrarNenhumClienteNaBusca));
-
-    partial void OnTextoDaBuscaDeProdutoChanged(string value) => _buscaDeProdutos.Agendar(value);
-
-    partial void OnClienteEscolhidoChanged(ItemDeCliente? value)
-    {
-        if (value is not null)
+        if (!_atualizandoIdDoCliente)
         {
-            _ultimaOperacao = EscolherClienteAsync(value.Id);
+            // Digitar de novo apaga o aviso da tentativa anterior; o cliente do pedido só muda quando o novo é escolhido.
+            MensagemDoCliente = string.Empty;
         }
     }
 
-    partial void OnProdutoEscolhidoChanged(ItemDeProduto? value)
+    partial void OnIdDoProdutoTextoChanged(string value)
     {
-        if (value is not null)
+        if (!_atualizandoEntrada)
         {
-            _ultimaOperacao = IncluirProdutoAsync(value.Id);
+            // O ID mudou depois de achado: o produto achado deixa de valer e o ID novo é conferido só no Enter, no Tab ou em "Adicionar".
+            _produtoDaEntradaId = null;
+            TextoDoProdutoDaEntrada = string.Empty;
+            MensagemDaEntrada = string.Empty;
+            if (PrecoDaEntradaTexto == _precoPreenchidoPeloApp)
+            {
+                PrecoDaEntradaTexto = string.Empty;
+            }
+
+            _precoPreenchidoPeloApp = null;
         }
     }
 
@@ -1623,6 +1613,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             _cliente = cliente;
             _clienteId = pedido.ClienteId;
+            MostrarIdDoCliente(pedido.ClienteId);
             ClienteNome = cliente?.Nome ?? (pedido.ClienteId is null ? "Nenhum cliente escolhido" : "Cliente não encontrado nos cadastros");
             ClienteDetalhe = cliente is null
                 ? string.Empty
@@ -1986,29 +1977,181 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
     }
 
-    private async Task CadastrarEEscolherClienteAsync()
+    /// <summary>Abre o diálogo "Pesquisar cliente" (com o texto já digitado, se houver) e aplica o cadastro escolhido.</summary>
+    /// <param name="textoInicial">O que já vem na caixa de busca do diálogo.</param>
+    /// <returns><c>true</c> se um cliente foi escolhido e aplicado ao pedido.</returns>
+    private async Task<bool> PesquisarEAplicarClienteAsync(string textoInicial = "")
+    {
+        if (_encerrado || !PodeTrocarEmpresaECliente)
+        {
+            return false;
+        }
+
+        var modelo = new PesquisaDePessoaViewModel(
+            _modulo.Catalogo,
+            ModoDePesquisaDePessoa.Cliente,
+            textoInicial,
+            _atrasoDaBusca,
+            cadastrar: _cadastroDeCliente is null ? null : CadastrarClienteDoPedidoAsync,
+            podeCadastrar: () => _cadastroDeCliente?.TemPermissao() == true,
+            idAposOCadastro: IdDoClienteAposOCadastro);
+        try
+        {
+            var escolhido = await _dialogos.PesquisarPessoaAsync(modelo);
+            if (escolhido is null || _encerrado)
+            {
+                return false;
+            }
+
+            return await AplicarClienteAsync(escolhido.Id) == AplicacaoDoCliente.Aplicado;
+        }
+        finally
+        {
+            modelo.Dispose();
+        }
+    }
+
+    /// <summary>O mesmo diálogo, aberto pelo campo "ID do cliente": escolhido o cliente, o foco vai ao próximo campo; cancelado, volta ao campo com o texto como estava.</summary>
+    private async Task<bool> PesquisarEAplicarClienteDoCampoAsync(string textoInicial)
+    {
+        if (_encerrado || !PodeTrocarEmpresaECliente)
+        {
+            return false;
+        }
+
+        MensagemDoCliente = string.Empty;
+        var aplicado = await PesquisarEAplicarClienteAsync(textoInicial);
+        if (!_encerrado)
+        {
+            SolicitarFoco(aplicado ? CampoDaEmpresa : CampoDoIdDoCliente);
+        }
+
+        return aplicado;
+    }
+
+    /// <summary>Lê o campo "ID do cliente": só dígitos (até 9) é o id; o resto vira pesquisa.</summary>
+    private async Task<bool> ResolverClienteDoCampoAsync()
+    {
+        if (_encerrado || !PodeTrocarEmpresaECliente)
+        {
+            return false;
+        }
+
+        var texto = IdDoClienteTexto.Trim();
+        if (texto.Length == 0)
+        {
+            return false;
+        }
+
+        if (_clienteId is not null && string.Equals(texto, _textoDoIdDoClienteMostrado, StringComparison.Ordinal))
+        {
+            // O campo ainda mostra o id do cliente que já é do pedido: nada a conferir, segue para o próximo campo.
+            SolicitarFoco(CampoDaEmpresa);
+
+            return true;
+        }
+
+        return EhIdDoCliente(texto) ? await AcharClienteDoCampoAsync(texto) : await PesquisarEAplicarClienteDoCampoAsync(texto);
+    }
+
+    /// <summary>Procura o cliente ativo pelo id digitado e o faz cliente do pedido pelo mesmo caminho do diálogo.</summary>
+    private async Task<bool> AcharClienteDoCampoAsync(string idDigitado)
+    {
+        MensagemDoCliente = string.Empty;
+        var resultado = long.TryParse(idDigitado, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? await AplicarClienteAsync(id, exigirAtivo: true)
+            : AplicacaoDoCliente.NaoAchado;
+        if (_encerrado)
+        {
+            return false;
+        }
+
+        if (resultado == AplicacaoDoCliente.Aplicado)
+        {
+            SolicitarFoco(CampoDaEmpresa);
+
+            return true;
+        }
+
+        if (resultado == AplicacaoDoCliente.NaoAchado)
+        {
+            MensagemDoCliente = $"Cliente {idDigitado} não encontrado neste computador.";
+        }
+
+        SolicitarFoco(CampoDoIdDoCliente);
+
+        return false;
+    }
+
+    private static bool EhIdDoCliente(string texto) => SoTemDigitos(texto) && texto.Length <= MaximoDeDigitosDoIdDoCliente;
+
+    /// <summary>Mostra no campo o id do cliente do pedido (o texto que a pessoa digitou some).</summary>
+    private void MostrarIdDoCliente(long? clienteId)
+    {
+        _atualizandoIdDoCliente = true;
+        try
+        {
+            _textoDoIdDoClienteMostrado = clienteId switch
+            {
+                null => null,
+                < 0 => IdDoClienteNovo,
+                { } id => id.ToString(CultureInfo.InvariantCulture),
+            };
+            IdDoClienteTexto = _textoDoIdDoClienteMostrado ?? string.Empty;
+            MensagemDoCliente = string.Empty;
+        }
+        finally
+        {
+            _atualizandoIdDoCliente = false;
+        }
+    }
+
+    private async Task PesquisarEAplicarTransportadoraAsync()
+    {
+        if (_encerrado || !Editavel)
+        {
+            return;
+        }
+
+        var modelo = new PesquisaDePessoaViewModel(_modulo.Catalogo, ModoDePesquisaDePessoa.Transportadora, atraso: _atrasoDaBusca);
+        try
+        {
+            var escolhida = await _dialogos.PesquisarPessoaAsync(modelo);
+            if (escolhida is null || _encerrado)
+            {
+                return;
+            }
+
+            await AplicarTransportadoraAsync(escolhida.Id);
+        }
+        finally
+        {
+            modelo.Dispose();
+        }
+    }
+
+    /// <summary>Abre o formulário "Cadastrar cliente" com o que foi digitado na pesquisa e devolve o id do cliente gravado.</summary>
+    /// <param name="textoDigitado">O que estava na caixa de busca do diálogo.</param>
+    /// <returns>O id do cliente (local, se ainda não foi ao servidor), ou <c>null</c> se o formulário foi cancelado ou o cadastro não está liberado.</returns>
+    private async Task<long?> CadastrarClienteDoPedidoAsync(string textoDigitado)
     {
         if (_cadastroDeCliente is null || _encerrado || !PodeTrocarEmpresaECliente || !_cadastroDeCliente.TemPermissao())
         {
-            return;
+            return null;
         }
 
-        var formulario = new CadastroDoClienteViewModel(_cadastroDeCliente.Repositorio, _modulo.Catalogo, TextoDaBuscaDeCliente);
+        var formulario = new CadastroDoClienteViewModel(_cadastroDeCliente.Repositorio, _modulo.Catalogo, textoDigitado, consultas: _cadastroDeCliente.Consultas?.ComEmpresaDoPedido(() => EmpresaSelecionada?.Id));
         var resultado = await _dialogos.CadastrarClienteAsync(formulario);
-        if (resultado.Desfecho == DesfechoDoFormularioDeCliente.Cancelado || _encerrado)
-        {
-            return;
-        }
 
-        await EscolherClienteAsync(resultado.IdDoCliente);
+        return resultado.Desfecho == DesfechoDoFormularioDeCliente.Cancelado ? null : resultado.IdDoCliente;
     }
 
-    /// <summary>O id que vale para o pedido: o cliente cadastrado só aqui troca de id quando o servidor o aceita, e o editor aberto ainda pode ter o antigo.</summary>
-    private long? ClienteIdAtual()
+    /// <summary>Com conexão o servidor pode aceitar o cliente novo antes de a pesquisa lê-lo: devolve então o id do servidor, que é o que o catálogo passa a ter.</summary>
+    private long IdDoClienteAposOCadastro(long id)
     {
-        if (_cadastroDeCliente is null || _clienteId is not { } id || id >= 0)
+        if (_cadastroDeCliente is null || id >= 0)
         {
-            return _clienteId;
+            return id;
         }
 
         try
@@ -2020,6 +2163,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return id;
         }
     }
+
+    /// <summary>O id que vale para o pedido: o cliente cadastrado só aqui troca de id quando o servidor o aceita, e o editor aberto ainda pode ter o antigo.</summary>
+    private long? ClienteIdAtual() => _clienteId is { } id ? IdDoClienteAposOCadastro(id) : null;
 
     private void AoMudarOsClientesCadastrados()
     {
@@ -2095,30 +2241,32 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         AvisoDoClienteNovo = aviso;
         OnPropertyChanged(nameof(AvisoDoClienteNovo));
         OnPropertyChanged(nameof(TemAvisoDoClienteNovo));
-        OnPropertyChanged(nameof(PodeCadastrarClienteNaBusca));
     }
 
-    private async Task EscolherClienteAsync(long clienteId)
+    private async Task<AplicacaoDoCliente> AplicarClienteAsync(long clienteId, bool exigirAtivo = false)
     {
         ClienteLocal? cliente;
         IReadOnlyList<TipoDeCobrancaLocal> tipos = _tipos;
         IReadOnlyList<PlanoDePagamentoLocal> planos = _planos;
         try
         {
-            cliente = await Task.Run(() => _modulo.Catalogo.ObterCliente(clienteId));
+            cliente = await Task.Run(() => LerCliente(clienteId));
         }
         catch (SqliteException)
         {
             MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
-            ClienteEscolhido = null;
 
-            return;
+            return AplicacaoDoCliente.Falhou;
         }
 
-        ClienteEscolhido = null;
-        if (cliente is null || _encerrado || !PodeTrocarEmpresaECliente)
+        if (_encerrado || !PodeTrocarEmpresaECliente)
         {
-            return;
+            return AplicacaoDoCliente.Falhou;
+        }
+
+        if (cliente is null || (exigirAtivo && !cliente.Ativo))
+        {
+            return AplicacaoDoCliente.NaoAchado;
         }
 
         var atual = Montar();
@@ -2139,46 +2287,46 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             CpfCnpjConsumidorTexto = string.Empty;
         }
 
-        BuscaDeClienteAberta = false;
-        TextoDaBuscaDeCliente = string.Empty;
         AoAlterar();
+
+        return AplicacaoDoCliente.Aplicado;
     }
 
-    private async Task<bool> IncluirProdutoAsync(long produtoId, bool daAbaProduto = false)
+    /// <summary>Lê o cliente no banco local; um cliente novo que o servidor aceitou entre a escolha e a leitura é lido pelo id que o servidor deu.</summary>
+    private ClienteLocal? LerCliente(long clienteId)
     {
-        ProdutoEscolhido = null;
-        if (!Editavel || _encerrado)
+        if (_modulo.Catalogo.ObterCliente(clienteId) is { } cliente)
+        {
+            return cliente;
+        }
+
+        var idAtual = IdDoClienteAposOCadastro(clienteId);
+
+        return idAtual == clienteId ? null : _modulo.Catalogo.ObterCliente(idAtual);
+    }
+
+    /// <summary>O que aconteceu ao tentar fazer um cadastro o cliente do pedido.</summary>
+    private enum AplicacaoDoCliente
+    {
+        /// <summary>O cliente virou o do pedido.</summary>
+        Aplicado,
+
+        /// <summary>Não existe (ou está inativo, quando o chamador exige ativo) neste computador.</summary>
+        NaoAchado,
+
+        /// <summary>A leitura falhou, o editor fechou ou a trava de empresa e cliente impede a troca.</summary>
+        Falhou,
+    }
+
+    /// <summary>Inclui 1 unidade do produto pelo preço da tabela (a aba Produto).</summary>
+    private async Task<bool> IncluirProdutoAsync(long produtoId)
+    {
+        if (!PodeIncluirItens(out var empresaId, out var regiaoId))
         {
             return false;
         }
 
-        if (Itens.Count >= ValidadorDoPedido.MaximoDeItens)
-        {
-            MensagemDosItens = $"O pedido aceita no máximo {ValidadorDoPedido.MaximoDeItens} itens.";
-
-            return false;
-        }
-
-        if (EmpresaSelecionada?.Id is not { } empresaId || RegiaoSelecionada?.Id is not { } regiaoId)
-        {
-            MensagemDosItens = "Escolha a empresa e a região antes de incluir itens.";
-
-            return false;
-        }
-
-        ProdutoLocal? produto;
-        PrecoDoItem? preco;
-        try
-        {
-            (produto, preco) = await Task.Run(() => (_modulo.Catalogo.ObterProduto(produtoId), _modulo.Precos.Calcular(empresaId, regiaoId, produtoId)));
-        }
-        catch (SqliteException)
-        {
-            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
-
-            return false;
-        }
-
+        var (produto, preco) = await CarregarProdutoEPrecoAsync(produtoId, empresaId, regiaoId);
         if (produto is null || _encerrado || !Editavel)
         {
             return false;
@@ -2191,23 +2339,299 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return false;
         }
 
-        var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, 1m, preco.Final, 0m));
-        Itens.Add(linha);
-        Reindexar();
-        linha.MostrarReferencia(preco, conferido: true);
-        MensagemDosItens = string.Empty;
-        if (!daAbaProduto)
-        {
-            BuscaDeProdutoAberta = false;
-            TextoDaBuscaDeProduto = string.Empty;
-        }
-
-        AoAlterar();
+        AcrescentarLinha(produto, preco, 1m, preco.Final, 0m);
 
         return true;
     }
 
-    private async Task EscolherTransportadoraAsync(long transportadoraId)
+    /// <summary>Confere se dá para incluir mais um item (pedido editável, abaixo do limite, com empresa e região); senão deixa o motivo em <see cref="MensagemDosItens"/>.</summary>
+    private bool PodeIncluirItens(out long empresaId, out long regiaoId)
+    {
+        empresaId = 0;
+        regiaoId = 0;
+        if (!Editavel || _encerrado)
+        {
+            return false;
+        }
+
+        if (Itens.Count >= ValidadorDoPedido.MaximoDeItens)
+        {
+            MensagemDosItens = $"O pedido aceita no máximo {ValidadorDoPedido.MaximoDeItens} itens.";
+
+            return false;
+        }
+
+        if (EmpresaSelecionada?.Id is not { } empresa || RegiaoSelecionada?.Id is not { } regiao)
+        {
+            MensagemDosItens = "Escolha a empresa e a região antes de incluir itens.";
+
+            return false;
+        }
+
+        empresaId = empresa;
+        regiaoId = regiao;
+
+        return true;
+    }
+
+    /// <summary>Lê o produto e o preço de tabela dele no banco local (fora da thread de interface); falha de leitura deixa o aviso e devolve vazio.</summary>
+    private async Task<(ProdutoLocal? Produto, PrecoDoItem? Preco)> CarregarProdutoEPrecoAsync(long produtoId, long? empresaId, long? regiaoId)
+    {
+        try
+        {
+            return await Task.Run(() => (_modulo.Catalogo.ObterProduto(produtoId), empresaId is { } empresa ? _modulo.Precos.Calcular(empresa, regiaoId, produtoId) : null));
+        }
+        catch (SqliteException)
+        {
+            MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
+
+            return (null, null);
+        }
+    }
+
+    private void AcrescentarLinha(ProdutoLocal produto, PrecoDoItem? preco, decimal quantidade, decimal precoUnitario, decimal desconto)
+    {
+        var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, quantidade, precoUnitario, desconto));
+        Itens.Add(linha);
+        Reindexar();
+        linha.MostrarReferencia(preco, conferido: true);
+        MensagemDosItens = string.Empty;
+        AoAlterar();
+    }
+
+    private static bool SoTemDigitos(string texto) => texto.Length > 0 && texto.All(char.IsAsciiDigit);
+
+    /// <summary>Acha o produto que a linha de entrada aponta: só dígitos é o id; texto abre o diálogo "Pesquisar produto" já com o texto digitado.</summary>
+    private async Task<bool> ResolverProdutoDaEntradaAsync()
+    {
+        if (_encerrado || !Editavel)
+        {
+            return false;
+        }
+
+        var texto = IdDoProdutoTexto.Trim();
+        if (texto.Length == 0)
+        {
+            return false;
+        }
+
+        if (_produtoDaEntradaId is not null)
+        {
+            SolicitarFoco(CampoDaQuantidadeDaEntrada);
+
+            return true;
+        }
+
+        return SoTemDigitos(texto) ? await AcharProdutoDaEntradaAsync(texto) : await PesquisarEEscolherProdutoAsync(texto);
+    }
+
+    private async Task<bool> PesquisarEEscolherProdutoAsync(string textoInicial)
+    {
+        if (_encerrado || !Editavel)
+        {
+            return false;
+        }
+
+        MensagemDaEntrada = string.Empty;
+        var empresaId = EmpresaSelecionada?.Id;
+        var regiaoId = RegiaoSelecionada?.Id;
+        var modelo = new PesquisaDeProdutoViewModel(texto => BuscaDeProdutosComPreco.Buscar(_modulo, texto, empresaId, regiaoId, LimiteDasBuscas), textoInicial, _atrasoDaBusca);
+        try
+        {
+            var escolhido = await _dialogos.PesquisarProdutoAsync(modelo);
+            if (escolhido is null || _encerrado || !Editavel)
+            {
+                SolicitarFoco(CampoDoIdDaEntrada);
+
+                return false;
+            }
+
+            return await AcharProdutoDaEntradaAsync(escolhido.Id.ToString(CultureInfo.InvariantCulture));
+        }
+        finally
+        {
+            modelo.Dispose();
+        }
+    }
+
+    /// <summary>Procura o produto pelo id digitado; achado e ativo, mostra o nome, preenche o preço da tabela e leva o foco à quantidade.</summary>
+    private async Task<bool> AcharProdutoDaEntradaAsync(string idDigitado)
+    {
+        MensagemDaEntrada = string.Empty;
+        ProdutoLocal? produto = null;
+        PrecoDoItem? preco = null;
+        if (long.TryParse(idDigitado, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            (produto, preco) = await CarregarProdutoEPrecoAsync(id, EmpresaSelecionada?.Id, RegiaoSelecionada?.Id);
+        }
+
+        if (_encerrado || !Editavel)
+        {
+            return false;
+        }
+
+        if (produto is not { Ativo: true })
+        {
+            _produtoDaEntradaId = null;
+            TextoDoProdutoDaEntrada = string.Empty;
+            MensagemDaEntrada = $"Produto {idDigitado} não encontrado neste computador.";
+            SolicitarFoco(CampoDoIdDaEntrada);
+
+            return false;
+        }
+
+        _atualizandoEntrada = true;
+        try
+        {
+            IdDoProdutoTexto = produto.Id.ToString(CultureInfo.InvariantCulture);
+            _produtoDaEntradaId = produto.Id;
+            TextoDoProdutoDaEntrada = string.IsNullOrWhiteSpace(produto.UnidadeDeMedida) ? produto.Nome : $"{produto.Nome} · {produto.UnidadeDeMedida.Trim()}";
+            if (string.IsNullOrWhiteSpace(PrecoDaEntradaTexto) || PrecoDaEntradaTexto == _precoPreenchidoPeloApp)
+            {
+                _precoPreenchidoPeloApp = preco is null ? null : Formatacao.Moeda(preco.Final);
+                PrecoDaEntradaTexto = _precoPreenchidoPeloApp ?? string.Empty;
+            }
+
+            if (string.IsNullOrWhiteSpace(QuantidadeDaEntradaTexto))
+            {
+                QuantidadeDaEntradaTexto = "1";
+            }
+        }
+        finally
+        {
+            _atualizandoEntrada = false;
+        }
+
+        SolicitarFoco(CampoDaQuantidadeDaEntrada);
+
+        return true;
+    }
+
+    /// <summary>Lança a linha de entrada no pedido com o que foi digitado, limpa a linha e devolve o foco ao ID.</summary>
+    private async Task IncluirDaEntradaAsync()
+    {
+        if (_encerrado || !Editavel)
+        {
+            return;
+        }
+
+        MensagemDaEntrada = string.Empty;
+        var texto = IdDoProdutoTexto.Trim();
+        if (texto.Length == 0)
+        {
+            MensagemDaEntrada = "Informe o ID do produto.";
+            SolicitarFoco(CampoDoIdDaEntrada);
+
+            return;
+        }
+
+        if (_produtoDaEntradaId is null)
+        {
+            // O ID ainda não foi conferido (nem Enter nem Tab): confere agora. Texto com letras abre a pesquisa e para aí, para a pessoa rever quantidade e preço.
+            var letras = !SoTemDigitos(texto);
+            if (!await ResolverProdutoDaEntradaAsync() || letras)
+            {
+                return;
+            }
+        }
+
+        if (!PodeIncluirItens(out var empresaId, out var regiaoId) || _produtoDaEntradaId is not { } produtoId)
+        {
+            return;
+        }
+
+        var (produto, tabela) = await CarregarProdutoEPrecoAsync(produtoId, empresaId, regiaoId);
+        if (_encerrado || !Editavel)
+        {
+            return;
+        }
+
+        if (produto is not { Ativo: true })
+        {
+            MensagemDaEntrada = $"Produto {texto} não encontrado neste computador.";
+            SolicitarFoco(CampoDoIdDaEntrada);
+
+            return;
+        }
+
+        if (LinhaDoItemViewModel.LerQuantidade(QuantidadeDaEntradaTexto, out var quantidade) is { } erroDaQuantidade)
+        {
+            ReprovarEntrada(erroDaQuantidade, CampoDaQuantidadeDaEntrada);
+
+            return;
+        }
+
+        decimal precoUnitario;
+        if (string.IsNullOrWhiteSpace(PrecoDaEntradaTexto))
+        {
+            if (tabela is null)
+            {
+                ReprovarEntrada("Sem preço cadastrado para esta empresa e região.", CampoDoPrecoDaEntrada);
+
+                return;
+            }
+
+            precoUnitario = tabela.Final;
+        }
+        else if (LinhaDoItemViewModel.LerPreco(PrecoDaEntradaTexto, out precoUnitario) is { } erroDoPreco)
+        {
+            ReprovarEntrada(erroDoPreco, CampoDoPrecoDaEntrada);
+
+            return;
+        }
+
+        if (LinhaDoItemViewModel.LerDesconto(DescontoDaEntradaTexto, out var desconto) is { } erroDoDesconto)
+        {
+            ReprovarEntrada(erroDoDesconto, CampoDoDescontoDaEntrada);
+
+            return;
+        }
+
+        var problema = ValidadorDoPedido.ConferirQuantidadePrecoEDesconto(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, quantidade, precoUnitario, desconto)).FirstOrDefault();
+        if (problema is not null)
+        {
+            ReprovarEntrada(problema.Mensagem, problema.Campo switch
+            {
+                "Quantidade" => CampoDaQuantidadeDaEntrada,
+                "Desconto" => CampoDoDescontoDaEntrada,
+                _ => CampoDoPrecoDaEntrada,
+            });
+
+            return;
+        }
+
+        AcrescentarLinha(produto, tabela, quantidade, precoUnitario, desconto);
+        LimparEntrada();
+        SolicitarFoco(CampoDoIdDaEntrada);
+    }
+
+    private void ReprovarEntrada(string mensagem, string campo)
+    {
+        MensagemDaEntrada = mensagem;
+        SolicitarFoco(campo);
+    }
+
+    private void LimparEntrada()
+    {
+        _atualizandoEntrada = true;
+        try
+        {
+            IdDoProdutoTexto = string.Empty;
+            QuantidadeDaEntradaTexto = string.Empty;
+            PrecoDaEntradaTexto = string.Empty;
+            DescontoDaEntradaTexto = string.Empty;
+            TextoDoProdutoDaEntrada = string.Empty;
+            MensagemDaEntrada = string.Empty;
+            _produtoDaEntradaId = null;
+            _precoPreenchidoPeloApp = null;
+        }
+        finally
+        {
+            _atualizandoEntrada = false;
+        }
+    }
+
+    private async Task AplicarTransportadoraAsync(long transportadoraId)
     {
         ClienteLocal? transportadora;
         try
@@ -2217,20 +2641,16 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         catch (SqliteException)
         {
             MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
-            TransportadoraEscolhida = null;
 
             return;
         }
 
-        TransportadoraEscolhida = null;
         if (transportadora is null || _encerrado || !Editavel)
         {
             return;
         }
 
         DefinirTransportadora(transportadora.Id, transportadora);
-        BuscaDeTransportadoraAberta = false;
-        TextoDaBuscaDeTransportadora = string.Empty;
         AoAlterar();
     }
 
@@ -2342,26 +2762,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             _buscaDaAbaProduto.Agendar(entrada);
         }
-    }
-
-    private IReadOnlyList<LinhaDoProdutoDaAba> BuscarProdutosComPreco(BuscaDaAbaProduto entrada)
-    {
-        var produtos = _modulo.Catalogo.BuscarProdutos(entrada.Texto, LimiteDasBuscas);
-
-        return
-        [
-            .. produtos.Select(produto =>
-            {
-                var preco = entrada.EmpresaId is { } empresaId && entrada.RegiaoId is { } regiaoId ? _modulo.Precos.Calcular(empresaId, regiaoId, produto.Id) : null;
-
-                return new LinhaDoProdutoDaAba(
-                    produto.Id,
-                    produto.Nome,
-                    produto.Sku?.Trim() ?? string.Empty,
-                    produto.UnidadeDeMedida?.Trim() ?? string.Empty,
-                    preco is null ? "Sem preço" : Formatacao.Moeda(preco.Final));
-            }),
-        ];
     }
 
     private void MostrarAvisoDeAdicionado()

@@ -38,11 +38,12 @@ public sealed class CatalogoLocal
     /// <param name="incluirInativos"><c>true</c> inclui os clientes inativos.</param>
     /// <param name="apenasTransportadoras"><c>true</c> traz só os cadastros com a flag de transportadora.</param>
     /// <param name="apenasPendentes"><c>true</c> traz só os clientes cadastrados neste computador que o servidor ainda não aceitou (pendentes e recusados).</param>
+    /// <param name="apenasFornecedores"><c>true</c> traz só os cadastros com a flag de fornecedor (combina com <paramref name="apenasTransportadoras"/>: vale as duas).</param>
     /// <returns>A página de resultados: primeiro os clientes ainda não cadastrados no servidor, depois os demais em ordem alfabética sem acento.</returns>
-    public IReadOnlyList<ClienteResumo> BuscarClientes(string? texto, long? empresaId = null, int limite = 50, int deslocamento = 0, bool incluirInativos = false, bool apenasTransportadoras = false, bool apenasPendentes = false)
+    public IReadOnlyList<ClienteResumo> BuscarClientes(string? texto, long? empresaId = null, int limite = 50, int deslocamento = 0, bool incluirInativos = false, bool apenasTransportadoras = false, bool apenasPendentes = false, bool apenasFornecedores = false)
     {
         _ = empresaId;
-        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos, apenasTransportadoras, apenasPendentes);
+        var (condicao, parametros) = CondicaoDeClientes(texto, incluirInativos, apenasTransportadoras, apenasPendentes, apenasFornecedores);
 
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
@@ -424,7 +425,7 @@ public sealed class CatalogoLocal
     private static string Escapar(string texto) =>
         texto.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 
-    private static (string Condicao, List<(string Nome, object Valor)> Parametros) CondicaoDeClientes(string? texto, bool incluirInativos, bool apenasTransportadoras = false, bool apenasPendentes = false)
+    private static (string Condicao, List<(string Nome, object Valor)> Parametros) CondicaoDeClientes(string? texto, bool incluirInativos, bool apenasTransportadoras = false, bool apenasPendentes = false, bool apenasFornecedores = false)
     {
         var condicoes = new List<string>();
         var parametros = new List<(string, object)>();
@@ -441,6 +442,11 @@ public sealed class CatalogoLocal
         if (apenasTransportadoras)
         {
             condicoes.Add("c.transportadora = 1");
+        }
+
+        if (apenasFornecedores)
+        {
+            condicoes.Add("c.fornecedor = 1");
         }
 
         var indice = 0;

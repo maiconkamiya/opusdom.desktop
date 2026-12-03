@@ -36,17 +36,30 @@ public sealed class ClienteNovoTestes
         return editor;
     }
 
-    private static async Task DigitarNaPesquisaAsync(EditorDoPedidoViewModel editor, string texto)
+    /// <summary>
+    /// Abre o diálogo "Pesquisar cliente" pelo editor, mostra-o numa janela de verdade, digita o texto e roda <paramref name="aoDigitar"/> (que confere a janela e,
+    /// se quiser, aciona "Cadastrar cliente"); depois fecha a janela. Sem escolher ninguém, o diálogo termina cancelado.
+    /// </summary>
+    private static async Task NaPesquisaDeClienteAsync(AmbienteDeApp ambiente, EditorDoPedidoViewModel editor, string digitado, Func<JanelaDePesquisa, PesquisaDePessoaViewModel, Task> aoDigitar)
     {
-        if (!editor.BuscaDeClienteAberta)
+        ambiente.Dialogos.AoPesquisarPessoa = async modelo =>
         {
-            editor.AlternarBuscaDeClienteCommand.Execute(null);
-        }
-
-        editor.TextoDaBuscaDeCliente = texto;
+            var janelaDePesquisa = new JanelaDePesquisa(modelo);
+            janelaDePesquisa.Show();
+            modelo.Texto = digitado;
+            await modelo.AguardarBuscaAsync();
+            AuxiliarDeInterface.Assentar();
+            await aoDigitar(janelaDePesquisa, modelo);
+            janelaDePesquisa.Close();
+        };
+        await editor.EscolherClienteCommand.ExecuteAsync(null);
         await editor.AguardarAsync();
         AuxiliarDeInterface.Assentar();
     }
+
+    /// <summary>A pessoa abre "Pesquisar cliente", digita o texto e aciona "Cadastrar cliente" (o formulário responde como <c>AoAbrirFormularioDeCliente</c> mandar).</summary>
+    private static Task CadastrarPelaPesquisaAsync(AmbienteDeApp ambiente, EditorDoPedidoViewModel editor, string digitado) =>
+        NaPesquisaDeClienteAsync(ambiente, editor, digitado, async (_, modelo) => await modelo.CadastrarCommand.ExecuteAsync(null));
 
     /// <summary>Preenche o formulário como o vendedor faria (os padrões já vêm escolhidos) e cadastra.</summary>
     private static void Cadastrar(CadastroDoClienteViewModel formulario, string documento = ClientesDeTeste.CpfNovo, string nome = "Maria das Dores Lima")
@@ -76,11 +89,12 @@ public sealed class ClienteNovoTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: comPermissao);
             var editor = await NovoPedidoAsync(janela, inicial);
 
-            editor.AlternarBuscaDeClienteCommand.Execute(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            await NaPesquisaDeClienteAsync(ambiente, editor, string.Empty, (pesquisa, _) =>
+            {
+                Assert.Equal(comPermissao, pesquisa.Achar<Button>("BotaoCadastrarClienteNaPesquisa").IsEffectivelyVisible);
 
-            Assert.Equal(comPermissao, janela.Achar<Button>("BotaoCadastrarClienteNaBusca").IsEffectivelyVisible);
+                return Task.CompletedTask;
+            });
 
             janela.Close();
         });
@@ -95,15 +109,18 @@ public sealed class ClienteNovoTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
             var editor = await NovoPedidoAsync(janela, inicial);
 
-            await DigitarNaPesquisaAsync(editor, "Zélia Inexistente");
+            await NaPesquisaDeClienteAsync(ambiente, editor, "Zélia Inexistente", async (pesquisa, modelo) =>
+            {
+                Assert.True(pesquisa.Achar<TextBlock>("TextoDeNenhumNaPesquisa").IsEffectivelyVisible);
+                Assert.Equal("Nenhum cadastro encontrado para \"Zélia Inexistente\".", pesquisa.Achar<TextBlock>("TextoDeNenhumNaPesquisa").Text);
+                Assert.True(pesquisa.Achar<Button>("BotaoCadastrarClienteNaPesquisa").IsEffectivelyVisible);
 
-            Assert.True(janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").IsEffectivelyVisible);
-            Assert.Equal("Nenhum cliente encontrado para \"Zélia Inexistente\". Cadastrar este cliente?", janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").Text);
-            Assert.True(janela.Achar<Button>("BotaoCadastrarClienteNaBusca").IsEffectivelyVisible);
-
-            // Com resultado, o estado vazio some.
-            await DigitarNaPesquisaAsync(editor, "Mercearia");
-            Assert.False(janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").IsEffectivelyVisible);
+                // Com resultado, o estado vazio some.
+                modelo.Texto = "Mercearia";
+                await modelo.AguardarBuscaAsync();
+                AuxiliarDeInterface.Assentar();
+                Assert.False(pesquisa.Achar<TextBlock>("TextoDeNenhumNaPesquisa").IsEffectivelyVisible);
+            });
 
             janela.Close();
         });
@@ -118,12 +135,15 @@ public sealed class ClienteNovoTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
             var editor = await NovoPedidoAsync(janela, inicial);
 
-            await DigitarNaPesquisaAsync(editor, "Zélia Inexistente");
+            await NaPesquisaDeClienteAsync(ambiente, editor, "Zélia Inexistente", async (pesquisa, modelo) =>
+            {
+                Assert.Equal("Nenhum cadastro encontrado para \"Zélia Inexistente\".", pesquisa.Achar<TextBlock>("TextoDeNenhumNaPesquisa").Text);
+                Assert.False(pesquisa.Achar<Button>("BotaoCadastrarClienteNaPesquisa").IsEffectivelyVisible);
+                Assert.False(modelo.PodeCadastrar);
 
-            Assert.Equal("Nenhum cliente encontrado para \"Zélia Inexistente\".", janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").Text);
-            Assert.False(janela.Achar<Button>("BotaoCadastrarClienteNaBusca").IsEffectivelyVisible);
+                await modelo.CadastrarCommand.ExecuteAsync(null);
+            });
 
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
             Assert.Equal(0, ambiente.Dialogos.AberturasDoFormularioDeCliente);
 
             janela.Close();
@@ -143,9 +163,7 @@ public sealed class ClienteNovoTestes
             using var ambiente = new AmbienteDeApp();
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
             var editor = await NovoPedidoAsync(janela, inicial);
-            await DigitarNaPesquisaAsync(editor, digitado);
-
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
+            await CadastrarPelaPesquisaAsync(ambiente, editor, digitado);
 
             var formulario = ambiente.Dialogos.UltimoFormularioDeCliente!;
             Assert.Equal(pessoaFisica, formulario.PessoaFisica);
@@ -313,11 +331,7 @@ public sealed class ClienteNovoTestes
                 Assert.Equal(0, formulario.AbaSelecionada);
                 formulario.UsarClienteExistenteCommand.Execute(null);
             };
-            await DigitarNaPesquisaAsync(editor, "zzz sem resultado");
-
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            await CadastrarPelaPesquisaAsync(ambiente, editor, "zzz sem resultado");
 
             // Nenhum cliente novo: o pedido ficou com o cadastro que já existia.
             Assert.Empty(ambiente.Cadastros.ClientesPendentes.Listar());
@@ -340,17 +354,12 @@ public sealed class ClienteNovoTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
             var editor = await NovoPedidoAsync(janela, inicial);
             ambiente.Dialogos.AoAbrirFormularioDeCliente = formulario => Cadastrar(formulario, nome: "Maria das Dores Lima");
-            await DigitarNaPesquisaAsync(editor, "Maria das Dores");
-
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            await CadastrarPelaPesquisaAsync(ambiente, editor, "Maria das Dores");
 
             Assert.Equal(1, ambiente.Dialogos.AberturasDoFormularioDeCliente);
             Assert.Equal("Maria das Dores Lima", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
             Assert.Equal("Cliente novo. Será cadastrado no servidor antes do envio do pedido.", janela.Achar<TextBlock>("AvisoDoClienteNovoDoPedido").Text);
             Assert.True(janela.Achar<TextBlock>("AvisoDoClienteNovoDoPedido").IsEffectivelyVisible);
-            Assert.False(janela.Achar<Border>("PainelDeBuscaDeCliente").IsEffectivelyVisible);
             Assert.Equal("Capital", editor.RegiaoSelecionada!.Nome);
             Assert.NotNull(editor.EnderecoSelecionado);
 
@@ -371,14 +380,20 @@ public sealed class ClienteNovoTestes
             using var ambiente = new AmbienteDeApp();
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
             var editor = await NovoPedidoAsync(janela, inicial);
-            await DigitarNaPesquisaAsync(editor, "Maria");
+            var fechou = false;
+            await NaPesquisaDeClienteAsync(ambiente, editor, "Maria", async (_, modelo) =>
+            {
+                modelo.FecharSolicitado += () => fechou = true;
+                await modelo.CadastrarCommand.ExecuteAsync(null);
 
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
+                // O formulário cancelado deixa a pesquisa aberta, sem cliente escolhido.
+                Assert.False(fechou);
+                Assert.Null(modelo.Escolhido);
+            });
 
             Assert.Equal(1, ambiente.Dialogos.AberturasDoFormularioDeCliente);
             Assert.Equal("Nenhum cliente escolhido", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
             Assert.Empty(ambiente.Cadastros.ClientesPendentes.Listar());
-            Assert.True(editor.BuscaDeClienteAberta);
 
             janela.Close();
         });
@@ -612,20 +627,12 @@ public sealed class ClienteNovoTestes
 
             // Cadastra o cliente pela pesquisa, sem internet.
             ambiente.Dialogos.AoAbrirFormularioDeCliente = formulario => Cadastrar(formulario, nome: "Maria das Dores Lima");
-            await DigitarNaPesquisaAsync(editor, "Maria das Dores");
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            await CadastrarPelaPesquisaAsync(ambiente, editor, "Maria das Dores");
             Assert.Equal("Cliente novo. Será cadastrado no servidor antes do envio do pedido.", editor.AvisoDoClienteNovo);
 
             // Monta o pedido com um item e fecha.
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<Button>("BotaoAdicionarItem").Command!.Execute(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
-            janela.Achar<ListBox>("ListaDeBuscaDeProdutosDoPedido").SelectedItem = editor.ResultadosDeProdutos.First(item => item.Titulo.StartsWith("Café", StringComparison.Ordinal));
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            await PedidosTestes.AdicionarProdutoPelaEntradaAsync(editor, 1);
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             AuxiliarDeInterface.Assentar();
 
@@ -663,9 +670,7 @@ public sealed class ClienteNovoTestes
             var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comConexao: false, comPermissaoDeClientes: true);
             var editor = await NovoPedidoAsync(janela, inicial);
             ambiente.Dialogos.AoAbrirFormularioDeCliente = formulario => Cadastrar(formulario, nome: "Maria das Dores Lima");
-            await DigitarNaPesquisaAsync(editor, "Maria das Dores");
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
-            await editor.AguardarAsync();
+            await CadastrarPelaPesquisaAsync(ambiente, editor, "Maria das Dores");
             await editor.SalvarAgoraAsync(forcar: true);
             var idLocal = ambiente.Pedidos.Repositorio.Obter(editor.Id)!.ClienteId!.Value;
             Assert.True(idLocal < 0);

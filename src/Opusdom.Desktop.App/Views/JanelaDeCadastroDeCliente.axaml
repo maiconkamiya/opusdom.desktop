@@ -13,6 +13,7 @@
       <TextBlock Name="TituloDoCadastroDeCliente" Classes="titulo" Text="{Binding Titulo}" />
       <TextBlock Name="TextoDeApoioDoCadastroDeCliente" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDeApoio}" />
       <TextBlock Name="MotivoDaRecusaDoCliente" Classes="erro" Text="{Binding MotivoDaRecusa}" IsVisible="{Binding TemMotivoDaRecusa}" />
+      <TextBlock Name="AvisoDeConsultaOffline" Classes="secundario" Text="Sem internet. A consulta precisa de conexão." IsVisible="{Binding MostrarAvisoDeSemInternet}" />
     </StackPanel>
 
     <!-- O resumo: um botao por problema leva a aba e ao campo. -->
@@ -45,8 +46,22 @@
             <WrapPanel Orientation="Horizontal">
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Name="RotuloDoDocumentoDoCliente" Classes="rotulo" Text="{Binding RotuloDoDocumento}" />
-                <TextBox Name="CampoDocumentoDoCliente" Width="260" Text="{Binding Documento}" PlaceholderText="{Binding PlaceholderDoDocumento}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Name="CampoDocumentoDoCliente" Width="260" Text="{Binding Documento}" PlaceholderText="{Binding PlaceholderDoDocumento}" />
+                  <Button Name="BotaoBuscarCnpj" Command="{Binding BuscarCnpjCommand}" IsEnabled="{Binding PodeBuscarCnpj}" IsVisible="{Binding MostrarBuscaDeCnpj}"
+                          ToolTip.Tip="{Binding DicaDoBotaoDeCnpj}" AutomationProperties.Name="Buscar CNPJ na Receita Federal">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                      <TextBlock Name="TextoDoBotaoBuscarCnpj" Text="{Binding TextoDoBotaoDeCnpj}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
                 <TextBlock Name="ErroDocumentoDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroDocumento}" IsVisible="{Binding ErroDocumento, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="MensagemDaConsultaDeCnpj" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding MensagemDoCnpj}" IsVisible="{Binding MensagemDoCnpj, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="SituacaoNaReceitaDoCliente" Classes="secundario" Classes.erro="{Binding SituacaoNaReceitaIrregular}" FontSize="12" MaxWidth="380" TextWrapping="Wrap"
+                           Text="{Binding SituacaoNaReceita}" IsVisible="{Binding SituacaoNaReceita, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="AvisoDaSituacaoNaReceitaDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding AvisoDaSituacaoNaReceita}"
+                           IsVisible="{Binding AvisoDaSituacaoNaReceita, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Name="RotuloDoNomeDoCliente" Classes="rotulo" Text="{Binding RotuloDoNome}" />
@@ -60,10 +75,41 @@
               </StackPanel>
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Classes="rotulo" Text="Inscrição estadual" />
-                <TextBox Name="CampoInscricaoEstadualDoCliente" Width="260" Text="{Binding InscricaoEstadual}" />
-                <TextBlock Name="ErroInscricaoEstadualDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroInscricaoEstadual}" IsVisible="{Binding ErroInscricaoEstadual, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Name="CampoInscricaoEstadualDoCliente" Width="150" Text="{Binding InscricaoEstadual}" />
+                  <Button Name="BotaoConsultarSefaz" Command="{Binding ConsultarSefazCommand}" IsEnabled="{Binding PodeConsultarSefaz}" IsVisible="{Binding ConsultasDisponiveis}"
+                          ToolTip.Tip="{Binding DicaDoBotaoSefaz}" AutomationProperties.Name="Consultar cadastro na SEFAZ">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                      <TextBlock Name="TextoDoBotaoConsultarSefaz" Text="{Binding TextoDoBotaoSefaz}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+                <TextBlock Name="ErroInscricaoEstadualDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding ErroInscricaoEstadual}" IsVisible="{Binding ErroInscricaoEstadual, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="MensagemDaConsultaDaSefaz" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding MensagemDaSefaz}" IsVisible="{Binding MensagemDaSefaz, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="SituacaoNaSefazDoCliente" Classes="secundario" Classes.erro="{Binding SituacaoNaSefazIrregular}" FontSize="12" MaxWidth="380" TextWrapping="Wrap"
+                           Text="{Binding SituacaoNaSefaz}" IsVisible="{Binding SituacaoNaSefaz, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="AvisoDaSituacaoNaSefazDoCliente" Classes="erro" FontSize="12" MaxWidth="380" Text="{Binding AvisoDaSituacaoNaSefaz}"
+                           IsVisible="{Binding AvisoDaSituacaoNaSefaz, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </WrapPanel>
+            <Border Name="PainelDeOcorrenciasDaSefaz" Classes="cartao" Padding="12" Margin="0,0,0,12" IsVisible="{Binding MostrarOcorrencias}">
+              <StackPanel Spacing="8">
+                <TextBlock FontWeight="SemiBold" Text="A SEFAZ devolveu mais de uma inscrição estadual. Escolha a que vale:" TextWrapping="Wrap" />
+                <ListBox Name="ListaDeOcorrenciasDaSefaz" ItemsSource="{Binding OcorrenciasDaSefaz}" SelectedItem="{Binding OcorrenciaSelecionada}" MaxHeight="180">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LinhaDeOcorrenciaDaSefaz">
+                      <TextBlock Text="{Binding Texto}" />
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Name="BotaoUsarOcorrenciaDaSefaz" Classes="principal" Content="Usar esta inscrição" Command="{Binding UsarOcorrenciaSelecionadaCommand}"
+                          IsEnabled="{Binding PodeUsarOcorrencia}" AutomationProperties.Name="Usar a inscrição estadual escolhida" />
+                  <Button Name="BotaoDescartarOcorrenciasDaSefaz" Content="Fechar a lista" Command="{Binding DescartarOcorrenciasCommand}" AutomationProperties.Name="Fechar a lista de inscrições" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
             <Border Name="AvisoDeDocumentoJaCadastrado" Classes="cartao" Padding="12" IsVisible="{Binding TemClienteExistente}">
               <StackPanel Spacing="8">
                 <TextBlock Name="TextoDoClienteExistente" TextWrapping="Wrap" Text="{Binding TextoDoClienteExistente}" />
@@ -97,8 +143,22 @@
             <WrapPanel Orientation="Horizontal">
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Classes="rotulo" Text="CEP" />
-                <TextBox Name="CampoCepDoCliente" Width="140" Text="{Binding Cep}" PlaceholderText="00000-000" />
-                <TextBlock Name="ErroCepDoCliente" Classes="erro" FontSize="12" MaxWidth="140" Text="{Binding ErroCep}" IsVisible="{Binding ErroCep, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Name="CampoCepDoCliente" Width="140" Text="{Binding Cep}" PlaceholderText="00000-000">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding BuscarCepCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Name="BotaoBuscarCep" Command="{Binding BuscarCepCommand}" IsEnabled="{Binding PodeBuscarCep}" IsVisible="{Binding ConsultasDisponiveis}"
+                          ToolTip.Tip="{Binding DicaDoBotaoDeCep}" AutomationProperties.Name="Buscar endereço pelo CEP">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                      <TextBlock Name="TextoDoBotaoBuscarCep" Text="{Binding TextoDoBotaoDeCep}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+                <TextBlock Name="ErroCepDoCliente" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding ErroCep}" IsVisible="{Binding ErroCep, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Name="MensagemDaConsultaDeCep" Classes="erro" FontSize="12" MaxWidth="260" Text="{Binding MensagemDoCep}" IsVisible="{Binding MensagemDoCep, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
               <StackPanel Margin="0,0,16,12">
                 <TextBlock Classes="rotulo" Text="Logradouro" />

@@ -2,6 +2,7 @@ using System;
 
 using Opusdom.Desktop.Core.Api;
 using Opusdom.Desktop.Core.Conexao;
+using Opusdom.Desktop.Core.Consultas;
 using Opusdom.Desktop.Core.Dados;
 using Opusdom.Desktop.Core.Sessao;
 
@@ -21,6 +22,7 @@ public sealed class CadastrosLocais : IDisposable
     {
         Catalogo = new CatalogoLocal(banco);
         ClientesPendentes = new RepositorioDeClientesPendentes(banco, new ValidadorDoClienteNovo(Catalogo), relogio);
+        Consultas = new ServicoDeConsultas(api);
         Precos = new PrecoLocal(banco);
         Status = new StatusDosDados(banco, relogio);
         Sincronizador = new SincronizadorDeCadastros(banco, api, sessao, relogio);
@@ -32,6 +34,9 @@ public sealed class CadastrosLocais : IDisposable
 
     /// <summary>Os clientes cadastrados neste computador que ainda esperam o servidor (criar, corrigir, excluir e a fila de envio).</summary>
     public RepositorioDeClientesPendentes ClientesPendentes { get; }
+
+    /// <summary>As consultas do cadastro de cliente (CNPJ, CEP e SEFAZ), que só funcionam com internet.</summary>
+    public ServicoDeConsultas Consultas { get; }
 
     /// <summary>O cálculo de preço.</summary>
     public PrecoLocal Precos { get; }

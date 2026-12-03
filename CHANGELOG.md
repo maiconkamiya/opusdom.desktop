@@ -3,6 +3,46 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.12.0] – 2026-12-03
+
+No pedido, agora você **informa o cliente pelo ID**, e o que não for um ID abre a pesquisa já preenchida.
+
+### Adicionado
+
+- **Campo "ID do cliente"** no cartão "Cliente e condições". Digite o ID (número de até 9 dígitos) e pressione Enter ou Tab: o cliente entra no pedido, com o nome e o documento ao lado e o cursor segue para a empresa. Se o ID não existir ou o cadastro estiver inativo, o aplicativo avisa e mantém o cliente atual.
+- Se você digitar um **CPF, um CNPJ** (com ou sem pontuação), a **razão social** ou parte do nome, a janela "Pesquisar cliente" abre já com o que você digitou e a busca feita. A janela nunca escolhe sozinha, mesmo com um único resultado: você confirma. A lupa e a tecla F2 abrem a pesquisa, e o botão "Escolher cliente" continua abrindo a pesquisa vazia.
+- Quando o pedido já tem cliente, o campo mostra o ID dele (e "Novo" para um cliente cadastrado sem internet que o servidor ainda não aceitou). O campo trava junto com o botão "Escolher cliente" quando o pedido já tem itens.
+
+### Corrigido
+
+- Ao cadastrar um cliente novo pela janela de pesquisa com internet, o servidor às vezes aceitava o cadastro antes de o aplicativo ler o cliente, e o pedido ficava sem cliente. Agora o cliente cadastrado volta sempre escolhido.
+
+## [0.11.0] – 2026-12-03
+
+Agora você **pesquisa e escolhe cliente, transportadora e fornecedor numa janela própria** e **lança o item do pedido digitando o ID do produto**.
+
+### Adicionado
+
+- **Janela de pesquisa de cliente e de transportadora no pedido**: o botão "Escolher" abre uma janela com busca por nome, documento ou código, lista com documento e cidade, e confirmação por duplo clique, Enter ou "Selecionar" (Esc cancela). No cliente, o botão "Cadastrar cliente" continua dentro da janela, inclusive sem internet, e o cliente criado já volta escolhido. A janela também pesquisa fornecedores, para as telas que forem precisar.
+- **Linha de entrada de item** no topo da aba "Itens", com **ID do produto**, **Quantidade**, **Valor unitário (R$)** e **Desconto (R$)**. Digite o ID e pressione Enter: o nome, a unidade e o preço aparecem e o cursor vai para a quantidade. Se digitar um texto (nome, SKU ou código de barras), abre a janela de pesquisa de produto já com o texto, e F2 ou a lupa abrem a pesquisa vazia. "Adicionar" ou Enter no último campo lança o item com os valores digitados e deixa a linha pronta para o próximo produto.
+
+### Alterado
+
+- Os painéis de busca de cliente, de transportadora e de produto que abriam dentro do formulário do pedido foram trocados pelas janelas de pesquisa. As regras continuam as mesmas, como a trava de troca de empresa e cliente depois de lançar itens.
+
+## [0.10.0] – 2026-12-02
+
+No cadastro de cliente, agora você pode **buscar os dados pelo CNPJ, pelo CEP e na SEFAZ**, como no OpusDom web.
+
+### Adicionado
+
+- **Buscar pelo CNPJ**: o botão "Buscar" ao lado do CNPJ preenche razão social, nome fantasia, e-mail, telefone e endereço, e mostra a situação do CNPJ na Receita (com aviso quando não está ativa).
+- **Buscar pelo CEP**: o botão "Buscar" ao lado do CEP (ou Enter no campo) preenche rua, bairro, cidade e UF.
+- **Consultar a SEFAZ**: o botão ao lado da Inscrição Estadual consulta o cadastro de contribuinte na UF e preenche a IE e se é contribuinte. Quando a SEFAZ devolve mais de uma inscrição, você escolhe a certa numa lista. Ao buscar um CNPJ, o aplicativo já tenta a SEFAZ sozinho e só preenche se houver uma única inscrição.
+- As consultas **nunca apagam o que você já digitou** (só preenchem o que vier com valor) e não mexem em Região, Tipo de cobrança e Plano de pagamento.
+- As consultas precisam de internet: sem conexão os botões ficam desativados, e o cadastro continua funcionando digitando tudo à mão.
+- Precisa do servidor OpusDom atualizado; num servidor antigo o aplicativo avisa que a consulta ainda não está disponível.
+
 ## [0.9.0] – 2026-12-02
 
 O aplicativo agora **avisa quando existe uma versão nova e se atualiza sozinho**, sem você baixar nada no navegador.
