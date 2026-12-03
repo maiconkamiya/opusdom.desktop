@@ -368,6 +368,113 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    // ---- A10: pesquisa em diálogo e linha de entrada de item ----
+
+    private static async Task CapturarPesquisaDePessoaAsync(string arquivo, ModoDePesquisaDePessoa modo, string texto, string inicioDoSelecionado)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _) = await PedidosTestes.AbrirEmPedidosAsync(ambiente, comPermissaoDeClientes: true);
+            var modelo = new PesquisaDePessoaViewModel(
+                ambiente.Cadastros.Catalogo,
+                modo,
+                texto,
+                TimeSpan.Zero,
+                modo == ModoDePesquisaDePessoa.Cliente ? _ => Task.FromResult<long?>(null) : null);
+            var pesquisa = new JanelaDePesquisa(modelo);
+            pesquisa.Show();
+            await modelo.AguardarBuscaAsync();
+            modelo.Selecionado = modelo.Resultados.OfType<ItemDeCliente>().First(item => item.Titulo.StartsWith(inicioDoSelecionado, StringComparison.Ordinal));
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(pesquisa, arquivo);
+            pesquisa.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente() => CapturarPesquisaDePessoaAsync("a10-pesquisa-cliente.png", ModoDePesquisaDePessoa.Cliente, string.Empty, "Mercearia");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_transportadora() => CapturarPesquisaDePessoaAsync("a10-pesquisa-transportadora.png", ModoDePesquisaDePessoa.Transportadora, string.Empty, "Distribuidora");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_fornecedor() => CapturarPesquisaDePessoaAsync("a10-pesquisa-fornecedor.png", ModoDePesquisaDePessoa.Fornecedor, string.Empty, "Padaria");
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_pesquisa_de_produto()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+            var modelo = new PesquisaDeProdutoViewModel(
+                texto => Opusdom.Desktop.App.Pedidos.BuscaDeProdutosComPreco.Buscar(ambiente.Pedidos, texto, 1, 1, PesquisaEmDialogoViewModel.LimiteDeResultados),
+                string.Empty,
+                TimeSpan.Zero);
+            var pesquisa = new JanelaDePesquisa(modelo);
+            pesquisa.Show();
+            await modelo.AguardarBuscaAsync();
+            modelo.Selecionado = modelo.Resultados.OfType<Opusdom.Desktop.App.Pedidos.LinhaDoProdutoDaAba>().First(linha => linha.Id == 3);
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(pesquisa, "a10-pesquisa-produto.png");
+            pesquisa.Close();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_linha_de_entrada_com_produto_achado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            editor.IdDoProdutoTexto = "4";
+            await editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+            editor.QuantidadeDaEntradaTexto = "6";
+            editor.DescontoDaEntradaTexto = "2,50";
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Feijão Carioca 1 kg · UN", janela.Achar<TextBlock>("TextoDoProdutoDaEntrada").Text);
+            SalvarCaptura(janela, "a10-entrada-produto-achado.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_linha_de_entrada_com_erro()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            editor.IdDoProdutoTexto = "99";
+            await editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Produto 99 não encontrado neste computador.", janela.Achar<TextBlock>("MensagemDaEntradaDeItem").Text);
+            SalvarCaptura(janela, "a10-entrada-erro.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Itens_com_itens_lancados_pela_linha_de_entrada()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            await PedidosTestes.AdicionarProdutoPelaEntradaAsync(editor, 4, quantidade: "6", preco: "9,80", desconto: "2,50");
+            Assert.Equal(4, editor.Itens.Count);
+            SalvarCaptura(janela, "a10-itens.png");
+            janela.Close();
+        });
+    }
+
     [FatoComCaptura]
     public async Task Gera_a_captura_da_aba_Produto_do_pedido()
     {
