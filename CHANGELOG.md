@@ -3,6 +3,19 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.11.0] – 2026-12-03
+
+Agora você **pesquisa e escolhe cliente, transportadora e fornecedor numa janela própria** e **lança o item do pedido digitando o ID do produto**.
+
+### Adicionado
+
+- **Janela de pesquisa de cliente e de transportadora no pedido**: o botão "Escolher" abre uma janela com busca por nome, documento ou código, lista com documento e cidade, e confirmação por duplo clique, Enter ou "Selecionar" (Esc cancela). No cliente, o botão "Cadastrar cliente" continua dentro da janela, inclusive sem internet, e o cliente criado já volta escolhido. A janela também pesquisa fornecedores, para as telas que forem precisar.
+- **Linha de entrada de item** no topo da aba "Itens", com **ID do produto**, **Quantidade**, **Valor unitário (R$)** e **Desconto (R$)**. Digite o ID e pressione Enter: o nome, a unidade e o preço aparecem e o cursor vai para a quantidade. Se digitar um texto (nome, SKU ou código de barras), abre a janela de pesquisa de produto já com o texto, e F2 ou a lupa abrem a pesquisa vazia. "Adicionar" ou Enter no último campo lança o item com os valores digitados e deixa a linha pronta para o próximo produto.
+
+### Alterado
+
+- Os painéis de busca de cliente, de transportadora e de produto que abriam dentro do formulário do pedido foram trocados pelas janelas de pesquisa. As regras continuam as mesmas, como a trava de troca de empresa e cliente depois de lançar itens.
+
 ## [0.10.0] – 2026-12-02
 
 No cadastro de cliente, agora você pode **buscar os dados pelo CNPJ, pelo CEP e na SEFAZ**, como no OpusDom web.
