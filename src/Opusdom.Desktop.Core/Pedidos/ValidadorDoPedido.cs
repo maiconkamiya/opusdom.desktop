@@ -465,6 +465,22 @@ public sealed class ValidadorDoPedido
         }
     }
 
+    /// <summary>
+    /// Confere só a quantidade, o preço unitário e o desconto de um item, com as mesmas regras e mensagens da validação do pedido inteiro (a linha de entrada
+    /// de item usa antes de incluir). O preço mínimo da tabela fica de fora: ele aparece na linha depois de incluída, como sempre.
+    /// </summary>
+    /// <param name="item">O item.</param>
+    /// <returns>Os problemas, com a propriedade em <see cref="ProblemaDoPedido.Campo"/> (<c>Quantidade</c>, <c>PrecoUnitario</c> ou <c>Desconto</c>); vazio se está tudo certo.</returns>
+    public static IReadOnlyList<ProblemaDoPedido> ConferirQuantidadePrecoEDesconto(ItemDoPedidoLocal item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        var problemas = new List<ProblemaDoPedido>();
+        ConferirQuantidadeEPreco(item, string.Empty, problemas);
+
+        return problemas;
+    }
+
     private static void ConferirQuantidadeEPreco(ItemDoPedidoLocal item, string prefixo, List<ProblemaDoPedido> problemas)
     {
         var quantidadeValida = false;
