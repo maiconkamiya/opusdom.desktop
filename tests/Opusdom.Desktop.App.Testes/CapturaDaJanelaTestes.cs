@@ -409,12 +409,18 @@ public sealed class CapturaDaJanelaTestes
             AuxiliarDeInterface.Assentar();
             var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
             await editor.AguardarAsync();
-            editor.AlternarBuscaDeClienteCommand.Execute(null);
-            editor.TextoDaBuscaDeCliente = "Zélia Moura";
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
-            Assert.True(janela.Achar<TextBlock>("TextoDeNenhumClienteNaBusca").IsEffectivelyVisible);
-            SalvarCaptura(janela, "a7-pesquisa-sem-resultado.png");
+            ambiente.Dialogos.AoPesquisarPessoa = async modelo =>
+            {
+                var pesquisa = new JanelaDePesquisa(modelo);
+                pesquisa.Show();
+                modelo.Texto = "Zélia Moura";
+                await modelo.AguardarBuscaAsync();
+                AuxiliarDeInterface.Assentar();
+                Assert.True(pesquisa.Achar<TextBlock>("TextoDeNenhumNaPesquisa").IsEffectivelyVisible);
+                SalvarCaptura(pesquisa, "a7-pesquisa-sem-resultado.png");
+                pesquisa.Close();
+            };
+            await editor.EscolherClienteCommand.ExecuteAsync(null);
             janela.Close();
         });
     }

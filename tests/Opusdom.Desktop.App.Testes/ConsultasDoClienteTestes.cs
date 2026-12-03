@@ -692,12 +692,15 @@ public sealed class ConsultasDoClienteTestes
             var editor = Assert.IsType<EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
             await editor.AguardarAsync();
             editor.EmpresaSelecionada = editor.Empresas.First(opcao => opcao.Id == 1);
-            editor.AlternarBuscaDeClienteCommand.Execute(null);
-            editor.TextoDaBuscaDeCliente = "zzz sem resultado";
+            ambiente.Dialogos.AoPesquisarPessoa = async modelo =>
+            {
+                modelo.Texto = "zzz sem resultado";
+                await modelo.AguardarBuscaAsync();
+                await modelo.CadastrarCommand.ExecuteAsync(null);
+            };
+            await editor.EscolherClienteCommand.ExecuteAsync(null);
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
-
-            await editor.CadastrarClienteCommand.ExecuteAsync(null);
 
             var formulario = ambiente.Dialogos.UltimoFormularioDeCliente!;
             Assert.True(formulario.ConsultasDisponiveis);

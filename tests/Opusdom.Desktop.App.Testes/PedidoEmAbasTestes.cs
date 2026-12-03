@@ -38,14 +38,8 @@ public sealed class PedidoEmAbasTestes
         return editor;
     }
 
-    private static async Task EscolherClienteAsync(EditorDoPedidoViewModel editor, string inicioDoNome)
-    {
-        editor.AlternarBuscaDeClienteCommand.Execute(null);
-        await editor.AguardarAsync();
-        editor.ClienteEscolhido = editor.ResultadosDeClientes.First(item => item.Titulo.StartsWith(inicioDoNome, StringComparison.Ordinal));
-        await editor.AguardarAsync();
-        AuxiliarDeInterface.Assentar();
-    }
+    private static Task EscolherClienteAsync(AmbienteDeApp ambiente, EditorDoPedidoViewModel editor, string inicioDoNome) =>
+        PedidosTestes.EscolherClienteNoDialogoAsync(ambiente, editor, inicioDoNome);
 
     private static string? NomeDoFoco(JanelaPrincipal janela) => (TopLevel.GetTopLevel(janela)!.FocusManager!.GetFocusedElement() as Control)?.Name;
 
@@ -81,7 +75,7 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("A aba Itens abre depois que você escolher o cliente.", editor.TextoDeApoioDasAbas);
 
             // Com o cliente a aba Itens abre e o aviso some.
-            await EscolherClienteAsync(editor, "Mercearia");
+            await EscolherClienteAsync(ambiente, editor, "Mercearia");
             Assert.Equal([true, true, true, true], abas.Select(aba => aba.IsEnabled).ToArray());
             Assert.Equal(string.Empty, editor.TextoDeApoioDasAbas);
             Assert.False(janela.Achar<TextBlock>("TextoDeApoioDasAbas").IsEffectivelyVisible);
@@ -269,7 +263,7 @@ public sealed class PedidoEmAbasTestes
             Assert.False(janela.Achar<StackPanel>("PainelDoCpfCnpjDoConsumidor").IsEffectivelyVisible);
 
             // Trocar para o consumidor final (Ana Paula Ferreira) mostra o campo; trocar de volta apaga o que foi digitado.
-            await EscolherClienteAsync(daMercearia, "Ana Paula");
+            await EscolherClienteAsync(ambiente, daMercearia, "Ana Paula");
             Assert.True(daMercearia.MostrarCpfCnpjConsumidor);
             Assert.True(janela.Achar<StackPanel>("PainelDoCpfCnpjDoConsumidor").IsEffectivelyVisible);
             janela.Achar<TextBox>("CampoCpfCnpjDoConsumidor").Text = "529.982.247-24";
@@ -284,7 +278,7 @@ public sealed class PedidoEmAbasTestes
             await daMercearia.SalvarAgoraAsync();
             Assert.Equal("529.982.247-25", ambiente.Pedidos.Repositorio.Obter(pedidoDaEmpresa.Id)!.CpfCnpjConsumidor);
 
-            await EscolherClienteAsync(daMercearia, "Mercearia");
+            await EscolherClienteAsync(ambiente, daMercearia, "Mercearia");
             Assert.False(daMercearia.MostrarCpfCnpjConsumidor);
             Assert.Equal(string.Empty, daMercearia.CpfCnpjConsumidorTexto);
             await daMercearia.SalvarAgoraAsync();
@@ -308,20 +302,24 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("Nenhuma transportadora", janela.Achar<TextBlock>("NomeDaTransportadoraDoPedido").Text);
             Assert.False(janela.Achar<Button>("BotaoRemoverTransportadora").IsEffectivelyVisible);
 
-            janela.Achar<Button>("BotaoEscolherTransportadora").Command!.Execute(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
-            Assert.True(janela.Achar<Border>("PainelDeBuscaDeTransportadora").IsEffectivelyVisible);
-            var encontrada = Assert.Single(editor.ResultadosDeTransportadoras);
-            Assert.StartsWith("Distribuidora São Jorge", encontrada.Titulo, StringComparison.Ordinal);
+            // O botão abre o diálogo "Pesquisar transportadora", que só lista os cadastros marcados como transportadora.
+            ambiente.Dialogos.AoPesquisarPessoa = modelo =>
+            {
+                Assert.Equal(ModoDePesquisaDePessoa.Transportadora, modelo.Modo);
+                Assert.Equal("Pesquisar transportadora", modelo.Titulo);
+                var encontrada = Assert.Single(modelo.Resultados.OfType<ItemDeCliente>());
+                Assert.StartsWith("Distribuidora São Jorge", encontrada.Titulo, StringComparison.Ordinal);
+                modelo.Selecionado = encontrada;
+                modelo.SelecionarCommand.Execute(null);
 
-            janela.Achar<ListBox>("ListaDeBuscaDeTransportadorasDoPedido").SelectedItem = encontrada;
+                return Task.CompletedTask;
+            };
+            janela.Achar<Button>("BotaoEscolherTransportadora").Command!.Execute(null);
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
             Assert.Equal("Distribuidora São Jorge Ltda", janela.Achar<TextBlock>("NomeDaTransportadoraDoPedido").Text);
             Assert.Equal("12.ABC.345/01DE-35", janela.Achar<TextBlock>("DetalheDaTransportadoraDoPedido").Text);
             Assert.True(janela.Achar<Button>("BotaoRemoverTransportadora").IsEffectivelyVisible);
-            Assert.False(janela.Achar<Border>("PainelDeBuscaDeTransportadora").IsEffectivelyVisible);
 
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             var fechado = ambiente.Pedidos.Repositorio.Obter(pedido.Id)!;
@@ -382,7 +380,7 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("Adicionado", janela.Achar<TextBlock>("TextoDeAdicionado").Text);
             Assert.True(janela.Achar<TextBlock>("TextoDeAdicionado").IsEffectivelyVisible);
 
-            // O mesmo produto de novo entra em outra linha (a regra de "Adicionar item", mantida).
+            // O mesmo produto de novo entra em outra linha (a regra de "Adicionar", mantida).
             await editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(editor.ProdutosDaAba[0]);
             Assert.Equal(3, editor.Itens.Count);
             Assert.Equal(2, editor.Itens.Count(linha => linha.ProdutoId == 2));
@@ -673,12 +671,17 @@ public sealed class PedidoEmAbasTestes
 
             // Cabeçalho: empresa, consumidor final (traz região, tipo e plano), retirada em empresa e transporte.
             editor.EmpresaSelecionada = editor.Empresas.First(opcao => opcao.Id == 1);
-            await EscolherClienteAsync(editor, "Ana Paula");
+            await EscolherClienteAsync(ambiente, editor, "Ana Paula");
             editor.EnderecoRetirada = true;
             editor.RetiradaSelecionada = editor.EmpresasDeRetirada.First(opcao => opcao.Id == 2);
-            editor.AlternarBuscaDeTransportadoraCommand.Execute(null);
-            await editor.AguardarAsync();
-            editor.TransportadoraEscolhida = editor.ResultadosDeTransportadoras.Single();
+            ambiente.Dialogos.AoPesquisarPessoa = modelo =>
+            {
+                modelo.Selecionado = modelo.Resultados.Single();
+                modelo.SelecionarCommand.Execute(null);
+
+                return Task.CompletedTask;
+            };
+            await editor.EscolherTransportadoraCommand.ExecuteAsync(null);
             await editor.AguardarAsync();
             editor.ModalidadeSelecionada = EditorDoPedidoViewModel.ModalidadesDeFrete.First(opcao => opcao.Id == 1);
             editor.PresencaSelecionada = EditorDoPedidoViewModel.PresencasDoComprador.First(opcao => opcao.Id == 2);

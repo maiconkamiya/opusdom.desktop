@@ -63,6 +63,46 @@ public sealed class PedidosTestes
         return repositorio.Salvar(ajustar is null ? pedido : ajustar(pedido));
     }
 
+    /// <summary>Escolhe o cliente pelo diálogo "Pesquisar cliente" como a pessoa faria: abre pelo botão do editor, marca o cadastro cujo nome começa com o texto e seleciona.</summary>
+    internal static async Task EscolherClienteNoDialogoAsync(AmbienteDeApp ambiente, EditorDoPedidoViewModel editor, string inicioDoNome)
+    {
+        ambiente.Dialogos.AoPesquisarPessoa = modelo =>
+        {
+            modelo.Selecionado = modelo.Resultados.OfType<ItemDeCliente>().First(item => item.Titulo.StartsWith(inicioDoNome, StringComparison.Ordinal));
+            modelo.SelecionarCommand.Execute(null);
+
+            return Task.CompletedTask;
+        };
+        await editor.EscolherClienteCommand.ExecuteAsync(null);
+        await editor.AguardarAsync();
+        AuxiliarDeInterface.Assentar();
+    }
+
+    /// <summary>Lança um item pela linha de entrada da aba Itens: ID, Enter no ID, quantidade, valor unitário e desconto (os que vierem nulos ficam como o app preencheu) e "Adicionar".</summary>
+    internal static async Task AdicionarProdutoPelaEntradaAsync(EditorDoPedidoViewModel editor, long produtoId, string? quantidade = null, string? preco = null, string? desconto = null)
+    {
+        editor.IdDoProdutoTexto = produtoId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+        if (quantidade is not null)
+        {
+            editor.QuantidadeDaEntradaTexto = quantidade;
+        }
+
+        if (preco is not null)
+        {
+            editor.PrecoDaEntradaTexto = preco;
+        }
+
+        if (desconto is not null)
+        {
+            editor.DescontoDaEntradaTexto = desconto;
+        }
+
+        await editor.AdicionarItemDaEntradaCommand.ExecuteAsync(null);
+        await editor.AguardarAsync();
+        AuxiliarDeInterface.Assentar();
+    }
+
     /// <summary>Abre uma aba do editor (só a aba aberta tem os campos na árvore visual) e espera a tela assentar.</summary>
     internal static void IrParaAba(EditorDoPedidoViewModel editor, int aba)
     {
@@ -143,13 +183,19 @@ public sealed class PedidosTestes
             janela.Achar<ComboBox>("SeletorDeEmpresaDoPedido").SelectedItem = editor.Empresas.First(opcao => opcao.Nome.EndsWith("Matriz", StringComparison.Ordinal));
             AuxiliarDeInterface.Assentar();
 
+            // O botão "Escolher cliente" abre o diálogo "Pesquisar cliente" (não há mais painel de busca dentro do formulário).
+            ambiente.Dialogos.AoPesquisarPessoa = modelo =>
+            {
+                Assert.Equal("Pesquisar cliente", modelo.Titulo);
+                modelo.Selecionado = modelo.Resultados.OfType<ItemDeCliente>().First(item => item.Titulo.StartsWith("Mercearia", StringComparison.Ordinal));
+                modelo.SelecionarCommand.Execute(null);
+
+                return Task.CompletedTask;
+            };
             janela.Achar<Button>("BotaoEscolherCliente").Command!.Execute(null);
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
-            Assert.True(janela.Achar<Border>("PainelDeBuscaDeCliente").IsEffectivelyVisible);
-            janela.Achar<ListBox>("ListaDeBuscaDeClientesDoPedido").SelectedItem = editor.ResultadosDeClientes.First(item => item.Titulo.StartsWith("Mercearia", StringComparison.Ordinal));
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            Assert.Single(ambiente.Dialogos.PesquisasDePessoa);
 
             // O cliente trouxe região, tipo de cobrança, plano e o primeiro endereço.
             Assert.Equal("Mercearia Boa Vista Ltda", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
@@ -160,14 +206,11 @@ public sealed class PedidosTestes
             Assert.Equal("Capital", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDeRegiaoDoPedido").SelectedItem!).Nome);
             Assert.Equal("Boleto", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDeTipoDoPedido").SelectedItem!).Nome);
             Assert.Equal("30 e 60 dias", ((OpcaoDeFiltro)janela.Achar<ComboBox>("SeletorDePlanoDoPedido").SelectedItem!).Nome);
-            Assert.False(janela.Achar<Border>("PainelDeBuscaDeCliente").IsEffectivelyVisible);
 
-            // Adicionar o café: entra pelo preço da tabela (100,00) e mostra o mínimo ao lado.
+            // Adicionar o café pela linha de entrada: o ID 1 traz o nome e o preço da tabela (100,00); "Adicionar" lança 1 unidade e mostra o mínimo ao lado.
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
+            janela.Achar<TextBox>("CampoIdDoProduto").Text = "1";
             janela.Achar<Button>("BotaoAdicionarItem").Command!.Execute(null);
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
-            janela.Achar<ListBox>("ListaDeBuscaDeProdutosDoPedido").SelectedItem = editor.ResultadosDeProdutos.First(item => item.Titulo.StartsWith("Café", StringComparison.Ordinal));
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
 
@@ -605,28 +648,26 @@ public sealed class PedidosTestes
 
             // Sem empresa e região não há como achar o preço (e as abas Itens e Produto nem abrem: o comando do editor responde igual).
             Assert.False(editor.ItensHabilitada);
-            editor.AlternarBuscaDeProdutoCommand.Execute(null);
-            await editor.AguardarAsync();
-            editor.ProdutoEscolhido = editor.ResultadosDeProdutos.First(item => item.Titulo.StartsWith("Açúcar", StringComparison.Ordinal));
-            await editor.AguardarAsync();
-            AuxiliarDeInterface.Assentar();
+            await AdicionarProdutoPelaEntradaAsync(editor, 2);
             Assert.Empty(editor.Itens);
             Assert.Equal("Escolha a empresa e a região antes de incluir itens.", editor.MensagemDosItens);
 
-            // Matriz e Interior: o açúcar só tem preço na Capital.
+            // Matriz e Interior: o açúcar só tem preço na Capital. Sem preço na tabela e sem valor digitado, o item não entra.
             editor.EmpresaSelecionada = editor.Empresas.First(opcao => opcao.Id == 1);
             editor.RegiaoSelecionada = editor.Regioes.First(opcao => opcao.Nome == "Interior");
-            editor.ProdutoEscolhido = editor.ResultadosDeProdutos.First(item => item.Titulo.StartsWith("Açúcar", StringComparison.Ordinal));
+            await editor.AdicionarItemDaEntradaCommand.ExecuteAsync(null);
             await editor.AguardarAsync();
             Assert.Empty(editor.Itens);
-            Assert.Equal("Sem preço cadastrado para esta empresa e região.", editor.MensagemDosItens);
+            Assert.Equal("Sem preço cadastrado para esta empresa e região.", editor.MensagemDaEntrada);
 
-            // Na Capital o açúcar entra pelo preço da tabela.
+            // Na Capital o açúcar entra pelo preço da tabela, e a linha de entrada é limpa.
             editor.RegiaoSelecionada = editor.Regioes.First(opcao => opcao.Nome == "Capital");
-            editor.ProdutoEscolhido = editor.ResultadosDeProdutos.First(item => item.Titulo.StartsWith("Açúcar", StringComparison.Ordinal));
+            await editor.AdicionarItemDaEntradaCommand.ExecuteAsync(null);
             await editor.AguardarAsync();
             Assert.Equal("7,90", Assert.Single(editor.Itens).PrecoTexto);
             Assert.Equal(string.Empty, editor.MensagemDosItens);
+            Assert.Equal(string.Empty, editor.MensagemDaEntrada);
+            Assert.Equal(string.Empty, editor.IdDoProdutoTexto);
 
             janela.Close();
         });
@@ -650,9 +691,9 @@ public sealed class PedidosTestes
             Assert.False(janela.Achar<ComboBox>("SeletorDeEmpresaDoPedido").IsEffectivelyEnabled);
             Assert.False(janela.Achar<Button>("BotaoEscolherCliente").IsEffectivelyEnabled);
             editor.EmpresaSelecionada = editor.Empresas.First(opcao => opcao.Id == 2);
-            editor.AlternarBuscaDeClienteCommand.Execute(null);
+            await editor.EscolherClienteCommand.ExecuteAsync(null);
             Assert.Equal(1, editor.EmpresaSelecionada!.Id);
-            Assert.False(editor.BuscaDeClienteAberta);
+            Assert.Empty(ambiente.Dialogos.PesquisasDePessoa);
             Assert.Empty(editor.Problemas);
 
             // Sem os itens a empresa muda. A Filial não aceita Boleto: o tipo continua escolhido (nada é apagado), mas vira problema.
