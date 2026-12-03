@@ -145,7 +145,7 @@
                         <TextBlock Name="NomeDoClienteDoPedido" FontWeight="SemiBold" Text="{Binding ClienteNome}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Name="DetalheDoClienteDoPedido" Classes="secundario" FontSize="12" Text="{Binding ClienteDetalhe}" />
                       </StackPanel>
-                      <Button Name="BotaoEscolherCliente" Grid.Column="1" Command="{Binding AlternarBuscaDeClienteCommand}" IsEnabled="{Binding PodeTrocarEmpresaECliente}">
+                      <Button Name="BotaoEscolherCliente" Grid.Column="1" Command="{Binding EscolherClienteCommand}" IsEnabled="{Binding PodeTrocarEmpresaECliente}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                           <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
                           <TextBlock Text="Escolher cliente" VerticalAlignment="Center" />
@@ -155,25 +155,6 @@
                     <TextBlock Name="TextoDaTravaDeEmpresaECliente" Classes="secundario" FontSize="12" Text="{Binding TextoDaTravaDeEmpresaECliente}" IsVisible="{Binding TemTravaDeEmpresaECliente}" />
                     <TextBlock Name="AvisoDoClienteNovoDoPedido" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding AvisoDoClienteNovo}" IsVisible="{Binding TemAvisoDoClienteNovo}" />
                     <TextBlock Name="ErroDoClienteDoPedido" Classes="erro" Text="{Binding ErroDoCliente}" IsVisible="{Binding ErroDoCliente, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <Border Name="PainelDeBuscaDeCliente" Classes="cartao" Padding="12" IsVisible="{Binding BuscaDeClienteAberta}">
-                      <StackPanel Spacing="8">
-                        <TextBox Name="CampoDeBuscaDeClienteDoPedido" Text="{Binding TextoDaBuscaDeCliente}" PlaceholderText="Buscar por nome, documento ou código" />
-                        <TextBlock Name="TextoDeNenhumClienteNaBusca" Classes="secundario" TextWrapping="Wrap" Text="{Binding TextoDeNenhumClienteNaBusca}" IsVisible="{Binding MostrarNenhumClienteNaBusca}" />
-                        <ListBox Name="ListaDeBuscaDeClientesDoPedido" MaxHeight="220" ItemsSource="{Binding ResultadosDeClientes}" SelectedItem="{Binding ClienteEscolhido}">
-                          <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ItemDeCliente">
-                              <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Classes="secundario" Classes.erro="{Binding Recusado}" FontSize="12" FontWeight="SemiBold" Text="{Binding TextoDaSituacao}" IsVisible="{Binding TemSituacao}" />
-                              </StackPanel>
-                            </DataTemplate>
-                          </ListBox.ItemTemplate>
-                        </ListBox>
-                        <Button Name="BotaoCadastrarClienteNaBusca" HorizontalAlignment="Left" Content="Cadastrar cliente" Command="{Binding CadastrarClienteCommand}"
-                                IsVisible="{Binding PodeCadastrarClienteNaBusca}" />
-                      </StackPanel>
-                    </Border>
                   </StackPanel>
 
                   <WrapPanel Orientation="Horizontal">
@@ -270,7 +251,7 @@
                         <TextBlock Name="NomeDaTransportadoraDoPedido" FontWeight="SemiBold" Text="{Binding TransportadoraNome}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Name="DetalheDaTransportadoraDoPedido" Classes="secundario" FontSize="12" Text="{Binding TransportadoraDetalhe}" />
                       </StackPanel>
-                      <Button Name="BotaoEscolherTransportadora" Grid.Column="1" Margin="0,0,8,0" Command="{Binding AlternarBuscaDeTransportadoraCommand}">
+                      <Button Name="BotaoEscolherTransportadora" Grid.Column="1" Margin="0,0,8,0" Command="{Binding EscolherTransportadoraCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                           <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
                           <TextBlock Text="Escolher transportadora" VerticalAlignment="Center" />
@@ -281,21 +262,6 @@
                       </Button>
                     </Grid>
                     <TextBlock Name="ErroDaTransportadoraDoPedido" Classes="erro" Text="{Binding ErroDaTransportadora}" IsVisible="{Binding ErroDaTransportadora, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <Border Name="PainelDeBuscaDeTransportadora" Classes="cartao" Padding="12" IsVisible="{Binding BuscaDeTransportadoraAberta}">
-                      <StackPanel Spacing="8">
-                        <TextBox Name="CampoDeBuscaDeTransportadoraDoPedido" Text="{Binding TextoDaBuscaDeTransportadora}" PlaceholderText="Buscar transportadora por nome, documento ou código" />
-                        <ListBox Name="ListaDeBuscaDeTransportadorasDoPedido" MaxHeight="220" ItemsSource="{Binding ResultadosDeTransportadoras}" SelectedItem="{Binding TransportadoraEscolhida}">
-                          <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ItemDeCliente">
-                              <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
-                              </StackPanel>
-                            </DataTemplate>
-                          </ListBox.ItemTemplate>
-                        </ListBox>
-                      </StackPanel>
-                    </Border>
                   </StackPanel>
                   <WrapPanel Orientation="Horizontal">
                     <StackPanel Margin="0,0,16,12">
@@ -378,35 +344,54 @@
             <StackPanel Spacing="16" Margin="0,16,0,0">
               <Border Classes="cartao" Padding="20">
                 <StackPanel Spacing="12">
-                  <Grid ColumnDefinitions="*,Auto,Auto">
+                  <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="subtitulo" Text="Itens" VerticalAlignment="Center" />
-                    <TextBlock Name="QuantidadeDeItensDoPedido" Grid.Column="1" Classes="secundario" VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding QuantidadeDeItensTexto}" />
-                    <Button Name="BotaoAdicionarItem" Grid.Column="2" Command="{Binding AlternarBuscaDeProdutoCommand}" IsEnabled="{Binding Editavel}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Classes="icone" Data="{StaticResource Icone.Adicionar}" />
-                        <TextBlock Text="Adicionar item" VerticalAlignment="Center" />
-                      </StackPanel>
-                    </Button>
+                    <TextBlock Name="QuantidadeDeItensDoPedido" Grid.Column="1" Classes="secundario" VerticalAlignment="Center" Text="{Binding QuantidadeDeItensTexto}" />
                   </Grid>
 
-                  <Border Name="PainelDeBuscaDeProduto" Classes="cartao" Padding="12" IsVisible="{Binding BuscaDeProdutoAberta}">
-                    <StackPanel Spacing="8">
-                      <TextBox Name="CampoDeBuscaDeProdutoDoPedido" Text="{Binding TextoDaBuscaDeProduto}" PlaceholderText="Buscar por nome, SKU ou código de barras" />
-                      <ListBox Name="ListaDeBuscaDeProdutosDoPedido" MaxHeight="220" ItemsSource="{Binding ResultadosDeProdutos}" SelectedItem="{Binding ProdutoEscolhido}">
-                        <ListBox.ItemTemplate>
-                          <DataTemplate x:DataType="vm:ItemDeProduto">
-                            <StackPanel Spacing="2">
-                              <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Classes="secundario" FontSize="12" Text="{Binding Subtitulo}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                          </DataTemplate>
-                        </ListBox.ItemTemplate>
-                      </ListBox>
+                  <!--
+                    A linha de entrada de item: digite o ID do produto (so numeros busca pelo id; texto abre a pesquisa de produto), a quantidade, o valor unitario
+                    e o desconto. Enter no ID ou Tab confere o produto; F2 e a lupa abrem a pesquisa; Enter no ultimo campo ou "Adicionar" lanca o item.
+                  -->
+                  <Border Name="LinhaDeEntradaDeItem" Classes="cartao" Padding="12" IsEnabled="{Binding Editavel}" KeyDown="AoApertarTeclaNaEntrada">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*">
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                          <TextBlock Classes="rotulo" Text="ID do produto" />
+                          <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBox Name="CampoIdDoProduto" Width="170" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome do produto" KeyDown="AoApertarTeclaNoIdDoProduto" />
+                            <Button Name="BotaoPesquisarProduto" Command="{Binding PesquisarProdutoCommand}" IsTabStop="False" ToolTip.Tip="Pesquisar produto (F2)"
+                                    AutomationProperties.Name="Pesquisar produto">
+                              <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
+                            </Button>
+                          </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                          <TextBlock Classes="rotulo" Text="Quantidade" />
+                          <TextBox Name="CampoQuantidadeDaEntrada" Width="110" HorizontalContentAlignment="Right" Text="{Binding QuantidadeDaEntradaTexto}" PlaceholderText="1" KeyDown="AoApertarTeclaNaQuantidadeDaEntrada" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                          <TextBlock Classes="rotulo" Text="Valor unitário (R$)" />
+                          <TextBox Name="CampoPrecoDaEntrada" Width="140" HorizontalContentAlignment="Right" Text="{Binding PrecoDaEntradaTexto}" PlaceholderText="Preço da tabela" KeyDown="AoApertarTeclaNoPrecoDaEntrada" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Margin="0,0,12,0">
+                          <TextBlock Classes="rotulo" Text="Desconto (R$)" />
+                          <TextBox Name="CampoDescontoDaEntrada" Width="120" HorizontalContentAlignment="Right" Text="{Binding DescontoDaEntradaTexto}" PlaceholderText="0,00" KeyDown="AoApertarTeclaNoDescontoDaEntrada" />
+                        </StackPanel>
+                        <Button Name="BotaoAdicionarItem" Grid.Column="4" Classes="principal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Command="{Binding AdicionarItemDaEntradaCommand}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Classes="icone" Data="{StaticResource Icone.Adicionar}" />
+                            <TextBlock Text="Adicionar" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                      <TextBlock Name="TextoDoProdutoDaEntrada" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding TextoDoProdutoDaEntrada}" IsVisible="{Binding TemProdutoDaEntrada}" />
+                      <TextBlock Name="MensagemDaEntradaDeItem" Classes="erro" Text="{Binding MensagemDaEntrada}" IsVisible="{Binding TemMensagemDaEntrada}" />
                     </StackPanel>
                   </Border>
 
                   <TextBlock Name="MensagemDosItensDoPedido" Classes="erro" Text="{Binding MensagemDosItens}" IsVisible="{Binding TemMensagemDosItens}" />
-                  <TextBlock Name="TextoSemItensNoPedido" Classes="secundario" Text="Nenhum item ainda. Clique em Adicionar item para começar." IsVisible="{Binding SemItens}" />
+                  <TextBlock Name="TextoSemItensNoPedido" Classes="secundario" Text="Nenhum item ainda. Digite o ID do produto acima (ou tecle F2 para pesquisar) e clique em Adicionar." IsVisible="{Binding SemItens}" />
 
                   <!-- Cabecalho da tabela (so aparece com itens). -->
                   <Grid ColumnDefinitions="32,*,110,170,120,130,40" IsVisible="{Binding !SemItens}" Margin="0,4,0,0">

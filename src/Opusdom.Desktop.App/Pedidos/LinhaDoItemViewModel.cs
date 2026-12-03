@@ -207,14 +207,35 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
         _aoAlterar();
     }
 
+    /// <summary>Lê o texto da quantidade (a tabela e a linha de entrada de item usam a mesma leitura e as mesmas mensagens).</summary>
+    /// <param name="texto">O texto digitado.</param>
+    /// <param name="valor">A quantidade lida (zero se o texto não vale).</param>
+    /// <returns>A mensagem de erro, ou <c>null</c> se o texto é um número.</returns>
+    internal static string? LerQuantidade(string? texto, out decimal valor) =>
+        LeitorDeNumero.TentarLer(texto, out valor) ? null : (string.IsNullOrWhiteSpace(texto) ? "Informe a quantidade." : "A quantidade não é um número válido.");
+
+    /// <summary>Lê o texto do preço unitário.</summary>
+    /// <param name="texto">O texto digitado.</param>
+    /// <param name="valor">O preço lido (zero se o texto não vale).</param>
+    /// <returns>A mensagem de erro, ou <c>null</c> se o texto é um número.</returns>
+    internal static string? LerPreco(string? texto, out decimal valor) =>
+        LeitorDeNumero.TentarLer(texto, out valor) ? null : (string.IsNullOrWhiteSpace(texto) ? "Informe o preço." : "O preço não é um número válido.");
+
+    /// <summary>Lê o texto do desconto (vazio é zero).</summary>
+    /// <param name="texto">O texto digitado.</param>
+    /// <param name="valor">O desconto lido (zero se vazio ou inválido).</param>
+    /// <returns>A mensagem de erro, ou <c>null</c> se o texto está vazio ou é um número.</returns>
+    internal static string? LerDesconto(string? texto, out decimal valor) =>
+        LeitorDeNumero.TentarLerOuZero(texto, out valor) ? null : "O desconto não é um número válido.";
+
     private void Reler()
     {
         var quantidade = 0m;
         var preco = 0m;
         var desconto = 0m;
-        _leituraDaQuantidade = LeitorDeNumero.TentarLer(QuantidadeTexto, out quantidade) ? null : (string.IsNullOrWhiteSpace(QuantidadeTexto) ? "Informe a quantidade." : "A quantidade não é um número válido.");
-        _leituraDoPreco = LeitorDeNumero.TentarLer(PrecoTexto, out preco) ? null : (string.IsNullOrWhiteSpace(PrecoTexto) ? "Informe o preço." : "O preço não é um número válido.");
-        _leituraDoDesconto = LeitorDeNumero.TentarLerOuZero(DescontoTexto, out desconto) ? null : "O desconto não é um número válido.";
+        _leituraDaQuantidade = LerQuantidade(QuantidadeTexto, out quantidade);
+        _leituraDoPreco = LerPreco(PrecoTexto, out preco);
+        _leituraDoDesconto = LerDesconto(DescontoTexto, out desconto);
         Quantidade = quantidade;
         PrecoUnitario = preco;
         Desconto = desconto;

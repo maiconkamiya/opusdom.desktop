@@ -47,7 +47,10 @@ public partial class EditorDoPedidoView : UserControl
         "Cabecalho.Observacao" => "CampoObservacao",
         "Cabecalho.Frete" => "CampoFrete",
         "Cabecalho.Desconto" => "CampoDescontoDoPedido",
-        "Itens" => "BotaoAdicionarItem",
+        "Itens" or EditorDoPedidoViewModel.CampoDoIdDaEntrada => "CampoIdDoProduto",
+        EditorDoPedidoViewModel.CampoDaQuantidadeDaEntrada => "CampoQuantidadeDaEntrada",
+        EditorDoPedidoViewModel.CampoDoPrecoDaEntrada => "CampoPrecoDaEntrada",
+        EditorDoPedidoViewModel.CampoDoDescontoDaEntrada => "CampoDescontoDaEntrada",
         _ => null,
     };
 
@@ -110,6 +113,56 @@ public partial class EditorDoPedidoView : UserControl
         {
             argumentos.Handled = true;
             _ = editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(produto);
+        }
+    }
+
+    /// <summary>F2 em qualquer campo da linha de entrada de item abre a pesquisa de produto.</summary>
+    private void AoApertarTeclaNaEntrada(object? remetente, KeyEventArgs argumentos)
+    {
+        if (argumentos.Key == Key.F2 && DataContext is EditorDoPedidoViewModel editor)
+        {
+            argumentos.Handled = true;
+            _ = editor.PesquisarProdutoCommand.ExecuteAsync(null);
+        }
+    }
+
+    /// <summary>Enter ou Tab no ID do produto confere o produto (texto com letras abre a pesquisa); com o campo vazio, o Tab segue seu caminho.</summary>
+    private void AoApertarTeclaNoIdDoProduto(object? remetente, KeyEventArgs argumentos)
+    {
+        var confirma = argumentos.Key == Key.Enter || (argumentos.Key == Key.Tab && argumentos.KeyModifiers == KeyModifiers.None);
+        if (confirma && DataContext is EditorDoPedidoViewModel editor && !string.IsNullOrWhiteSpace(editor.IdDoProdutoTexto))
+        {
+            argumentos.Handled = true;
+            _ = editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void AoApertarTeclaNaQuantidadeDaEntrada(object? remetente, KeyEventArgs argumentos) => IrParaOProximoCampoSeEnter(argumentos, "CampoPrecoDaEntrada");
+
+    private void AoApertarTeclaNoPrecoDaEntrada(object? remetente, KeyEventArgs argumentos) => IrParaOProximoCampoSeEnter(argumentos, "CampoDescontoDaEntrada");
+
+    /// <summary>Enter no último campo da linha de entrada lança o item.</summary>
+    private void AoApertarTeclaNoDescontoDaEntrada(object? remetente, KeyEventArgs argumentos)
+    {
+        if (argumentos.Key == Key.Enter && DataContext is EditorDoPedidoViewModel editor)
+        {
+            argumentos.Handled = true;
+            _ = editor.AdicionarItemDaEntradaCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void IrParaOProximoCampoSeEnter(KeyEventArgs argumentos, string nomeDoProximo)
+    {
+        if (argumentos.Key != Key.Enter)
+        {
+            return;
+        }
+
+        argumentos.Handled = true;
+        if (this.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(caixa => caixa.Name == nomeDoProximo) is { } proximo)
+        {
+            proximo.Focus();
+            proximo.SelectAll();
         }
     }
 
