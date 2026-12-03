@@ -3,6 +3,20 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.12.0] – 2026-12-03
+
+No pedido, agora você **informa o cliente pelo ID**, e o que não for um ID abre a pesquisa já preenchida.
+
+### Adicionado
+
+- **Campo "ID do cliente"** no cartão "Cliente e condições". Digite o ID (número de até 9 dígitos) e pressione Enter ou Tab: o cliente entra no pedido, com o nome e o documento ao lado e o cursor segue para a empresa. Se o ID não existir ou o cadastro estiver inativo, o aplicativo avisa e mantém o cliente atual.
+- Se você digitar um **CPF, um CNPJ** (com ou sem pontuação), a **razão social** ou parte do nome, a janela "Pesquisar cliente" abre já com o que você digitou e a busca feita. A janela nunca escolhe sozinha, mesmo com um único resultado: você confirma. A lupa e a tecla F2 abrem a pesquisa, e o botão "Escolher cliente" continua abrindo a pesquisa vazia.
+- Quando o pedido já tem cliente, o campo mostra o ID dele (e "Novo" para um cliente cadastrado sem internet que o servidor ainda não aceitou). O campo trava junto com o botão "Escolher cliente" quando o pedido já tem itens.
+
+### Corrigido
+
+- Ao cadastrar um cliente novo pela janela de pesquisa com internet, o servidor às vezes aceitava o cadastro antes de o aplicativo ler o cliente, e o pedido ficava sem cliente. Agora o cliente cadastrado volta sempre escolhido.
+
 ## [0.11.0] – 2026-12-03
 
 Agora você **pesquisa e escolhe cliente, transportadora e fornecedor numa janela própria** e **lança o item do pedido digitando o ID do produto**.
