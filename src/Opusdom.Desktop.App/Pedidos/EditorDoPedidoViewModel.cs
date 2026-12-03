@@ -91,6 +91,18 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>O campo do desconto da linha de entrada de item.</summary>
     public const string CampoDoDescontoDaEntrada = "Itens.Entrada.Desconto";
 
+    /// <summary>O campo (no formato do foco) do ID do cliente do cabeçalho.</summary>
+    public const string CampoDoIdDoCliente = "Cabecalho.IdDoCliente";
+
+    /// <summary>O campo que vem depois do ID do cliente: a empresa (o foco vai para ele quando o cliente foi escolhido).</summary>
+    private const string CampoDaEmpresa = "Cabecalho.Empresa";
+
+    /// <summary>O ID mostrado no campo quando o cliente do pedido ainda só existe neste computador (cadastrado offline, sem id no servidor).</summary>
+    private const string IdDoClienteNovo = "Novo";
+
+    /// <summary>Até quantos dígitos um texto só de números é lido como ID do cliente; acima disso (CPF, CNPJ, outros números) é texto de pesquisa.</summary>
+    private const int MaximoDeDigitosDoIdDoCliente = 9;
+
     private const int LimiteDasBuscas = 30;
     private const string PadraoDoCliente = "Padrão do cliente";
 
@@ -109,6 +121,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private long? _produtoDaEntradaId;
     private string? _precoPreenchidoPeloApp;
     private bool _atualizandoEntrada;
+    private bool _atualizandoIdDoCliente;
+    private string? _textoDoIdDoClienteMostrado;
     private CancellationTokenSource? _cancelamentoDoAviso;
     private long? _transportadoraId;
     private long? _empresaDoPedido;
@@ -537,6 +551,21 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>O ID do produto digitado na linha de entrada de item (só dígitos busca pelo id; texto abre a pesquisa de produto).</summary>
     [ObservableProperty]
     public partial string IdDoProdutoTexto { get; set; } = string.Empty;
+
+    /// <summary>
+    /// O campo "ID do cliente" do cabeçalho: só dígitos (até 9) busca o cliente pelo id; CPF, CNPJ, razão social ou qualquer outro texto abre a pesquisa já
+    /// com o que foi digitado. Com um cliente escolhido, mostra o id dele.
+    /// </summary>
+    [ObservableProperty]
+    public partial string IdDoClienteTexto { get; set; } = string.Empty;
+
+    /// <summary>O que impediu o campo "ID do cliente" de escolher o cliente ("Cliente 99 não encontrado neste computador.").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemMensagemDoCliente))]
+    public partial string MensagemDoCliente { get; set; } = string.Empty;
+
+    /// <summary>O campo "ID do cliente" tem mensagem para mostrar.</summary>
+    public bool TemMensagemDoCliente => MensagemDoCliente.Length > 0;
 
     /// <summary>A quantidade da linha de entrada de item.</summary>
     [ObservableProperty]
@@ -1205,6 +1234,32 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         return _ultimaOperacao;
     }
 
+    /// <summary>
+    /// Confere o texto do campo "ID do cliente" (Enter ou Tab): só dígitos, até 9, busca o cliente pelo id e o faz cliente do pedido; qualquer outro texto (CPF,
+    /// CNPJ, razão social, parte do nome, números com 10 ou mais dígitos) abre o diálogo "Pesquisar cliente" já com o texto e a busca feita. Escolhido o cliente,
+    /// o foco vai ao próximo campo do cabeçalho.
+    /// </summary>
+    /// <returns>Conclui quando o cliente foi aplicado (ou o motivo de não aplicar foi mostrado).</returns>
+    [RelayCommand]
+    public Task ConfirmarClienteDoCampoAsync()
+    {
+        _ultimaOperacao = ResolverClienteDoCampoAsync();
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>Abre o diálogo "Pesquisar cliente" pela lupa ou pela tecla F2 do campo "ID do cliente"; o texto digitado (que não seja um ID) vai para a busca.</summary>
+    /// <returns>Conclui quando o diálogo fechou e o cliente escolhido foi aplicado (ou não).</returns>
+    [RelayCommand]
+    public Task PesquisarClienteDoCampoAsync()
+    {
+        var texto = IdDoClienteTexto.Trim();
+        var ehId = EhIdDoCliente(texto) || string.Equals(texto, _textoDoIdDoClienteMostrado, StringComparison.Ordinal);
+        _ultimaOperacao = PesquisarEAplicarClienteDoCampoAsync(ehId ? string.Empty : texto);
+
+        return _ultimaOperacao;
+    }
+
     /// <summary>Abre o diálogo "Pesquisar transportadora" (só cadastros marcados como transportadora) e faz do escolhido a transportadora do pedido.</summary>
     /// <returns>Conclui quando o diálogo fechou e a transportadora foi aplicada (ou não).</returns>
     [RelayCommand]
@@ -1456,6 +1511,15 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     partial void OnDescontoTextoChanged(string value) => AoAlterar();
 
+    partial void OnIdDoClienteTextoChanged(string value)
+    {
+        if (!_atualizandoIdDoCliente)
+        {
+            // Digitar de novo apaga o aviso da tentativa anterior; o cliente do pedido só muda quando o novo é escolhido.
+            MensagemDoCliente = string.Empty;
+        }
+    }
+
     partial void OnIdDoProdutoTextoChanged(string value)
     {
         if (!_atualizandoEntrada)
@@ -1549,6 +1613,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             _cliente = cliente;
             _clienteId = pedido.ClienteId;
+            MostrarIdDoCliente(pedido.ClienteId);
             ClienteNome = cliente?.Nome ?? (pedido.ClienteId is null ? "Nenhum cliente escolhido" : "Cliente não encontrado nos cadastros");
             ClienteDetalhe = cliente is null
                 ? string.Empty
@@ -1912,17 +1977,21 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
     }
 
-    private async Task PesquisarEAplicarClienteAsync()
+    /// <summary>Abre o diálogo "Pesquisar cliente" (com o texto já digitado, se houver) e aplica o cadastro escolhido.</summary>
+    /// <param name="textoInicial">O que já vem na caixa de busca do diálogo.</param>
+    /// <returns><c>true</c> se um cliente foi escolhido e aplicado ao pedido.</returns>
+    private async Task<bool> PesquisarEAplicarClienteAsync(string textoInicial = "")
     {
         if (_encerrado || !PodeTrocarEmpresaECliente)
         {
-            return;
+            return false;
         }
 
         var modelo = new PesquisaDePessoaViewModel(
             _modulo.Catalogo,
             ModoDePesquisaDePessoa.Cliente,
-            atraso: _atrasoDaBusca,
+            textoInicial,
+            _atrasoDaBusca,
             cadastrar: _cadastroDeCliente is null ? null : CadastrarClienteDoPedidoAsync,
             podeCadastrar: () => _cadastroDeCliente?.TemPermissao() == true);
         try
@@ -1930,14 +1999,109 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             var escolhido = await _dialogos.PesquisarPessoaAsync(modelo);
             if (escolhido is null || _encerrado)
             {
-                return;
+                return false;
             }
 
-            await AplicarClienteAsync(escolhido.Id);
+            return await AplicarClienteAsync(escolhido.Id) == AplicacaoDoCliente.Aplicado;
         }
         finally
         {
             modelo.Dispose();
+        }
+    }
+
+    /// <summary>O mesmo diálogo, aberto pelo campo "ID do cliente": escolhido o cliente, o foco vai ao próximo campo; cancelado, volta ao campo com o texto como estava.</summary>
+    private async Task<bool> PesquisarEAplicarClienteDoCampoAsync(string textoInicial)
+    {
+        if (_encerrado || !PodeTrocarEmpresaECliente)
+        {
+            return false;
+        }
+
+        MensagemDoCliente = string.Empty;
+        var aplicado = await PesquisarEAplicarClienteAsync(textoInicial);
+        if (!_encerrado)
+        {
+            SolicitarFoco(aplicado ? CampoDaEmpresa : CampoDoIdDoCliente);
+        }
+
+        return aplicado;
+    }
+
+    /// <summary>Lê o campo "ID do cliente": só dígitos (até 9) é o id; o resto vira pesquisa.</summary>
+    private async Task<bool> ResolverClienteDoCampoAsync()
+    {
+        if (_encerrado || !PodeTrocarEmpresaECliente)
+        {
+            return false;
+        }
+
+        var texto = IdDoClienteTexto.Trim();
+        if (texto.Length == 0)
+        {
+            return false;
+        }
+
+        if (_clienteId is not null && string.Equals(texto, _textoDoIdDoClienteMostrado, StringComparison.Ordinal))
+        {
+            // O campo ainda mostra o id do cliente que já é do pedido: nada a conferir, segue para o próximo campo.
+            SolicitarFoco(CampoDaEmpresa);
+
+            return true;
+        }
+
+        return EhIdDoCliente(texto) ? await AcharClienteDoCampoAsync(texto) : await PesquisarEAplicarClienteDoCampoAsync(texto);
+    }
+
+    /// <summary>Procura o cliente ativo pelo id digitado e o faz cliente do pedido pelo mesmo caminho do diálogo.</summary>
+    private async Task<bool> AcharClienteDoCampoAsync(string idDigitado)
+    {
+        MensagemDoCliente = string.Empty;
+        var resultado = long.TryParse(idDigitado, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? await AplicarClienteAsync(id, exigirAtivo: true)
+            : AplicacaoDoCliente.NaoAchado;
+        if (_encerrado)
+        {
+            return false;
+        }
+
+        if (resultado == AplicacaoDoCliente.Aplicado)
+        {
+            SolicitarFoco(CampoDaEmpresa);
+
+            return true;
+        }
+
+        if (resultado == AplicacaoDoCliente.NaoAchado)
+        {
+            MensagemDoCliente = $"Cliente {idDigitado} não encontrado neste computador.";
+        }
+
+        SolicitarFoco(CampoDoIdDoCliente);
+
+        return false;
+    }
+
+    private static bool EhIdDoCliente(string texto) => SoTemDigitos(texto) && texto.Length <= MaximoDeDigitosDoIdDoCliente;
+
+    /// <summary>Mostra no campo o id do cliente do pedido (o texto que a pessoa digitou some).</summary>
+    private void MostrarIdDoCliente(long? clienteId)
+    {
+        _atualizandoIdDoCliente = true;
+        try
+        {
+            _textoDoIdDoClienteMostrado = clienteId switch
+            {
+                null => null,
+                < 0 => IdDoClienteNovo,
+                { } id => id.ToString(CultureInfo.InvariantCulture),
+            };
+            IdDoClienteTexto = _textoDoIdDoClienteMostrado ?? string.Empty;
+            MensagemDoCliente = string.Empty;
+        }
+        finally
+        {
+            _atualizandoIdDoCliente = false;
         }
     }
 
@@ -2075,7 +2239,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(TemAvisoDoClienteNovo));
     }
 
-    private async Task AplicarClienteAsync(long clienteId)
+    private async Task<AplicacaoDoCliente> AplicarClienteAsync(long clienteId, bool exigirAtivo = false)
     {
         ClienteLocal? cliente;
         IReadOnlyList<TipoDeCobrancaLocal> tipos = _tipos;
@@ -2088,12 +2252,17 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         {
             MensagemDeErro = "Não foi possível ler os cadastros deste computador.";
 
-            return;
+            return AplicacaoDoCliente.Falhou;
         }
 
-        if (cliente is null || _encerrado || !PodeTrocarEmpresaECliente)
+        if (_encerrado || !PodeTrocarEmpresaECliente)
         {
-            return;
+            return AplicacaoDoCliente.Falhou;
+        }
+
+        if (cliente is null || (exigirAtivo && !cliente.Ativo))
+        {
+            return AplicacaoDoCliente.NaoAchado;
         }
 
         var atual = Montar();
@@ -2115,6 +2284,21 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
 
         AoAlterar();
+
+        return AplicacaoDoCliente.Aplicado;
+    }
+
+    /// <summary>O que aconteceu ao tentar fazer um cadastro o cliente do pedido.</summary>
+    private enum AplicacaoDoCliente
+    {
+        /// <summary>O cliente virou o do pedido.</summary>
+        Aplicado,
+
+        /// <summary>Não existe (ou está inativo, quando o chamador exige ativo) neste computador.</summary>
+        NaoAchado,
+
+        /// <summary>A leitura falhou, o editor fechou ou a trava de empresa e cliente impede a troca.</summary>
+        Falhou,
     }
 
     /// <summary>Inclui 1 unidade do produto pelo preço da tabela (a aba Produto).</summary>

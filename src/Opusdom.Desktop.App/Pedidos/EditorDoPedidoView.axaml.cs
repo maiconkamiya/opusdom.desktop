@@ -26,7 +26,7 @@ public partial class EditorDoPedidoView : UserControl
 
     private static string? NomeDoControleDoCabecalho(string campo) => campo switch
     {
-        "Cabecalho.Cliente" => "BotaoEscolherCliente",
+        "Cabecalho.Cliente" or EditorDoPedidoViewModel.CampoDoIdDoCliente => "CampoIdDoCliente",
         "Cabecalho.Empresa" => "SeletorDeEmpresaDoPedido",
         "Cabecalho.Regiao" => "SeletorDeRegiaoDoPedido",
         "Cabecalho.TipoCobranca" => "SeletorDeTipoDoPedido",
@@ -134,6 +134,30 @@ public partial class EditorDoPedidoView : UserControl
         {
             argumentos.Handled = true;
             _ = editor.ConfirmarProdutoDaEntradaCommand.ExecuteAsync(null);
+        }
+    }
+
+    /// <summary>Enter ou Tab no ID do cliente confere o texto (ID busca o cadastro; CPF, CNPJ ou nome abre a pesquisa); F2 abre a pesquisa; com o campo vazio, o Tab segue seu caminho.</summary>
+    private void AoApertarTeclaNoIdDoCliente(object? remetente, KeyEventArgs argumentos)
+    {
+        if (DataContext is not EditorDoPedidoViewModel editor)
+        {
+            return;
+        }
+
+        if (argumentos.Key == Key.F2)
+        {
+            argumentos.Handled = true;
+            _ = editor.PesquisarClienteDoCampoCommand.ExecuteAsync(null);
+
+            return;
+        }
+
+        var confirma = argumentos.Key == Key.Enter || (argumentos.Key == Key.Tab && argumentos.KeyModifiers == KeyModifiers.None);
+        if (confirma && !string.IsNullOrWhiteSpace(editor.IdDoClienteTexto))
+        {
+            argumentos.Handled = true;
+            _ = editor.ConfirmarClienteDoCampoCommand.ExecuteAsync(null);
         }
     }
 
