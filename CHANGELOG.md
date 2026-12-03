@@ -3,6 +3,20 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.13.1] – 2026-12-03
+
+O pedido de venda agora **cabe inteiro na janela no tamanho mínimo**, também quando o pedido já foi enviado ou recusado.
+
+### Corrigido
+
+- No pedido recusado ou enviado, com a janela no tamanho mínimo, o fim de algumas sub-abas do Cabeçalho (Cliente, Condições, Transporte e Fiscal) ficava cortado.
+- No pedido recusado, o texto de um motivo longo saía pela direita; agora ele continua na linha de baixo.
+
+### Alterado
+
+- O topo da tela (sincronização, fila de envio e avisos) e o quadro do pedido enviado ou recusado ocupam menos altura.
+- Na sub-aba Condições, as parcelas passam a aparecer ao lado de "Tipo do pedido" e "Nota fiscal".
+
 ## [0.13.0] – 2026-12-03
 
 O pedido de venda **não rola mais como uma página**: o Cabeçalho ganhou sub-abas, e só as listagens de dados têm barra de rolagem.

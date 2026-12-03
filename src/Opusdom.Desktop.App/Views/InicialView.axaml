@@ -21,8 +21,8 @@
   <DockPanel>
 
     <!-- Cabecalho: empresa e usuario, estado dos dados com "Sincronizar agora", indicador de conexao e Sair; embaixo, a fila de envio dos pedidos. -->
-    <Border DockPanel.Dock="Top" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,0,1" Padding="24,14">
-      <StackPanel Spacing="12">
+    <Border DockPanel.Dock="Top" Background="{StaticResource Marca.Branco}" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,0,0,1" Padding="24,8">
+      <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto">
           <StackPanel Grid.Column="0" Spacing="2">
             <TextBlock Name="NomeDaEmpresa" Classes="subtitulo" Text="{Binding EmpresaNome}" />
@@ -54,7 +54,7 @@
         </Grid>
 
         <!-- A fila de envio dos pedidos: so aparece com pedidos na fila ou durante o envio. -->
-        <Border Name="BlocoDaFilaDeEnvio" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,12,0,0" DataContext="{Binding Envio}"
+        <Border Name="BlocoDaFilaDeEnvio" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,6,0,0" DataContext="{Binding Envio}"
                 x:DataType="pd:EnvioViewModel" IsVisible="{Binding MostrarFila}">
           <Grid ColumnDefinitions="Auto,Auto,*" VerticalAlignment="Center">
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="0,0,16,0">
