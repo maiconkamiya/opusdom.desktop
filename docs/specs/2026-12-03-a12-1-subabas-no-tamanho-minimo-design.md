@@ -1,4 +1,4 @@
-# A13: sub-abas inteiras no tamanho mínimo (0.13.1)
+# A12.1: sub-abas inteiras no tamanho mínimo (0.13.1)
 
 Issue maiconkamiya/opusdom.desktop#27. Refs #25.
 
