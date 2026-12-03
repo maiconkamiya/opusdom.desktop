@@ -411,7 +411,7 @@
                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
                   <TextBlock Classes="rotulo" Text="ID do produto" />
                   <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBox Name="CampoIdDoProduto" Width="140" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome do produto" KeyDown="AoApertarTeclaNoIdDoProduto" />
+                    <TextBox Name="CampoIdDoProduto" Width="170" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome do produto" KeyDown="AoApertarTeclaNoIdDoProduto" />
                     <Button Name="BotaoPesquisarProduto" Command="{Binding PesquisarProdutoCommand}" IsTabStop="False" ToolTip.Tip="Pesquisar produto (F2)"
                             AutomationProperties.Name="Pesquisar produto">
                       <Path Classes="icone" Data="{StaticResource Icone.Busca}" />

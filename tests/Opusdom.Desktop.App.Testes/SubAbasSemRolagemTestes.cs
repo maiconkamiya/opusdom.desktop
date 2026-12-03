@@ -63,6 +63,8 @@ public sealed class SubAbasSemRolagemTestes
         }
 
         var abas = editor.GetVisualDescendants().OfType<TabControl>().First(controle => controle.Name == "AbasDoPedido");
+        // Só o controle de fora de cada estouro entra na lista (os de dentro passam junto com ele).
+        var passaramDaArea = new Dictionary<Control, (double Base, double Direita)>();
         foreach (var controle in abas.GetVisualDescendants().OfType<Control>())
         {
             if (!controle.IsEffectivelyVisible || controle.Bounds.Width <= 0 || controle.Bounds.Height <= 0 || DentroDeRolagemPermitida(controle))
@@ -73,8 +75,18 @@ public sealed class SubAbasSemRolagemTestes
             var cantoInferior = controle.TranslatePoint(new Point(controle.Bounds.Width, controle.Bounds.Height), abas);
             if (cantoInferior is { } canto && (canto.Y > abas.Bounds.Height + Tolerancia || canto.X > abas.Bounds.Width + Tolerancia))
             {
-                estouros.Add($"{rotulo}: {controle.GetType().Name} '{controle.Name ?? "sem nome"}' passa da área das abas (base {canto.Y:0.#} de {abas.Bounds.Height:0.#}, direita {canto.X:0.#} de {abas.Bounds.Width:0.#}).");
+                passaramDaArea[controle] = (canto.Y, canto.X);
             }
+        }
+
+        foreach (var (controle, canto) in passaramDaArea)
+        {
+            if (controle.GetVisualAncestors().OfType<Control>().Any(passaramDaArea.ContainsKey))
+            {
+                continue;
+            }
+
+            estouros.Add($"{rotulo}: {controle.GetType().Name} '{controle.Name ?? "sem nome"}' passa da área das abas (base {canto.Base:0.#} de {abas.Bounds.Height:0.#}, direita {canto.Direita:0.#} de {abas.Bounds.Width:0.#}).");
         }
 
         var baseDoEditor = editor.TranslatePoint(new Point(0, editor.Bounds.Height), janela);
@@ -113,7 +125,7 @@ public sealed class SubAbasSemRolagemTestes
         (EditorDoPedidoViewModel.SubAbaFreteEDesconto, "Frete e desconto"),
     ];
 
-    private static void MedirTodasAsAbas(Window janela, EditorDoPedidoViewModel editor, string cenario, List<string> estouros)
+    private static void MedirTodasAsAbas(Window janela, EditorDoPedidoViewModel editor, string cenario, List<string> estouros, bool comProduto = true)
     {
         PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
         foreach (var (posicao, nome) in SubAbas)
@@ -124,8 +136,12 @@ public sealed class SubAbasSemRolagemTestes
 
         PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
         estouros.AddRange(Estouros(janela, $"{cenario} / Itens"));
-        PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaProduto);
-        estouros.AddRange(Estouros(janela, $"{cenario} / Produto"));
+        if (comProduto)
+        {
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaProduto);
+            estouros.AddRange(Estouros(janela, $"{cenario} / Produto"));
+        }
+
         PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaObservacoes);
         estouros.AddRange(Estouros(janela, $"{cenario} / Observações"));
     }
@@ -217,6 +233,42 @@ public sealed class SubAbasSemRolagemTestes
             Assert.Equal(baseDaEntrada, entrada.TranslatePoint(new Point(0, entrada.Bounds.Height), janela)!.Value.Y, 0.5);
             janela.Close();
 
+            Assert.True(estouros.Count == 0, string.Join(Environment.NewLine, estouros));
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Tamanhos))]
+    public async Task Pedido_enviado_recusado_e_na_fila_tem_avisos_compactos_e_as_abas_continuam_sem_estourar(int largura, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente);
+            janela.Width = largura;
+            janela.Height = altura;
+            var estouros = new List<string>();
+
+            // No tamanho mínimo, com o bloco da fila de envio e a faixa de aviso da tela inicial também à mostra (este cenário), o painel do pedido enviado ou
+            // recusado deixa menos de 200 px para as abas: ali só o pedido na fila (aviso de uma linha) é conferido. Ver "Sem prova" do PR.
+            var estados = new[] { (cenario.Recusado, "recusado", "PainelDoPedidoRecusado"), (cenario.Montado, "enviado", "PainelDoPedidoEnviado"), (cenario.EmEspera, "na fila", "AvisoDoPedidoFechado") };
+            foreach (var (pedido, nome, painel) in largura >= 1100 ? estados : estados.Where(estado => estado.Item2 == "na fila"))
+            {
+                var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+                AuxiliarDeInterface.Assentar();
+                Assert.True(janela.Achar<Border>(painel).IsEffectivelyVisible, painel);
+                MedirTodasAsAbas(janela, editor, $"{largura}x{altura} {nome}", estouros, comProduto: false);
+
+                // O aviso não empurra as abas para fora: sobra altura de verdade para o conteúdo.
+                PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
+                var abas = janela.Achar<TabControl>("AbasDoPedido");
+                Assert.True(abas.Bounds.Height >= 150, $"{nome}: as abas ficaram com só {abas.Bounds.Height:0.#} de altura.");
+
+                await editor.VoltarCommand.ExecuteAsync(null);
+                await EnvioTestes.AssentarAsync(inicial);
+            }
+
+            janela.Close();
             Assert.True(estouros.Count == 0, string.Join(Environment.NewLine, estouros));
         });
     }
