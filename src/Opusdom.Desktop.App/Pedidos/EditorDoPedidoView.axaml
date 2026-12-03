@@ -243,7 +243,7 @@
                   </StackPanel>
                 </WrapPanel>
 
-                <!-- Os interruptores e, ao lado, a previa das parcelas: lado a lado a sub-aba cabe tambem com o pedido enviado ou recusado em 900 x 680 (A13). -->
+                <!-- Os interruptores e, ao lado, a previa das parcelas: lado a lado a sub-aba cabe tambem com o pedido enviado ou recusado em 900 x 680 (A12.1). -->
                 <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
                   <StackPanel Grid.Column="0" Margin="0,0,16,0">
                     <TextBlock Classes="rotulo" Text="Tipo do pedido" />

@@ -14,7 +14,7 @@ using Xunit;
 namespace Opusdom.Desktop.App.Testes;
 
 /// <summary>
-/// A13: em 900 x 680, com o cabeçalho de sincronização e a fila de envio à vista, o cartão de cada sub-aba do Cabeçalho aparece inteiro, com o que há
+/// A12.1: em 900 x 680, com o cabeçalho de sincronização e a fila de envio à vista, o cartão de cada sub-aba do Cabeçalho aparece inteiro, com o que há
 /// dentro dele, nos pedidos em rascunho, na fila, enviado e recusado. A A12 não via as parcelas, porque o que mora numa rolagem fica fora da medição.
 /// </summary>
 public sealed class SubAbasNoTamanhoMinimoTestes
