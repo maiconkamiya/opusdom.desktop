@@ -457,16 +457,16 @@ public sealed class CapturaDaJanelaTestes
     }
 
     [FatoComCaptura]
-    public async Task Gera_as_capturas_do_tamanho_minimo_900_por_600()
+    public async Task Gera_as_capturas_do_tamanho_minimo_900_por_680()
     {
         await SessaoDeInterface.Rodar(async () =>
         {
             using var ambiente = new AmbienteDeApp();
-            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, altura: 600, largura: 900);
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, altura: 680, largura: 900);
             PedidosTestes.IrParaSubAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaCliente);
-            SalvarCaptura(janela, "a12-900x600-cliente.png");
+            SalvarCaptura(janela, "a12-900x680-cliente.png");
             PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
-            SalvarCaptura(janela, "a12-900x600-itens.png");
+            SalvarCaptura(janela, "a12-900x680-itens.png");
             janela.Close();
         });
     }

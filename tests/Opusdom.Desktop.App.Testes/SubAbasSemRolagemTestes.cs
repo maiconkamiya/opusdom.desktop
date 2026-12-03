@@ -18,7 +18,7 @@ namespace Opusdom.Desktop.App.Testes;
 
 /// <summary>
 /// A12: o editor do pedido não rola como página. As sub-abas do Cabeçalho, a aba Itens (linha de entrada e totais fixos, só a tabela rola), a aba Produto
-/// e a aba Observações cabem na janela nos dois tamanhos (1100 x 720 e o mínimo, 900 x 600). Só rolam as listagens de dados e as caixas de texto.
+/// e a aba Observações cabem na janela nos dois tamanhos (1100 x 720 e o mínimo, 900 x 680). Só rolam as listagens de dados e as caixas de texto.
 /// </summary>
 public sealed class SubAbasSemRolagemTestes
 {
@@ -33,7 +33,7 @@ public sealed class SubAbasSemRolagemTestes
         "RolagemDasLinhasDaRecusa",
     ];
 
-    public static TheoryData<int, int> Tamanhos => new() { { 1100, 720 }, { 900, 600 } };
+    public static TheoryData<int, int> Tamanhos => new() { { 1100, 720 }, { 900, 680 } };
 
     private static bool EhRolagemPermitida(ScrollViewer rolagem) =>
         (rolagem.Name is { } nome && RolagensPermitidas.Contains(nome)) || DentroDeCaixaOuListaPermitida(rolagem);
@@ -249,10 +249,8 @@ public sealed class SubAbasSemRolagemTestes
             janela.Height = altura;
             var estouros = new List<string>();
 
-            // No tamanho mínimo, com o bloco da fila de envio e a faixa de aviso da tela inicial também à mostra (este cenário), o painel do pedido enviado ou
-            // recusado deixa menos de 200 px para as abas: ali só o pedido na fila (aviso de uma linha) é conferido. Ver "Sem prova" do PR.
             var estados = new[] { (cenario.Recusado, "recusado", "PainelDoPedidoRecusado"), (cenario.Montado, "enviado", "PainelDoPedidoEnviado"), (cenario.EmEspera, "na fila", "AvisoDoPedidoFechado") };
-            foreach (var (pedido, nome, painel) in largura >= 1100 ? estados : estados.Where(estado => estado.Item2 == "na fila"))
+            foreach (var (pedido, nome, painel) in estados)
             {
                 var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
                 AuxiliarDeInterface.Assentar();
