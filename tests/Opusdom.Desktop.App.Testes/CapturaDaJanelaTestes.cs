@@ -475,6 +475,67 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    // ---- A11: campo ID do cliente no pedido ----
+
+    /// <summary>Abre um pedido novo da "Loja Demonstração" (Matriz escolhida, sem cliente) na aba Cabeçalho, com a janela larga como a do app.</summary>
+    private static async Task<(Window Janela, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel Editor)> AbrirPedidoNovoParaCapturaAsync(AmbienteDeApp ambiente)
+    {
+        var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+        janela.Width = 1200;
+        janela.Height = 1000;
+        janela.Achar<Button>("BotaoNovoPedido").Command!.Execute(null);
+        AuxiliarDeInterface.Assentar();
+        var editor = Assert.IsType<Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
+        await editor.AguardarAsync();
+        editor.EmpresaSelecionada = editor.Empresas.First(opcao => opcao.Id == 1);
+        PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaCabecalho);
+
+        return (janela, editor);
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_campo_ID_do_cliente_com_cliente_achado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoNovoParaCapturaAsync(ambiente);
+            editor.IdDoClienteTexto = "1";
+            await editor.ConfirmarClienteDoCampoCommand.ExecuteAsync(null);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Mercearia Boa Vista Ltda", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
+            SalvarCaptura(janela, "a11-campo-cliente-achado.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_campo_ID_do_cliente_com_erro()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoNovoParaCapturaAsync(ambiente);
+            editor.IdDoClienteTexto = "99";
+            await editor.ConfirmarClienteDoCampoCommand.ExecuteAsync(null);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Equal("Cliente 99 não encontrado neste computador.", janela.Achar<TextBlock>("MensagemDoClienteDoPedido").Text);
+            SalvarCaptura(janela, "a11-campo-cliente-erro.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente_aberta_por_CPF() => CapturarPesquisaDePessoaAsync("a11-pesquisa-por-cpf.png", ModoDePesquisaDePessoa.Cliente, "529.982.247-25", "Ana");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente_aberta_por_CNPJ() => CapturarPesquisaDePessoaAsync("a11-pesquisa-por-cnpj.png", ModoDePesquisaDePessoa.Cliente, "11.444.777/0001-61", "Mercearia");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_da_pesquisa_de_cliente_aberta_por_razao_social() => CapturarPesquisaDePessoaAsync("a11-pesquisa-por-razao-social.png", ModoDePesquisaDePessoa.Cliente, "distribuidora", "Distribuidora");
+
     [FatoComCaptura]
     public async Task Gera_a_captura_da_aba_Produto_do_pedido()
     {
