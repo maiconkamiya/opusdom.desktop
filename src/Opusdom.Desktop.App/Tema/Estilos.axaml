@@ -257,6 +257,13 @@
     Abas do editor do pedido (A12): as de cima ficam mais baixas para sobrar altura ao conteudo; as sub-abas do Cabecalho (classe "secundaria") sao
     pastilhas discretas, sem sublinhado: a aberta ganha o realce da marca. Tudo na paleta da marca, sem gradiente e sem sombra.
   -->
+  <!--
+    O titulo da aba aberta passava de leve a seminegrito e o TextBlock nao media de novo: ficava com a largura do peso leve e o ultimo caractere saia cortado
+    (o ")" de "Itens (3)"). Todos os titulos tem o mesmo peso, e a aba aberta se distingue pela cor e pelo sublinhado.
+  -->
+  <Style Selector="TabControl.abas-do-editor TabItem, TabControl.secundaria TabItem">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
   <Style Selector="TabControl.abas-do-editor TabItem">
     <Setter Property="MinHeight" Value="34" />
     <Setter Property="Padding" Value="16,6" />
@@ -519,11 +526,11 @@
     <Setter Property="FontSize" Value="14" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.texto-da-recusa">
-    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="MaxLines" Value="2" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.preco-da-recusa">
-    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="MaxLines" Value="2" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.dica-do-painel">
@@ -566,19 +573,19 @@
     <Setter Property="MaxHeight" Value="54" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Grid.aba-de-itens">
-    <Setter Property="Margin" Value="0,4,0,0" />
+    <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.bloco-de-aba">
-    <Setter Property="Margin" Value="0,4,0,0" />
+    <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.linha-de-entrada">
     <Setter Property="Padding" Value="10,4" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.tabela-de-itens">
-    <Setter Property="Padding" Value="10,6,10,0" />
+    <Setter Property="Padding" Value="10,4,10,0" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.totais-da-aba">
-    <Setter Property="Padding" Value="12,3" />
+    <Setter Property="Padding" Value="12,2" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.rotulo-do-bloco">
     <Setter Property="Margin" Value="0,6,0,2" />
