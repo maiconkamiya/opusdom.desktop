@@ -18,6 +18,15 @@ A tela de digitar o pedido de venda ficou **100% responsiva**: ela se adapta à 
 - Campos e colunas do editor passam a ter largura flexível; a tabela de itens trunca o nome longo em vez de estourar.
 - Em janela muito pequena, a aba que não couber ganha uma barra de rolagem própria como último recurso; fora isso, só as listagens rolam.
 
+## [0.14.0] – 2026-12-04
+
+No pedido, o **campo "ID do cliente" escolhe sozinho o cliente quando a busca acha um só cadastro**.
+
+### Alterado
+
+- Ao digitar um **CPF, CNPJ, razão social ou parte do nome** no campo "ID do cliente" e pressionar Enter ou Tab: se existir **um único cadastro ativo** com aquele texto, ele entra no pedido na hora, sem abrir a janela de pesquisa. Se houver vários cadastros, ou nenhum, a janela "Pesquisar cliente" abre já com o texto e a busca feita, como antes.
+- Pela **lupa**, pela tecla **F2** e pelo botão **"Escolher cliente"** a janela de pesquisa continua abrindo, e você sempre precisa selecionar o cadastro que quer usar no pedido, mesmo quando só existe um.
+
 ## [0.13.1] – 2026-12-03
 
 O pedido de venda agora **cabe inteiro na janela no tamanho mínimo**, também quando o pedido já foi enviado ou recusado.

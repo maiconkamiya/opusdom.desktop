@@ -1276,8 +1276,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
     /// <summary>
     /// Confere o texto do campo "ID do cliente" (Enter ou Tab): só dígitos, até 9, busca o cliente pelo id e o faz cliente do pedido; qualquer outro texto (CPF,
-    /// CNPJ, razão social, parte do nome, números com 10 ou mais dígitos) abre o diálogo "Pesquisar cliente" já com o texto e a busca feita. Escolhido o cliente,
-    /// o foco vai ao próximo campo do cabeçalho.
+    /// CNPJ, razão social, parte do nome, números com 10 ou mais dígitos) é pesquisado pela mesma consulta do diálogo "Pesquisar cliente": se acha exatamente
+    /// um cadastro ativo, ele vira o cliente do pedido sem abrir o diálogo; se não acha nenhum ou acha vários, o diálogo abre já com o texto e a busca feita.
+    /// Escolhido o cliente, o foco vai ao próximo campo do cabeçalho.
     /// </summary>
     /// <returns>Conclui quando o cliente foi aplicado (ou o motivo de não aplicar foi mostrado).</returns>
     [RelayCommand]
@@ -1288,7 +1289,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         return _ultimaOperacao;
     }
 
-    /// <summary>Abre o diálogo "Pesquisar cliente" pela lupa ou pela tecla F2 do campo "ID do cliente"; o texto digitado (que não seja um ID) vai para a busca.</summary>
+    /// <summary>Abre o diálogo "Pesquisar cliente" pela lupa ou pela tecla F2 do campo "ID do cliente"; o texto digitado (que não seja um ID) vai para a busca. Mesmo com um só resultado o usuário precisa selecionar o cadastro.</summary>
     /// <returns>Conclui quando o diálogo fechou e o cliente escolhido foi aplicado (ou não).</returns>
     [RelayCommand]
     public Task PesquisarClienteDoCampoAsync()
@@ -2123,16 +2124,57 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             return true;
         }
 
-        return EhIdDoCliente(texto) ? await AcharClienteDoCampoAsync(texto) : await PesquisarEAplicarClienteDoCampoAsync(texto);
+        return EhIdDoCliente(texto) ? await AcharClienteDoCampoAsync(texto) : await AcharClientePeloTextoDoCampoAsync(texto);
+    }
+
+    /// <summary>
+    /// Procura o texto do campo (CPF, CNPJ, razão social, nome) pela mesma consulta do diálogo "Pesquisar cliente": exatamente um cadastro ativo vira o
+    /// cliente do pedido sem abrir o diálogo; nenhum ou mais de um abre o diálogo com o texto e a busca feita. Só o campo decide sozinho: a lupa, o F2 e o
+    /// botão "Escolher cliente" sempre abrem o diálogo e o usuário seleciona.
+    /// </summary>
+    private async Task<bool> AcharClientePeloTextoDoCampoAsync(string texto)
+    {
+        IReadOnlyList<ItemDeCliente> achados;
+        try
+        {
+            achados = await Task.Run(() => PesquisaDePessoaViewModel.Consultar(_modulo.Catalogo, ModoDePesquisaDePessoa.Cliente, texto));
+        }
+        catch (SqliteException)
+        {
+            // O diálogo refaz a busca e mostra o erro de leitura dele.
+            achados = [];
+        }
+
+        if (_encerrado || !PodeTrocarEmpresaECliente)
+        {
+            return false;
+        }
+
+        return achados.Count == 1
+            ? await AplicarClienteDoCampoAsync(achados[0].Id, achados[0].Id.ToString(CultureInfo.InvariantCulture))
+            : await PesquisarEAplicarClienteDoCampoAsync(texto);
     }
 
     /// <summary>Procura o cliente ativo pelo id digitado e o faz cliente do pedido pelo mesmo caminho do diálogo.</summary>
     private async Task<bool> AcharClienteDoCampoAsync(string idDigitado)
     {
         MensagemDoCliente = string.Empty;
-        var resultado = long.TryParse(idDigitado, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-            ? await AplicarClienteAsync(id, exigirAtivo: true)
-            : AplicacaoDoCliente.NaoAchado;
+        if (!long.TryParse(idDigitado, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+        {
+            MensagemDoCliente = $"Cliente {idDigitado} não encontrado neste computador.";
+            SolicitarFoco(CampoDoIdDoCliente);
+
+            return false;
+        }
+
+        return await AplicarClienteDoCampoAsync(id, idDigitado);
+    }
+
+    /// <summary>Faz do cliente ativo o cliente do pedido (o caminho do ID e o do achado único): o foco vai ao próximo campo; recusado, o texto fica no campo.</summary>
+    private async Task<bool> AplicarClienteDoCampoAsync(long id, string rotulo)
+    {
+        MensagemDoCliente = string.Empty;
+        var resultado = await AplicarClienteAsync(id, exigirAtivo: true);
         if (_encerrado)
         {
             return false;
@@ -2147,7 +2189,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
         if (resultado == AplicacaoDoCliente.NaoAchado)
         {
-            MensagemDoCliente = $"Cliente {idDigitado} não encontrado neste computador.";
+            MensagemDoCliente = $"Cliente {rotulo} não encontrado neste computador.";
         }
 
         SolicitarFoco(CampoDoIdDoCliente);
