@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:pd="using:Opusdom.Desktop.App.Pedidos">
 
   <!--
     Estilos do OpusDom Desktop sobre o tema Fluent: tokens da marca (Marca.axaml), tema claro apenas, sem gradiente e sem sombra.
@@ -256,7 +257,7 @@
     Abas do editor do pedido (A12): as de cima ficam mais baixas para sobrar altura ao conteudo; as sub-abas do Cabecalho (classe "secundaria") sao
     pastilhas discretas, sem sublinhado: a aberta ganha o realce da marca. Tudo na paleta da marca, sem gradiente e sem sombra.
   -->
-  <Style Selector="TabControl.compacta TabItem">
+  <Style Selector="TabControl.abas-do-editor TabItem">
     <Setter Property="MinHeight" Value="34" />
     <Setter Property="Padding" Value="16,6" />
   </Style>
@@ -279,6 +280,424 @@
   </Style>
   <Style Selector="TabControl.secundaria TabItem:selected:pointerover">
     <Setter Property="Background" Value="{StaticResource Marca.RealceForte}" />
+  </Style>
+
+
+  <!--
+    Densidade do editor do pedido (A13). O EditorDoPedidoView troca as classes "compacta" e "ampla" conforme o tamanho da area dele (DensidadesDoEditor); nenhuma
+    classe e a densidade padrao, o que existia antes. Padrao primeiro, depois a compacta e a ampla sobrescrevem so o que muda. Sem gradiente e sem sombra.
+  -->
+  <Style Selector="Border.barra-do-editor">
+    <Setter Property="Padding" Value="24,8" />
+  </Style>
+  <Style Selector="Border.painel-do-editor">
+    <Setter Property="Margin" Value="24,6,24,0" />
+    <Setter Property="Padding" Value="16,8" />
+  </Style>
+  <Style Selector="TextBlock.mensagem-do-editor">
+    <Setter Property="Margin" Value="24,6,24,0" />
+  </Style>
+  <Style Selector="TextBlock.texto-da-recusa">
+    <Setter Property="MaxLines" Value="3" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="TextBlock.preco-da-recusa">
+    <Setter Property="MaxLines" Value="2" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ScrollViewer.lista-da-recusa">
+    <Setter Property="MaxHeight" Value="48" />
+  </Style>
+  <Style Selector="TabControl.abas-do-editor">
+    <Setter Property="Margin" Value="24,4,24,4" />
+  </Style>
+  <Style Selector="TabControl.secundaria">
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="Border.cartao-da-aba">
+    <Setter Property="Padding" Value="12" />
+    <Setter Property="Margin" Value="0,6,0,0" />
+  </Style>
+  <Style Selector="Border.cartao-largo">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="StackPanel.espacado">
+    <Setter Property="Spacing" Value="12" />
+  </Style>
+  <Style Selector="StackPanel.espacado-s">
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="StackPanel.espacado-m">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="ScrollViewer.lista-de-parcelas">
+    <Setter Property="MaxHeight" Value="150" />
+  </Style>
+  <Style Selector="Border.painel-de-pendencias">
+    <Setter Property="Margin" Value="24,0,24,8" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+  <Style Selector="ScrollViewer.lista-de-pendencias">
+    <Setter Property="MaxHeight" Value="72" />
+  </Style>
+  <Style Selector="Grid.aba-de-itens">
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="Border.bloco-de-aba">
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="Border.linha-de-entrada">
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+  <Style Selector="Border.tabela-de-itens">
+    <Setter Property="Padding" Value="12,8,12,0" />
+  </Style>
+  <Style Selector="Border.totais-da-aba">
+    <Setter Property="Padding" Value="16,8" />
+  </Style>
+  <Style Selector="TextBox.caixa-de-observacao">
+    <Setter Property="MinHeight" Value="48" />
+  </Style>
+  <Style Selector="TextBlock.rotulo-do-bloco">
+    <Setter Property="Margin" Value="0,12,0,4" />
+  </Style>
+  <!-- Linha de entrada do item: padrao e ampla em uma linha; a compacta (abaixo) leva valor, desconto e "Adicionar" para a segunda. -->
+  <Style Selector="Grid.campos-da-entrada > StackPanel.entrada-preco">
+    <Setter Property="Grid.Row" Value="0" />
+    <Setter Property="Grid.Column" Value="2" />
+  </Style>
+  <Style Selector="Grid.campos-da-entrada > StackPanel.entrada-desconto">
+    <Setter Property="Grid.Row" Value="0" />
+    <Setter Property="Grid.Column" Value="3" />
+  </Style>
+  <Style Selector="Grid.campos-da-entrada > Button.entrada-adicionar">
+    <Setter Property="Grid.Row" Value="0" />
+    <Setter Property="Grid.Column" Value="4" />
+  </Style>
+  <Style Selector="ScrollViewer.rolagem-da-aba">
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector=":is(Control).larg-100">
+    <Setter Property="Width" Value="100" />
+  </Style>
+  <Style Selector=":is(Control).larg-110">
+    <Setter Property="Width" Value="110" />
+  </Style>
+  <Style Selector=":is(Control).larg-120">
+    <Setter Property="Width" Value="120" />
+  </Style>
+  <Style Selector=":is(Control).larg-130">
+    <Setter Property="Width" Value="130" />
+  </Style>
+  <Style Selector=":is(Control).larg-150">
+    <Setter Property="Width" Value="150" />
+  </Style>
+  <Style Selector=":is(Control).larg-170">
+    <Setter Property="Width" Value="170" />
+  </Style>
+  <Style Selector=":is(Control).larg-200">
+    <Setter Property="Width" Value="200" />
+  </Style>
+  <Style Selector=":is(Control).larg-220">
+    <Setter Property="Width" Value="220" />
+  </Style>
+  <Style Selector=":is(Control).larg-240">
+    <Setter Property="Width" Value="240" />
+  </Style>
+  <Style Selector=":is(Control).larg-260">
+    <Setter Property="Width" Value="260" />
+  </Style>
+  <Style Selector=":is(Control).larg-280">
+    <Setter Property="Width" Value="280" />
+  </Style>
+  <Style Selector=":is(Control).larg-360">
+    <Setter Property="Width" Value="360" />
+  </Style>
+  <Style Selector=":is(Control).larg-480">
+    <Setter Property="Width" Value="480" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-100">
+    <Setter Property="Width" Value="80" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-110">
+    <Setter Property="Width" Value="88" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-120">
+    <Setter Property="Width" Value="96" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-130">
+    <Setter Property="Width" Value="104" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-150">
+    <Setter Property="Width" Value="120" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-170">
+    <Setter Property="Width" Value="136" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-200">
+    <Setter Property="Width" Value="160" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-220">
+    <Setter Property="Width" Value="176" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-240">
+    <Setter Property="Width" Value="192" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-260">
+    <Setter Property="Width" Value="208" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-280">
+    <Setter Property="Width" Value="224" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-360">
+    <Setter Property="Width" Value="288" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta :is(Control).larg-480">
+    <Setter Property="Width" Value="384" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-100">
+    <Setter Property="Width" Value="116" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-110">
+    <Setter Property="Width" Value="128" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-120">
+    <Setter Property="Width" Value="136" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-130">
+    <Setter Property="Width" Value="148" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-150">
+    <Setter Property="Width" Value="172" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-170">
+    <Setter Property="Width" Value="196" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-200">
+    <Setter Property="Width" Value="228" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-220">
+    <Setter Property="Width" Value="252" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-240">
+    <Setter Property="Width" Value="276" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-260">
+    <Setter Property="Width" Value="300" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-280">
+    <Setter Property="Width" Value="320" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-360">
+    <Setter Property="Width" Value="412" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla :is(Control).larg-480">
+    <Setter Property="Width" Value="552" />
+  </Style>
+
+  <!-- Compacta: menos margens e espacos, rotulos menores, avisos em uma linha, botoes da barra so com icone, linha de entrada em duas linhas. -->
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.barra-do-editor">
+    <Setter Property="Padding" Value="12,4" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.texto-da-acao">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.faixa">
+    <Setter Property="Padding" Value="12,3" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.painel-do-editor">
+    <Setter Property="Margin" Value="12,3,12,0" />
+    <Setter Property="Padding" Value="12,6" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.mensagem-do-editor">
+    <Setter Property="Margin" Value="12,3,12,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.titulo-do-painel">
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.texto-da-recusa">
+    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.preco-da-recusa">
+    <Setter Property="MaxLines" Value="1" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.dica-do-painel">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ScrollViewer.lista-da-recusa">
+    <Setter Property="MaxHeight" Value="36" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TabControl.abas-do-editor">
+    <Setter Property="Margin" Value="12,2,12,2" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TabControl.secundaria">
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.cartao-da-aba">
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.cartao-largo">
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta StackPanel.espacado">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta StackPanel.espacado-s">
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta StackPanel.espacado-m">
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ScrollViewer.lista-de-parcelas">
+    <Setter Property="MaxHeight" Value="72" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.painel-de-pendencias">
+    <Setter Property="Margin" Value="12,0,12,4" />
+    <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ScrollViewer.lista-de-pendencias">
+    <Setter Property="MaxHeight" Value="54" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Grid.aba-de-itens">
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.bloco-de-aba">
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.linha-de-entrada">
+    <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.tabela-de-itens">
+    <Setter Property="Padding" Value="10,6,10,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.totais-da-aba">
+    <Setter Property="Padding" Value="12,3" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.rotulo-do-bloco">
+    <Setter Property="Margin" Value="0,6,0,2" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBlock.rotulo">
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBox">
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TextBox.caixa-de-observacao">
+    <Setter Property="MinHeight" Value="36" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ComboBox">
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="MinWidth" Value="100" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Button">
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Button.link">
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TabControl.abas-do-editor TabItem">
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="12,3" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta TabControl.secundaria TabItem">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="10,3" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Grid.campos-da-entrada > StackPanel.entrada-preco">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.Column" Value="0" />
+    <Setter Property="Margin" Value="0,4,12,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Grid.campos-da-entrada > StackPanel.entrada-desconto">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Margin" Value="0,4,12,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Grid.campos-da-entrada > Button.entrada-adicionar">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.Column" Value="2" />
+    <Setter Property="Grid.ColumnSpan" Value="3" />
+    <Setter Property="Margin" Value="0,4,0,0" />
+  </Style>
+
+  <!-- Ampla: mais espaco entre os blocos e letra um pouco maior; os campos ganham largura pelas classes larg-N. -->
+  <Style Selector="pd|EditorDoPedidoView.ampla">
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.barra-do-editor">
+    <Setter Property="Padding" Value="32,12" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.painel-do-editor">
+    <Setter Property="Margin" Value="32,10,32,0" />
+    <Setter Property="Padding" Value="20,12" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla TextBlock.mensagem-do-editor">
+    <Setter Property="Margin" Value="32,8,32,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.faixa">
+    <Setter Property="Padding" Value="32,8" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla ScrollViewer.lista-da-recusa">
+    <Setter Property="MaxHeight" Value="64" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla TabControl.abas-do-editor">
+    <Setter Property="Margin" Value="32,8,32,8" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.cartao-da-aba">
+    <Setter Property="Padding" Value="16" />
+    <Setter Property="Margin" Value="0,10,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.cartao-largo">
+    <Setter Property="Padding" Value="20,16" />
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla StackPanel.espacado">
+    <Setter Property="Spacing" Value="16" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla StackPanel.espacado-s">
+    <Setter Property="Spacing" Value="8" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla StackPanel.espacado-m">
+    <Setter Property="Spacing" Value="10" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla ScrollViewer.lista-de-parcelas">
+    <Setter Property="MaxHeight" Value="220" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.painel-de-pendencias">
+    <Setter Property="Margin" Value="32,0,32,12" />
+    <Setter Property="Padding" Value="16,10" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla ScrollViewer.lista-de-pendencias">
+    <Setter Property="MaxHeight" Value="96" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Grid.aba-de-itens">
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.bloco-de-aba">
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.linha-de-entrada">
+    <Setter Property="Padding" Value="16,10" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.tabela-de-itens">
+    <Setter Property="Padding" Value="16,10,16,0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla Border.totais-da-aba">
+    <Setter Property="Padding" Value="20,10" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.ampla TabControl.abas-do-editor TabItem">
+    <Setter Property="MinHeight" Value="38" />
   </Style>
 
 </Styles>

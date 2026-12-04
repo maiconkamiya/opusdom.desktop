@@ -14,14 +14,41 @@ namespace Opusdom.Desktop.App.Pedidos;
 /// <summary>O editor de um pedido. A lógica está em <see cref="EditorDoPedidoViewModel"/>; aqui só mora o foco nos campos da lista de problemas.</summary>
 public partial class EditorDoPedidoView : UserControl
 {
+    /// <summary>A classe de estilo da densidade compacta (menos margens, rótulos menores, barra só com ícones).</summary>
+    public const string ClasseCompacta = "compacta";
+
+    /// <summary>A classe de estilo da densidade ampla (mais espaço entre os blocos).</summary>
+    public const string ClasseAmpla = "ampla";
+
+    /// <summary>A altura que as abas mantêm quando o corpo do editor rola de último recurso (cabeçalho das abas, sub-abas e ao menos parte do cartão).</summary>
+    public const double AlturaMinimaDasAbas = 200;
+
     private EditorDoPedidoViewModel? _observado;
+    private DensidadeDoEditor _densidade = DensidadeDoEditor.Padrao;
 
     /// <summary>Cria a tela.</summary>
     public EditorDoPedidoView()
     {
         InitializeComponent();
+        SizeChanged += (_, argumentos) => AplicarDensidade(argumentos.NewSize.Width, argumentos.NewSize.Height);
         DataContextChanged += (_, _) => Observar(DataContext as EditorDoPedidoViewModel);
         DetachedFromVisualTree += (_, _) => Observar(null);
+    }
+
+    /// <summary>A densidade aplicada agora (a classe <c>compacta</c> ou <c>ampla</c> no controle; nenhuma é a padrão).</summary>
+    public DensidadeDoEditor Densidade => _densidade;
+
+    private void AplicarDensidade(double largura, double altura)
+    {
+        var nova = DensidadesDoEditor.Para(largura, altura, _densidade);
+        if (nova == _densidade)
+        {
+            return;
+        }
+
+        _densidade = nova;
+        Classes.Set(ClasseCompacta, nova == DensidadeDoEditor.Compacta);
+        Classes.Set(ClasseAmpla, nova == DensidadeDoEditor.Ampla);
     }
 
     private static string? NomeDoControleDoCabecalho(string campo) => campo switch

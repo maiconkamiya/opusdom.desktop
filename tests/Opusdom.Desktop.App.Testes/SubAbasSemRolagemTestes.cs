@@ -31,6 +31,15 @@ public sealed class SubAbasSemRolagemTestes
         "RolagemDosProblemasDoPedido",
         "RolagemDasParcelas",
         "RolagemDasLinhasDaRecusa",
+        // A13: as rolagens de último recurso de cada aba (só aparece barra se o conteúdo não couber, em janela muito pequena).
+        "RolagemDaAbaCliente",
+        "RolagemDaAbaCondicoes",
+        "RolagemDaAbaEntrega",
+        "RolagemDaAbaTransporte",
+        "RolagemDaAbaFiscal",
+        "RolagemDaAbaFreteEDesconto",
+        "RolagemDaAbaProduto",
+        "RolagemDaAbaObservacoes",
     ];
 
     public static TheoryData<int, int> Tamanhos => new() { { 1100, 720 }, { 900, 680 } };
@@ -41,8 +50,11 @@ public sealed class SubAbasSemRolagemTestes
     private static bool DentroDeCaixaOuListaPermitida(Visual visual) =>
         visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" });
 
+    /// <summary>A rolagem de último recurso não esconde nada neste teste: o que mora dentro dela continua medido contra a borda da área das abas (A13).</summary>
+    private static bool EhRolagemDeUltimoRecurso(ScrollViewer rolagem) => rolagem.Name?.StartsWith("RolagemDaAba", StringComparison.Ordinal) == true;
+
     private static bool DentroDeRolagemPermitida(Visual visual) =>
-        visual.GetVisualAncestors().OfType<ScrollViewer>().Any(EhRolagemPermitida) || DentroDeCaixaOuListaPermitida(visual);
+        visual.GetVisualAncestors().OfType<ScrollViewer>().Any(rolagem => EhRolagemPermitida(rolagem) && !EhRolagemDeUltimoRecurso(rolagem)) || DentroDeCaixaOuListaPermitida(visual);
 
     /// <summary>
     /// Mede o editor aberto e devolve o que está errado: barra de rolagem fora das listagens de dados, rolagem que estoura, e qualquer controle fora das listagens
