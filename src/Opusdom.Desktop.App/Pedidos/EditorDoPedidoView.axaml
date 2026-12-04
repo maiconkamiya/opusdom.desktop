@@ -80,12 +80,15 @@
       </Border>
 
       <!-- O pedido que o servidor aceitou: somente leitura, em duas colunas (o resultado de um lado, o andamento no servidor do outro), para nao tomar a altura das abas. -->
-      <Border Name="PainelDoPedidoEnviado" Classes="cartao" Margin="24,8,24,0" Padding="16,10" IsVisible="{Binding EstaEnviado}">
+      <Border Name="PainelDoPedidoEnviado" Classes="cartao" Margin="24,6,24,0" Padding="16,8" IsVisible="{Binding EstaEnviado}">
         <Grid ColumnDefinitions="*,*">
-          <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0">
-            <TextBlock Classes="subtitulo" Text="Pedido enviado" />
-            <TextBlock Name="TextoDoResultadoDoEnvio" FontSize="14" Text="{Binding TextoDoResultadoDoEnvio}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
-                       ToolTip.Tip="{Binding TextoDoResultadoDoEnvio}" />
+          <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,16,0">
+            <!-- O titulo e o resultado na mesma linha (o resultado longo desce para a linha seguinte). -->
+            <WrapPanel Orientation="Horizontal">
+              <TextBlock Classes="subtitulo" Margin="0,0,12,0" VerticalAlignment="Center" Text="Pedido enviado" />
+              <TextBlock Name="TextoDoResultadoDoEnvio" FontSize="14" VerticalAlignment="Center" Text="{Binding TextoDoResultadoDoEnvio}" TextWrapping="Wrap" MaxLines="3"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TextoDoResultadoDoEnvio}" />
+            </WrapPanel>
             <TextBlock Name="TextoDoNumeroNoServidor" Classes="secundario" Text="{Binding TextoDoNumeroNoServidor}" />
             <TextBlock Name="TextoDaDataDoEnvio" Classes="secundario" Text="{Binding TextoDaDataDoEnvio}" />
             <TextBlock Name="TextoDoTotalDoServidor" Classes="secundario" Text="{Binding TextoDoTotalDoServidor}" IsVisible="{Binding TemTotalDoServidor}" />
@@ -118,29 +121,31 @@
       </Border>
 
       <!-- O pedido que o servidor recusou: o motivo e o caminho para corrigir de um lado; os campos recusados do outro, em lista com rolagem propria. -->
-      <Border Name="PainelDoPedidoRecusado" Classes="cartao" Margin="24,8,24,0" Padding="16,10" IsVisible="{Binding EstaRecusado}">
+      <Border Name="PainelDoPedidoRecusado" Classes="cartao" Margin="24,6,24,0" Padding="16,8" IsVisible="{Binding EstaRecusado}">
         <Grid ColumnDefinitions="*,*">
-          <StackPanel Grid.Column="0" Spacing="3" Margin="0,0,16,0">
+          <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,16,0">
             <TextBlock Classes="subtitulo" Text="O servidor recusou este pedido" />
             <TextBlock Name="TextoDaRecusa" Classes="erro" FontSize="14" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding TextoDaRecusa}" ToolTip.Tip="{Binding TextoDaRecusa}" />
             <TextBlock Name="TextoDoPrecoDaRecusa" Text="{Binding TextoDoPrecoDaRecusa}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding TextoDoPrecoDaRecusa}" IsVisible="{Binding TemPrecoDaRecusa}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="2">
+            <ScrollViewer Name="RolagemDasLinhasDaRecusa" MaxHeight="48" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                          IsVisible="{Binding TemLinhasDaRecusa}">
+              <ItemsControl Name="ListaDeLinhasDaRecusa" ItemsSource="{Binding LinhasDaRecusa}" Margin="0,0,12,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Grid ColumnDefinitions="Auto,*" Margin="0,2">
+                      <Path Grid.Column="0" Classes="icone" Margin="0,0,8,0" VerticalAlignment="Top" Data="{StaticResource Icone.Aviso}" />
+                      <TextBlock Grid.Column="1" Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
             <TextBlock Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                        Text="Clique em Corrigir para voltar o pedido a rascunho, ajustar e fechar de novo. Ele continua sendo o mesmo pedido." />
           </StackPanel>
-          <ScrollViewer Name="RolagemDasLinhasDaRecusa" Grid.Column="1" MaxHeight="84" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                        IsVisible="{Binding TemLinhasDaRecusa}">
-            <ItemsControl Name="ListaDeLinhasDaRecusa" ItemsSource="{Binding LinhasDaRecusa}" Margin="0,0,12,0">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
-                    <Path Classes="icone" Data="{StaticResource Icone.Aviso}" />
-                    <TextBlock Text="{Binding}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
         </Grid>
       </Border>
       <Border Name="AvisoDeOutraSituacao" Classes="faixa" Padding="24,6" IsVisible="{Binding EmOutraSituacao}">
@@ -151,7 +156,7 @@
     </StackPanel>
 
     <!-- As quatro abas, como no pedido do OpusDom na web. Pedido fechado, enviando ou enviado: tudo somente leitura, em todas as abas. -->
-    <TabControl Name="AbasDoPedido" Grid.Row="2" Classes="compacta" Margin="24,8,24,8" SelectedIndex="{Binding AbaSelecionada}">
+    <TabControl Name="AbasDoPedido" Grid.Row="2" Classes="compacta" Margin="24,4,24,4" SelectedIndex="{Binding AbaSelecionada}">
 
       <!-- Aba 1: o cabecalho em sub-abas (cliente, condicoes, entrega, transporte, fiscal, frete e desconto), cada uma cabendo sem rolar. -->
       <TabItem Name="AbaDoCabecalho" Header="{Binding TituloDaAbaCabecalho}">
@@ -236,37 +241,41 @@
                     <CalendarDatePicker Name="CampoDataPrevista" Width="200" SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy" SelectedDate="{Binding DataPrevista}" />
                     <TextBlock Name="ErroDaDataDoPedido" Classes="erro" FontSize="12" MaxWidth="200" Text="{Binding ErroDaData}" IsVisible="{Binding ErroDaData, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   </StackPanel>
-                  <StackPanel Margin="0,0,16,8">
+                </WrapPanel>
+
+                <!-- Os interruptores e, ao lado, a previa das parcelas: lado a lado a sub-aba cabe tambem com o pedido enviado ou recusado em 900 x 680 (A12.1). -->
+                <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
+                  <StackPanel Grid.Column="0" Margin="0,0,16,0">
                     <TextBlock Classes="rotulo" Text="Tipo do pedido" />
                     <ToggleSwitch Name="InterruptorDeOrcamento" IsChecked="{Binding Orcamento}" OnContent="Orçamento" OffContent="Pedido de venda" />
                   </StackPanel>
-                  <StackPanel Margin="0,0,16,8">
+                  <StackPanel Grid.Column="1" Margin="0,0,16,0">
                     <TextBlock Classes="rotulo" Text="Nota fiscal" />
                     <ToggleSwitch Name="InterruptorGerarNfe" IsChecked="True" IsEnabled="False" OnContent="Gerar NF-e: Sim" OffContent="Gerar NF-e: Sim" />
                   </StackPanel>
-                </WrapPanel>
 
-                <!-- A prévia das parcelas do plano sobre o total estimado: só estimativa, o servidor define datas e valores ao enviar. -->
-                <Border Name="PainelDasParcelas" Grid.Row="1" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,8,0,0" IsVisible="{Binding MostrarParcelas}">
-                  <Grid RowDefinitions="Auto,*">
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12">
-                      <TextBlock Name="TituloDasParcelas" Classes="rotulo" Margin="0" Text="{Binding TituloDasParcelas}" />
-                      <TextBlock Name="TextoDeApoioDasParcelas" Classes="secundario" FontSize="12" VerticalAlignment="Top" Text="{Binding TextoDeApoioDasParcelas}" />
-                    </StackPanel>
-                    <ScrollViewer Name="RolagemDasParcelas" Grid.Row="1" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                      <StackPanel>
-                        <ItemsControl Name="ListaDasParcelas" ItemsSource="{Binding LinhasDasParcelas}" IsVisible="{Binding ParcelasComData}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                              <TextBlock Text="{Binding}" FontFamily="Consolas, Menlo, monospace" />
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Name="ResumoDasParcelas" Text="{Binding ResumoDasParcelas}" IsVisible="{Binding !ParcelasComData}" />
-                      </StackPanel>
-                    </ScrollViewer>
-                  </Grid>
-                </Border>
+                  <!-- A prévia das parcelas do plano sobre o total estimado: só estimativa, o servidor define datas e valores ao enviar. -->
+                  <Border Name="PainelDasParcelas" Grid.Column="2" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="1,0,0,0" Padding="12,0,0,0" IsVisible="{Binding MostrarParcelas}">
+                    <Grid RowDefinitions="Auto,*">
+                      <WrapPanel Grid.Row="0" Orientation="Horizontal">
+                        <TextBlock Name="TituloDasParcelas" Classes="rotulo" Margin="0,0,12,0" Text="{Binding TituloDasParcelas}" />
+                        <TextBlock Name="TextoDeApoioDasParcelas" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="{Binding TextoDeApoioDasParcelas}" />
+                      </WrapPanel>
+                      <ScrollViewer Name="RolagemDasParcelas" Grid.Row="1" Margin="0,4,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                          <ItemsControl Name="ListaDasParcelas" ItemsSource="{Binding LinhasDasParcelas}" IsVisible="{Binding ParcelasComData}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" FontFamily="Consolas, Menlo, monospace" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Name="ResumoDasParcelas" TextWrapping="Wrap" Text="{Binding ResumoDasParcelas}" IsVisible="{Binding !ParcelasComData}" />
+                        </StackPanel>
+                      </ScrollViewer>
+                    </Grid>
+                  </Border>
+                </Grid>
               </Grid>
             </Border>
           </TabItem>
@@ -336,7 +345,7 @@
           <!-- Fiscal e volumes. -->
           <TabItem Name="SubAbaDoFiscal" Header="{Binding TituloDaSubAbaFiscal}">
             <Border Classes="cartao" Padding="12" Margin="0,6,0,0" VerticalAlignment="Top" IsEnabled="{Binding Editavel}">
-              <StackPanel Spacing="12">
+              <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Grid.Column="0">
                     <TextBlock Classes="rotulo" Text="Natureza da operação" />

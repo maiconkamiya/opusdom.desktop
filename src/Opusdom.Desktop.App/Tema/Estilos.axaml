@@ -52,7 +52,7 @@
     <Setter Property="Background" Value="{StaticResource Marca.Realce}" />
     <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="24,10" />
+    <Setter Property="Padding" Value="24,6" />
   </Style>
 
   <!-- Faixa da versao nova no alto da janela: fundo da superficie, borda fina, sem sombra. -->
@@ -60,7 +60,7 @@
     <Setter Property="Background" Value="{StaticResource Marca.Superficie}" />
     <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="Padding" Value="24,10" />
+    <Setter Property="Padding" Value="24,6" />
   </Style>
 
   <!-- Caixa das notas da versao: fundo branco, borda fina. -->
