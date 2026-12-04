@@ -102,17 +102,33 @@ public sealed class PesquisaDePessoaViewModel : PesquisaEmDialogoViewModel
         }
     }
 
+    /// <summary>
+    /// A consulta do diálogo, em uma função só: o campo "ID do cliente" do pedido a usa para saber se o texto digitado acha exatamente um cadastro, e o
+    /// "um resultado" dele é, por construção, o mesmo que o diálogo mostraria para esse texto. Só cadastros ativos, no máximo
+    /// <see cref="PesquisaEmDialogoViewModel.LimiteDeResultados"/> linhas.
+    /// </summary>
+    /// <param name="catalogo">Os cadastros locais.</param>
+    /// <param name="modo">Quem procurar.</param>
+    /// <param name="texto">O texto digitado.</param>
+    /// <returns>As linhas da lista, na ordem do diálogo.</returns>
+    public static IReadOnlyList<ItemDeCliente> Consultar(CatalogoLocal catalogo, ModoDePesquisaDePessoa modo, string texto)
+    {
+        ArgumentNullException.ThrowIfNull(catalogo);
+
+        return
+        [
+            .. catalogo.BuscarClientes(
+                    texto,
+                    null,
+                    LimiteDeResultados,
+                    apenasTransportadoras: modo == ModoDePesquisaDePessoa.Transportadora,
+                    apenasFornecedores: modo == ModoDePesquisaDePessoa.Fornecedor)
+                .Select(ItemDeCliente.De),
+        ];
+    }
+
     /// <inheritdoc />
-    protected override IReadOnlyList<object> Buscar(string texto) =>
-    [
-        .. _catalogo.BuscarClientes(
-                texto,
-                null,
-                LimiteDeResultados,
-                apenasTransportadoras: Modo == ModoDePesquisaDePessoa.Transportadora,
-                apenasFornecedores: Modo == ModoDePesquisaDePessoa.Fornecedor)
-            .Select(ItemDeCliente.De),
-    ];
+    protected override IReadOnlyList<object> Buscar(string texto) => [.. Consultar(_catalogo, Modo, texto)];
 
     private static string TituloDoModo(ModoDePesquisaDePessoa modo) => modo switch
     {
