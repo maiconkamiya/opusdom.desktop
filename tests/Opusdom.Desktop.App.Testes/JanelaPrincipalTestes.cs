@@ -39,6 +39,33 @@ public sealed class JanelaPrincipalTestes
         await PreencherEEnviarAsync(janela);
     }
 
+    /// <summary>A13: a janela pode ficar pequena (800 x 480) e abre em 1100 x 720 só quando a área útil da tela comporta.</summary>
+    [Fact]
+    public async Task A_janela_tem_o_minimo_de_800_por_480_e_abre_em_1100_por_720()
+    {
+        await SessaoDeInterface.Rodar(() =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var janela = ambiente.Abrir();
+
+            Assert.Equal(800, janela.MinWidth);
+            Assert.Equal(480, janela.MinHeight);
+            Assert.Equal((1100d, 720d), (janela.Width, janela.Height));
+            janela.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(1920, 1040, 1100, 720)]
+    [InlineData(1100, 720, 1100, 720)]
+    [InlineData(1093, 566, 1093, 566)]
+    [InlineData(911, 485, 911, 485)]
+    [InlineData(700, 400, 800, 480)]
+    public void A_janela_abre_limitada_a_area_util_da_tela_sem_passar_do_minimo(double larguraUtil, double alturaUtil, double largura, double altura)
+    {
+        Assert.Equal((largura, altura), JanelaPrincipal.TamanhoInicialNaTela(larguraUtil, alturaUtil));
+    }
+
     [Fact]
     public async Task Sem_sessao_a_janela_abre_no_login_com_o_botao_desabilitado_ate_preencher()
     {
