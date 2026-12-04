@@ -32,6 +32,12 @@ public sealed class EditorResponsivoTestes
     /// <summary>A altura da janela a partir da qual nenhuma barra de rolagem de aba pode aparecer (1366 x 768 com o Windows em 125 %).</summary>
     private const int AlturaSemBarraDeRolagem = 614;
 
+    /// <summary>
+    /// Para o pior caso, o pedido recusado com a faixa de versão nova e a de sem conexão ao mesmo tempo (três blocos de aviso empilhados), o motivo e o preço informado
+    /// ganham duas linhas na compacta (A13.1) e a barra do corpo do editor aparece abaixo de 720 de altura, em vez de cortar o texto.
+    /// </summary>
+    private const int AlturaSemBarraDeRolagemComTodosOsAvisos = 720;
+
     public enum Estado
     {
         Rascunho,
@@ -42,18 +48,19 @@ public sealed class EditorResponsivoTestes
     }
 
     /// <summary>Do maior para o menor: a histerese da densidade depende do sentido, e este é o mesmo em todos os estados.</summary>
-    private static readonly (int Largura, int Altura, DensidadeDoEditor DensidadeSemAvisos)[] Tamanhos =
+    internal static readonly (int Largura, int Altura, DensidadeDoEditor DensidadeSemAvisos)[] Tamanhos =
     [
         (1440, 900, DensidadeDoEditor.Ampla),
         (1280, 720, DensidadeDoEditor.Padrao),
         (1100, 720, DensidadeDoEditor.Padrao),
         (1093, 614, DensidadeDoEditor.Compacta),
+        (1093, 535, DensidadeDoEditor.Compacta),
         (911, 512, DensidadeDoEditor.Compacta),
         (900, 680, DensidadeDoEditor.Compacta),
         (800, 480, DensidadeDoEditor.Compacta),
     ];
 
-    private static readonly (int Posicao, string Nome)[] SubAbas =
+    internal static readonly (int Posicao, string Nome)[] SubAbas =
     [
         (EditorDoPedidoViewModel.SubAbaCliente, "Cliente"),
         (EditorDoPedidoViewModel.SubAbaCondicoes, "Condições"),
@@ -76,33 +83,36 @@ public sealed class EditorResponsivoTestes
     private static ScrollViewer? RolagemDeUltimoRecursoDe(Visual visual) =>
         visual.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault(EhRolagemDeUltimoRecurso);
 
-    /// <summary>Abre o editor do estado pedido e devolve a janela, a tela inicial e o editor.</summary>
-    private static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial, EditorDoPedidoViewModel Editor)> AbrirAsync(AmbienteDeApp ambiente, Estado estado)
+    /// <summary>
+    /// Abre o editor do estado pedido e devolve a janela, a tela inicial e o editor. <paramref name="comFaixas"/> liga a faixa de versão nova e a de "sem conexão"
+    /// (o estado RecusadoComAvisos já as liga); <paramref name="ajustar"/> muda os pedidos gravados (por exemplo, o número de itens).
+    /// </summary>
+    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial, EditorDoPedidoViewModel Editor)> AbrirAsync(AmbienteDeApp ambiente, Estado estado, bool comFaixas = false, Func<PedidoLocal, PedidoLocal>? ajustar = null)
     {
+        comFaixas |= estado == Estado.RecusadoComAvisos;
+        if (comFaixas)
+        {
+            AtualizacaoTestes.Publicar(ambiente);
+        }
+
         if (estado == Estado.Rascunho)
         {
             var (janelaDoRascunho, inicialDoRascunho) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
-            var rascunho = PedidosTestes.GravarPedidoValido(ambiente);
+            var rascunho = PedidosTestes.GravarPedidoValido(ambiente, ajustar);
+            if (comFaixas)
+            {
+                await LigarFaixasAsync(ambiente, janelaDoRascunho, inicialDoRascunho);
+            }
+
             var editorDoRascunho = await PedidosTestes.AbrirEditorAsync(inicialDoRascunho, rascunho.Id);
 
             return (janelaDoRascunho, inicialDoRascunho, editorDoRascunho);
         }
 
-        if (estado == Estado.RecusadoComAvisos)
+        var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente, ajustar);
+        if (comFaixas)
         {
-            AtualizacaoTestes.Publicar(ambiente);
-        }
-
-        var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente);
-        if (estado == Estado.RecusadoComAvisos)
-        {
-            // Duas faixas a mais: a de versão nova (no alto da janela) e a de "sem conexão" (no alto da tela inicial).
-            await ambiente.Atualizacao.VerificarAsync();
-            await ambiente.AguardarCiclosAsync();
-            ambiente.Monitor.RegistrarResultado(alcancou: false);
-            await EnvioTestes.AssentarAsync(inicial);
-            Assert.True(janela.Achar<Border>("FaixaDeAtualizacao").IsEffectivelyVisible, "a faixa de versão nova deveria estar à mostra");
-            Assert.True(janela.Achar<Border>("FaixaSemConexao").IsEffectivelyVisible, "a faixa de sem conexão deveria estar à mostra");
+            await LigarFaixasAsync(ambiente, janela, inicial);
         }
 
         var pedido = estado switch
@@ -117,7 +127,18 @@ public sealed class EditorResponsivoTestes
         return (janela, inicial, editor);
     }
 
-    private static EditorDoPedidoView EditorDa(Window janela) => janela.GetVisualDescendants().OfType<EditorDoPedidoView>().Single();
+    /// <summary>Duas faixas a mais: a de versão nova (no alto da janela) e a de "sem conexão" (no alto da tela inicial).</summary>
+    private static async Task LigarFaixasAsync(AmbienteDeApp ambiente, JanelaPrincipal janela, InicialViewModel inicial)
+    {
+        await ambiente.Atualizacao.VerificarAsync();
+        await ambiente.AguardarCiclosAsync();
+        ambiente.Monitor.RegistrarResultado(alcancou: false);
+        await EnvioTestes.AssentarAsync(inicial);
+        Assert.True(janela.Achar<Border>("FaixaDeAtualizacao").IsEffectivelyVisible, "a faixa de versão nova deveria estar à mostra");
+        Assert.True(janela.Achar<Border>("FaixaSemConexao").IsEffectivelyVisible, "a faixa de sem conexão deveria estar à mostra");
+    }
+
+    internal static EditorDoPedidoView EditorDa(Window janela) => janela.GetVisualDescendants().OfType<EditorDoPedidoView>().Single();
 
     private static void Redimensionar(Window janela, int largura, int altura)
     {
@@ -134,6 +155,8 @@ public sealed class EditorResponsivoTestes
     private static List<string> Problemas(Window janela, string rotulo)
     {
         var problemas = new List<string>();
+        AuxiliarDeInterface.Assentar();
+        AuxiliarDeInterface.Assentar();
         AuxiliarDeInterface.Assentar();
         var editor = EditorDa(janela);
         var abas = editor.Achar<TabControl>("AbasDoPedido");
@@ -177,6 +200,13 @@ public sealed class EditorResponsivoTestes
         }
 
         problemas.AddRange(RolagensDeUltimoRecursoQueEscondem(editor, rotulo));
+
+        // A13.1: só uma barra de rolagem de último recurso por vez (a do corpo do editor); a de uma aba dentro dela seria uma barra dupla.
+        var barras = BarrasDeAbaQueAparecem(janela);
+        if (barras.Count > 1)
+        {
+            problemas.Add($"{rotulo}: {barras.Count} barras de rolagem ao mesmo tempo [abas {abas.Bounds.Height:0.##}, sub {editor.Achar<TabControl>("SubAbasDoCabecalho").Bounds.Height:0.##}] ({string.Join(", ", barras.Select(barra => $"{barra.Name} extent {barra.Extent.Height:0.##} viewport {barra.Viewport.Height:0.##} larg {barra.Viewport.Width:0.##}"))}).");
+        }
 
         return problemas;
     }
@@ -263,7 +293,7 @@ public sealed class EditorResponsivoTestes
                 problemas.AddRange(Problemas(janela, $"{cenario} / Observações"));
 
                 // (b) com 614 de altura ou mais nenhuma barra de rolagem de aba aparece, em nenhuma aba nem sub-aba.
-                if (altura >= AlturaSemBarraDeRolagem)
+                if (altura >= (estado == Estado.RecusadoComAvisos ? AlturaSemBarraDeRolagemComTodosOsAvisos : AlturaSemBarraDeRolagem))
                 {
                     foreach (var aba in new[] { EditorDoPedidoViewModel.AbaItens, EditorDoPedidoViewModel.AbaObservacoes }.Concat(comProduto ? [EditorDoPedidoViewModel.AbaProduto] : []))
                     {

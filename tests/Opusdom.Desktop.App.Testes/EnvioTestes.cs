@@ -56,16 +56,16 @@ public sealed class EnvioTestes
     /// Abre a janela sem conexão, fecha seis pedidos (e deixa um rascunho) e volta a conexão: o envio automático leva os quatro primeiros ao servidor falso
     /// (montado, pendente, bloqueado e orçamento), o quinto é recusado (preço abaixo do mínimo) e o sexto fica na fila com "Nova tentativa em 30 s".
     /// </summary>
-    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial, CenarioDaFila Cenario)> AbrirComFilaAsync(AmbienteDeApp ambiente)
+    internal static async Task<(JanelaPrincipal Janela, InicialViewModel Inicial, CenarioDaFila Cenario)> AbrirComFilaAsync(AmbienteDeApp ambiente, Func<PedidoLocal, PedidoLocal>? ajustar = null)
     {
         var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
-        var rascunho = PedidosTestes.GravarPedidoValido(ambiente);
-        var montado = FecharNaFila(ambiente);
-        var pendente = FecharNaFila(ambiente);
-        var bloqueado = FecharNaFila(ambiente);
-        var orcamento = FecharNaFila(ambiente, pedido => pedido with { Orcamento = true, DataPrevista = Amanha(ambiente) });
-        var recusado = FecharNaFila(ambiente);
-        var emEspera = FecharNaFila(ambiente);
+        var rascunho = PedidosTestes.GravarPedidoValido(ambiente, ajustar);
+        var montado = FecharNaFila(ambiente, ajustar);
+        var pendente = FecharNaFila(ambiente, ajustar);
+        var bloqueado = FecharNaFila(ambiente, ajustar);
+        var orcamento = FecharNaFila(ambiente, pedido => (ajustar is null ? pedido : ajustar(pedido)) with { Orcamento = true, DataPrevista = Amanha(ambiente) });
+        var recusado = FecharNaFila(ambiente, ajustar);
+        var emEspera = FecharNaFila(ambiente, ajustar);
 
         var servidor = ambiente.ServidorDePedidos;
         servidor.StatusDoProximoPedido(StatusDoServidor.Montado);

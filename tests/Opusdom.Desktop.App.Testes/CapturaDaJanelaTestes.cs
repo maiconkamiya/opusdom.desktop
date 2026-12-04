@@ -508,6 +508,31 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    /// <summary>A13.1: a aba Itens do pedido na fila, enviado e recusado nos três tamanhos mais apertados, com três itens. A tabela mostra ao menos uma linha.</summary>
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_da_aba_Itens_na_fila_enviado_e_recusado_nos_tamanhos_apertados()
+    {
+        foreach (var (estado, nome) in new[] { (EditorResponsivoTestes.Estado.NaFila, "na-fila"), (EditorResponsivoTestes.Estado.Enviado, "enviado"), (EditorResponsivoTestes.Estado.Recusado, "recusado") })
+        {
+            foreach (var (largura, altura) in new[] { (1093, 535), (911, 512), (800, 480) })
+            {
+                await SessaoDeInterface.Rodar(async () =>
+                {
+                    using var ambiente = new AmbienteDeApp();
+                    var (janela, _, editor) = await EditorResponsivoTestes.AbrirAsync(ambiente, estado, ajustar: pedido => pedido with { Itens = [.. ItensParaCapturaDeRolagem(3)] });
+                    janela.Width = largura;
+                    janela.Height = altura;
+                    AuxiliarDeInterface.Assentar();
+                    AuxiliarDeInterface.Assentar();
+                    PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+                    AuxiliarDeInterface.Assentar();
+                    SalvarCaptura(janela, $"a13-itens-{nome}-{largura}x{altura}.png");
+                    janela.Close();
+                });
+            }
+        }
+    }
+
     private static ItemDoPedidoLocal[] ItensParaCapturaDeRolagem(int quantidade)
     {
         var modelos = new[]
