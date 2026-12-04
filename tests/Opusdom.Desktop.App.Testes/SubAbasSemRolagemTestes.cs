@@ -40,6 +40,8 @@ public sealed class SubAbasSemRolagemTestes
         "RolagemDaAbaFreteEDesconto",
         "RolagemDaAbaProduto",
         "RolagemDaAbaObservacoes",
+        // A13: a rolagem do corpo do editor, que só rola quando a janela é tão baixa que as abas ficariam menores que o mínimo.
+        "RolagemDoEditor",
     ];
 
     public static TheoryData<int, int> Tamanhos => new() { { 1100, 720 }, { 900, 680 } };
@@ -51,7 +53,7 @@ public sealed class SubAbasSemRolagemTestes
         visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" });
 
     /// <summary>A rolagem de último recurso não esconde nada neste teste: o que mora dentro dela continua medido contra a borda da área das abas (A13).</summary>
-    private static bool EhRolagemDeUltimoRecurso(ScrollViewer rolagem) => rolagem.Name?.StartsWith("RolagemDaAba", StringComparison.Ordinal) == true;
+    private static bool EhRolagemDeUltimoRecurso(ScrollViewer rolagem) => rolagem.Name?.StartsWith("RolagemDaAba", StringComparison.Ordinal) == true || rolagem.Name == "RolagemDoEditor";
 
     private static bool DentroDeRolagemPermitida(Visual visual) =>
         visual.GetVisualAncestors().OfType<ScrollViewer>().Any(rolagem => EhRolagemPermitida(rolagem) && !EhRolagemDeUltimoRecurso(rolagem)) || DentroDeCaixaOuListaPermitida(visual);
@@ -295,7 +297,7 @@ public sealed class SubAbasSemRolagemTestes
             var editorView = janela.GetVisualDescendants().OfType<EditorDoPedidoView>().Single();
             var abas = editorView.Achar<TabControl>("AbasDoPedido");
             Assert.DoesNotContain(editorView.GetVisualDescendants().OfType<ScrollViewer>(), rolagem => !EhRolagemPermitida(rolagem));
-            Assert.DoesNotContain(abas.GetVisualAncestors().TakeWhile(ancestral => ancestral != editorView), ancestral => ancestral is ScrollViewer);
+            Assert.DoesNotContain(abas.GetVisualAncestors().TakeWhile(ancestral => ancestral != editorView), ancestral => ancestral is ScrollViewer { Name: not "RolagemDoEditor" });
             janela.Close();
         });
     }

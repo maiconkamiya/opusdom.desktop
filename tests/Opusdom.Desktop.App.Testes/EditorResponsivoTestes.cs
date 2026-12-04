@@ -155,6 +155,12 @@ public sealed class EditorResponsivoTestes
                 problemas.Add($"{rotulo}: {controle.GetType().Name} '{controle.Name ?? "sem nome"}' passa da borda direita ({ponto.X:0.#} de {abas.Bounds.Width:0.#}).");
             }
 
+            // Largura fixa maior que o espaço do contêiner: no mínimo da janela o campo passaria da coluna onde mora, mesmo sem passar da borda das abas.
+            if (controle.GetVisualParent() is Control { Bounds.Width: > 0 } pai && pai is not (Canvas or ScrollViewer or Viewbox) && controle.GetType().Name != "ViewboxContainer" && !controle.GetVisualAncestors().Any(ancestral => ancestral is Viewbox) && controle.Bounds.X + controle.Bounds.Width > pai.Bounds.Width + Tolerancia)
+            {
+                problemas.Add($"{rotulo}: {controle.GetType().Name} '{controle.Name ?? "sem nome"}' passa da largura do contêiner {pai.GetType().Name} '{pai.Name ?? "sem nome"}' ({controle.Bounds.X + controle.Bounds.Width:0.#} de {pai.Bounds.Width:0.#}).");
+            }
+
             if (ponto.Y > abas.Bounds.Height + Tolerancia && !(RolagemDeUltimoRecursoDe(controle) is { } rolagem && rolagem.Extent.Height > rolagem.Viewport.Height + Tolerancia))
             {
                 problemas.Add($"{rotulo}: {controle.GetType().Name} '{controle.Name ?? "sem nome"}' passa da borda de baixo sem rolagem que o alcance (base {ponto.Y:0.#} de {abas.Bounds.Height:0.#}).");
@@ -271,6 +277,41 @@ public sealed class EditorResponsivoTestes
                         problemas.AddRange(BarrasDeAbaQueAparecem(janela).Select(r => $"{cenario} / {nome}: a barra de '{r.Name}' apareceu (Extent {r.Extent.Height:0.#} > Viewport {r.Viewport.Height:0.#})."));
                     }
                 }
+            }
+
+            janela.Close();
+            Assert.True(problemas.Count == 0, string.Join(Environment.NewLine, problemas));
+        });
+    }
+
+    /// <summary>
+    /// Pedido novo e vazio, fechado de uma vez: todo erro do Cabeçalho aparece (mensagem sob cada campo, painel de pontos pendentes). É o pior caso de altura de cada
+    /// sub-aba, e o que não couber tem de estar atrás da rolagem de último recurso, com o último controle alcançável.
+    /// </summary>
+    [Theory]
+    [InlineData(800, 480)]
+    [InlineData(911, 512)]
+    [InlineData(900, 680)]
+    public async Task Com_todos_os_erros_a_mostra_cada_sub_aba_cabe_ou_se_alcanca_pela_rolagem_da_aba(int largura, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+            janela.Achar<Button>("BotaoNovoPedido").Command!.Execute(null);
+            AuxiliarDeInterface.Assentar();
+            var editor = Assert.IsType<EditorDoPedidoViewModel>(inicial.Pedidos.Editor);
+            await editor.AguardarAsync();
+            await editor.FecharPedidoCommand.ExecuteAsync(null);
+            await editor.AguardarAsync();
+            Redimensionar(janela, largura, altura);
+            Assert.False(string.IsNullOrEmpty(editor.MensagemDeFechamento), "o fechamento do pedido vazio deveria mostrar os erros");
+
+            var problemas = new List<string>();
+            foreach (var (posicao, nome) in SubAbas)
+            {
+                PedidosTestes.IrParaSubAba(editor, posicao);
+                problemas.AddRange(Problemas(janela, $"{largura}x{altura} com erros / {nome}"));
             }
 
             janela.Close();
