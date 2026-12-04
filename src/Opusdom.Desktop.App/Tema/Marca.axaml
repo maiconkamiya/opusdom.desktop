@@ -22,7 +22,10 @@
   <SolidColorBrush x:Key="Marca.Realce" Color="#142D4E" Opacity="0.08" />
   <SolidColorBrush x:Key="Marca.RealceForte" Color="#142D4E" Opacity="0.16" />
 
-  <!-- Open Sans primeiro; o embarque do arquivo da fonte fica para a fase A5, ate la Segoe UI e Arial cobrem o Windows. -->
-  <FontFamily x:Key="Marca.Fonte">Open Sans, Segoe UI, Arial</FontFamily>
+  <!--
+    Open Sans embarcada no aplicativo (Recursos/Fontes, licenca SIL OFL 1.1): todo PC mede o texto com a mesma metrica, sem depender da fonte
+    instalada no Windows. Segoe UI e Arial ficam so de reserva, caso o arquivo da fonte nao carregue.
+  -->
+  <FontFamily x:Key="Marca.Fonte">avares://OpusDomDesktop/Recursos/Fontes#Open Sans, Segoe UI, Arial</FontFamily>
 
 </ResourceDictionary>

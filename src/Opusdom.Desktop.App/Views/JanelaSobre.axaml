@@ -9,6 +9,7 @@
     <TextBlock Name="NomeDoProduto" Classes="titulo" />
     <TextBlock Name="VersaoDoProduto" Classes="secundario" />
     <TextBlock Name="EditoraDoProduto" Classes="secundario" />
+    <TextBlock Name="LicencaDaFonteDoProduto" Classes="secundario" FontSize="12" />
 
     <!-- Atualizacao: o estado ("Voce esta na versao X" ou "Nova versao Y disponivel") e o botao que consulta na hora. So existe quando o app a liga. -->
     <Border Name="BlocoDeAtualizacao" BorderBrush="{StaticResource Marca.Borda}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,14,0,0" IsVisible="False"

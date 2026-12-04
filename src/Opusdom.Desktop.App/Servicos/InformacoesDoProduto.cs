@@ -11,6 +11,9 @@ public static class InformacoesDoProduto
     /// <summary>A linha da editora.</summary>
     public const string TextoDaEditora = "Um produto OpusDom";
 
+    /// <summary>A linha da licença da fonte embarcada (a licença completa está em <c>Recursos/Fontes/OFL.txt</c>).</summary>
+    public const string TextoDaLicencaDaFonte = "Fonte Open Sans, licença SIL OFL 1.1";
+
     /// <summary>A versão em uso, por exemplo <c>0.1.0</c>.</summary>
     public static string Versao => VersaoDoApp.Atual;
 

@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Platform;
 using Avalonia.Styling;
 
 using Opusdom.Desktop.App.Tema;
@@ -65,6 +67,7 @@ public sealed class TemaTestes
         {
             var familia = Assert.IsType<FontFamily>(Recurso("Marca.Fonte"));
             Assert.Equal(["Open Sans", "Segoe UI", "Arial"], familia.FamilyNames.ToArray());
+            Assert.Contains("avares://OpusDomDesktop/Recursos/Fontes#Open Sans", familia.ToString(), StringComparison.Ordinal);
             Assert.Equal(Color.Parse("#142D4E"), (Color)Recurso("SystemAccentColor")!);
         });
     }
@@ -114,5 +117,65 @@ public sealed class TemaTestes
             Assert.False(texto.Contains('–', StringComparison.Ordinal), $"Travessão (U+2013) em {arquivo}");
             Assert.DoesNotContain("Clareza para gerir", texto, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// A fonte da marca resolve para os arquivos embarcados (A13): regular, semi-negrito e negrito saem da Open Sans do assembly, sem simulação de negrito e sem cair na
+    /// fonte de reserva. É isso que faz o Linux dos testes e o Windows medirem o texto com a mesma métrica.
+    /// </summary>
+    [Theory]
+    [InlineData(400, FontWeight.Normal)]
+    [InlineData(600, FontWeight.DemiBold)]
+    [InlineData(700, FontWeight.Bold)]
+    public async Task A_fonte_da_marca_resolve_para_a_open_sans_embarcada_em_cada_peso(int peso, FontWeight esperado)
+    {
+        await SessaoDeInterface.Rodar(() =>
+        {
+            var familia = (FontFamily)Recurso("Marca.Fonte")!;
+            Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(familia, FontStyle.Normal, (FontWeight)peso), out var glifos));
+            Assert.StartsWith("Open Sans", glifos!.FamilyName, StringComparison.Ordinal);
+            Assert.Equal(esperado, glifos.Weight);
+            Assert.Equal(FontStyle.Normal, glifos.Style);
+            Assert.Equal(FontSimulations.None, glifos.FontSimulations);
+        });
+    }
+
+    [Fact]
+    public async Task O_texto_medido_com_a_fonte_da_marca_tem_a_largura_da_open_sans()
+    {
+        await SessaoDeInterface.Rodar(() =>
+        {
+            var familia = (FontFamily)Recurso("Marca.Fonte")!;
+            var layout = new TextLayout("Pedido de venda para a Loja Demonstração", new Typeface(familia), 13, Brushes.Black);
+            // Medido com a Open Sans embarcada: uma fonte de reserva (Segoe UI, Arial, DejaVu) daria outra largura.
+            Assert.InRange(layout.Width, LarguraEsperadaDaOpenSans - 1, LarguraEsperadaDaOpenSans + 1);
+        });
+    }
+
+    private const double LarguraEsperadaDaOpenSans = 263.8;
+
+    /// <summary>Os arquivos estão dentro do assembly (recurso do Avalonia), então o instalador publicado não depende da fonte instalada no Windows.</summary>
+    [Fact]
+    public async Task Os_arquivos_da_open_sans_estao_dentro_do_assembly()
+    {
+        await SessaoDeInterface.Rodar(() =>
+        {
+            foreach (var arquivo in new[] { "OpenSans-Regular.ttf", "OpenSans-SemiBold.ttf", "OpenSans-Bold.ttf", "OFL.txt" })
+            {
+                Assert.True(AssetLoader.Exists(new Uri($"avares://OpusDomDesktop/Recursos/Fontes/{arquivo}")), arquivo);
+            }
+        });
+    }
+
+    [Fact]
+    public void A_licenca_da_fonte_acompanha_os_arquivos_embarcados()
+    {
+        var pasta = Path.Combine(PastaDoApp(), "Recursos", "Fontes");
+        foreach (var arquivo in new[] { "OpenSans-Regular.ttf", "OpenSans-SemiBold.ttf", "OpenSans-Bold.ttf", "OFL.txt" })
+        {
+            Assert.True(File.Exists(Path.Combine(pasta, arquivo)), arquivo);
+        }
+
+        Assert.Contains("SIL Open Font License, Version 1.1", File.ReadAllText(Path.Combine(pasta, "OFL.txt")), StringComparison.Ordinal);
     }
 }

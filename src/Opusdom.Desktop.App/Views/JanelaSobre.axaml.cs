@@ -21,6 +21,7 @@ public partial class JanelaSobre : Window
         NomeDoProduto.Text = InformacoesDoProduto.Nome;
         VersaoDoProduto.Text = InformacoesDoProduto.TextoDaVersao;
         EditoraDoProduto.Text = InformacoesDoProduto.TextoDaEditora;
+        LicencaDaFonteDoProduto.Text = InformacoesDoProduto.TextoDaLicencaDaFonte;
         if (atualizacao is not null)
         {
             BlocoDeAtualizacao.DataContext = atualizacao;
