@@ -147,21 +147,66 @@ public sealed class IdDoClienteNoPedidoTestes
         });
     }
 
-    // ---- CPF, CNPJ e texto: abre o diálogo com o texto ----
+    // ---- CPF, CNPJ e texto: um só cadastro é escolhido sozinho; nenhum ou vários abrem o diálogo com o texto (A15) ----
 
     [Theory]
-    [InlineData("52998224725", "2")]
-    [InlineData("529.982.247-25", "2")]
-    [InlineData("11444777000161", "1")]
-    [InlineData("11.444.777/0001-61", "1")]
-    [InlineData("11.444.777/", "1")]
-    [InlineData("12.ABC.345/01DE-35", "5")]
-    [InlineData("mercearia", "1")]
-    [InlineData("São Jorge", "5")]
+    [InlineData("52998224725", 2, "Ana Paula Ferreira")]
+    [InlineData("529.982.247-25", 2, "Ana Paula Ferreira")]
+    [InlineData("11444777000161", 1, "Mercearia Boa Vista Ltda")]
+    [InlineData("11.444.777/0001-61", 1, "Mercearia Boa Vista Ltda")]
+    [InlineData("11.444.777/", 1, "Mercearia Boa Vista Ltda")]
+    [InlineData("12.ABC.345/01DE-35", 5, "Distribuidora São Jorge Ltda")]
+    [InlineData("mercearia", 1, "Mercearia Boa Vista Ltda")]
+    [InlineData("São Jorge", 5, "Distribuidora São Jorge Ltda")]
+    [InlineData("  padaria estrela  ", 4, "Padaria Estrela do Sul Ltda")]
+    public async Task CPF_CNPJ_ou_parte_do_nome_que_acha_um_so_cadastro_ativo_e_escolhido_sozinho_sem_abrir_o_dialogo(string digitado, long idEsperado, string nomeEsperado)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor, focos) = await AbrirPedidoNovoAsync(ambiente);
+
+            await ConfirmarAsync(editor, digitado);
+
+            Assert.Empty(ambiente.Dialogos.PesquisasDePessoa);
+            Assert.Equal(nomeEsperado, editor.ClienteNome);
+            Assert.Equal(idEsperado.ToString(System.Globalization.CultureInfo.InvariantCulture), editor.IdDoClienteTexto);
+            Assert.Equal(idEsperado.ToString(System.Globalization.CultureInfo.InvariantCulture), janela.Achar<TextBox>("CampoIdDoCliente").Text);
+            Assert.Equal(string.Empty, editor.MensagemDoCliente);
+            Assert.Equal("Cabecalho.Empresa", focos.Last());
+
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task O_cliente_achado_sozinho_passa_pelo_mesmo_caminho_do_ID_com_endereco_padroes_e_trava()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor, _) = await AbrirPedidoNovoAsync(ambiente);
+
+            await ConfirmarAsync(editor, "11.444.777/0001-61");
+
+            Assert.StartsWith("11.444.777/0001-61", editor.ClienteDetalhe, StringComparison.Ordinal);
+            Assert.Equal("Capital", editor.RegiaoSelecionada!.Nome);
+            Assert.Equal("Boleto", editor.TipoSelecionado!.Nome);
+            Assert.Equal("30 e 60 dias", editor.PlanoSelecionado!.Nome);
+            Assert.StartsWith("Entrega", editor.EnderecoSelecionado!.Nome, StringComparison.Ordinal);
+            Assert.Empty(ambiente.Dialogos.PesquisasDePessoa);
+
+            janela.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData("ltda", "1,4,5")]
     [InlineData("1234567890", "")]
     [InlineData("1234567890123", "")]
     [InlineData("123456789012345", "")]
-    public async Task CPF_CNPJ_pontuacao_texto_e_numeros_fora_de_9_digitos_abrem_o_dialogo_ja_com_o_texto_e_a_busca_feita(string digitado, string idsEsperados)
+    [InlineData("zzzz", "")]
+    public async Task Mais_de_um_cadastro_ou_nenhum_abre_o_dialogo_ja_com_o_texto_e_a_busca_feita(string digitado, string idsEsperados)
     {
         await SessaoDeInterface.Rodar(async () =>
         {
@@ -174,7 +219,7 @@ public sealed class IdDoClienteNoPedidoTestes
             Assert.Equal("Pesquisar cliente", pesquisa.Titulo);
             Assert.Equal(ModoDePesquisaDePessoa.Cliente, pesquisa.Modo);
             Assert.Equal(digitado, pesquisa.Texto);
-            Assert.Equal(idsEsperados.Length == 0 ? [] : idsEsperados.Split(',').Select(long.Parse).ToArray(), Ids(pesquisa));
+            Assert.Equal(idsEsperados.Length == 0 ? [] : idsEsperados.Split(',').Select(long.Parse).ToArray(), Ids(pesquisa).Order().ToArray());
 
             // Cancelado: o cliente do pedido e o texto digitado ficam como estavam, e o foco volta ao campo.
             Assert.Equal(NenhumClienteEscolhido, editor.ClienteNome);
@@ -187,20 +232,146 @@ public sealed class IdDoClienteNoPedidoTestes
     }
 
     [Fact]
-    public async Task Com_um_unico_resultado_o_dialogo_continua_aberto_para_o_usuario_confirmar_e_nao_escolhe_sozinho()
+    public async Task Cliente_inativo_nao_e_escolhido_sozinho_e_o_texto_sem_resultado_ativo_abre_o_dialogo()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor, _) = await AbrirPedidoNovoAsync(ambiente, preparar: async () =>
+            {
+                ambiente.Servidor.Alterar(Entidades.Clientes, 3, Cenario.Base.AddHours(2), ativo: false);
+                await ambiente.Cadastros.Agendamento.SincronizarAgoraAsync();
+            });
+
+            await ConfirmarAsync(editor, "390.533.447-05");
+
+            var pesquisa = Assert.Single(ambiente.Dialogos.PesquisasDePessoa);
+            Assert.Equal("390.533.447-05", pesquisa.Texto);
+            Assert.Empty(pesquisa.Resultados);
+            Assert.Equal(NenhumClienteEscolhido, editor.ClienteNome);
+
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Com_a_trava_ativa_o_texto_do_campo_nao_escolhe_nada_nem_abre_o_dialogo()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+            var pedido = PedidosTestes.GravarPedidoValido(ambiente);
+            var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+
+            Assert.False(editor.PodeTrocarEmpresaECliente);
+            await ConfirmarAsync(editor, "529.982.247-25");
+
+            Assert.Equal("Mercearia Boa Vista Ltda", editor.ClienteNome);
+            Assert.Empty(ambiente.Dialogos.PesquisasDePessoa);
+
+            janela.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData("529.982.247-25")]
+    [InlineData("ltda")]
+    [InlineData("zzzz")]
+    [InlineData("1234567890")]
+    [InlineData("mercearia")]
+    [InlineData("11.444.777/")]
+    [InlineData("  padaria estrela  ")]
+    public async Task A_busca_do_campo_e_a_do_dialogo_dao_o_mesmo_conjunto_de_cadastros(string texto)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+            var catalogo = ambiente.Cadastros.Catalogo;
+            using var dialogo = new PesquisaDePessoaViewModel(catalogo, ModoDePesquisaDePessoa.Cliente, texto.Trim(), TimeSpan.Zero);
+            await dialogo.AguardarBuscaAsync();
+
+            var doCampo = PesquisaDePessoaViewModel.Consultar(catalogo, ModoDePesquisaDePessoa.Cliente, texto.Trim());
+
+            Assert.Equal(dialogo.Resultados.OfType<ItemDeCliente>().Select(item => item.Id).ToArray(), doCampo.Select(item => item.Id).ToArray());
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Com_mais_de_um_cadastro_alem_do_limite_do_dialogo_o_campo_abre_o_dialogo_e_nunca_escolhe_pelo_corte()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor, _) = await AbrirPedidoNovoAsync(ambiente, preparar: async () =>
+            {
+                Cenario.Clientes(ambiente.Servidor, 100, 100 + PesquisaEmDialogoViewModel.LimiteDeResultados + 4, "Lote");
+                await ambiente.Cadastros.Agendamento.SincronizarAgoraAsync();
+            });
+
+            await ConfirmarAsync(editor, "Lote");
+
+            var pesquisa = Assert.Single(ambiente.Dialogos.PesquisasDePessoa);
+            Assert.Equal(PesquisaEmDialogoViewModel.LimiteDeResultados, pesquisa.Resultados.Count);
+            Assert.Equal(NenhumClienteEscolhido, editor.ClienteNome);
+
+            // O mesmo conjunto cortado que o diálogo mostra: um texto que só acha o primeiro da lista escolhe sozinho.
+            await ConfirmarAsync(editor, "Lote 0100");
+            Assert.Single(ambiente.Dialogos.PesquisasDePessoa);
+            Assert.Equal("Lote 0100", editor.ClienteNome);
+
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Pela_lupa_pelo_F2_e_pelo_botao_Escolher_cliente_o_dialogo_abre_mesmo_com_um_so_resultado_e_o_usuario_precisa_selecionar()
     {
         await SessaoDeInterface.Rodar(async () =>
         {
             using var ambiente = new AmbienteDeApp();
             var (janela, _, editor, _) = await AbrirPedidoNovoAsync(ambiente);
 
-            await ConfirmarAsync(editor, "529.982.247-25");
-
-            var pesquisa = Assert.Single(ambiente.Dialogos.PesquisasDePessoa);
-            Assert.Equal([2L], Ids(pesquisa));
-            Assert.Null(pesquisa.Selecionado);
-            Assert.Null(pesquisa.Escolhido);
+            // Lupa: o texto vai para a busca, que acha um só cadastro, e ele não é escolhido sozinho.
+            editor.IdDoClienteTexto = "529.982.247-25";
+            await editor.PesquisarClienteDoCampoCommand.ExecuteAsync(null);
+            var pelaLupa = ambiente.Dialogos.PesquisasDePessoa[0];
+            Assert.Equal("529.982.247-25", pelaLupa.Texto);
+            Assert.Equal([2L], Ids(pelaLupa));
+            Assert.Null(pelaLupa.Selecionado);
+            Assert.Null(pelaLupa.Escolhido);
             Assert.Equal(NenhumClienteEscolhido, editor.ClienteNome);
+
+            // F2 na janela real.
+            AuxiliarDeInterface.Assentar();
+            janela.Achar<TextBox>("CampoIdDoCliente").Focus();
+            janela.Achar<TextBox>("CampoIdDoCliente").Text = "529.982.247-25";
+            janela.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            var peloF2 = ambiente.Dialogos.PesquisasDePessoa[1];
+            Assert.Equal([2L], Ids(peloF2));
+            Assert.Null(peloF2.Escolhido);
+            Assert.Equal(NenhumClienteEscolhido, editor.ClienteNome);
+
+            // Botão "Escolher cliente": abre vazio e o usuário seleciona.
+            await editor.EscolherClienteCommand.ExecuteAsync(null);
+            Assert.Equal(string.Empty, ambiente.Dialogos.PesquisasDePessoa[2].Texto);
+            Assert.Equal(NenhumClienteEscolhido, editor.ClienteNome);
+
+            // O usuário seleciona no diálogo da lupa: só então o cliente entra no pedido.
+            ambiente.Dialogos.AoPesquisarPessoa = modelo =>
+            {
+                modelo.Selecionado = modelo.Resultados.Single();
+                modelo.SelecionarCommand.Execute(null);
+
+                return Task.CompletedTask;
+            };
+            editor.IdDoClienteTexto = "529.982.247-25";
+            await editor.PesquisarClienteDoCampoCommand.ExecuteAsync(null);
+            Assert.Equal("Ana Paula Ferreira", editor.ClienteNome);
 
             janela.Close();
         });
@@ -215,15 +386,15 @@ public sealed class IdDoClienteNoPedidoTestes
             var (janela, _, editor, focos) = await AbrirPedidoNovoAsync(ambiente);
             ambiente.Dialogos.AoPesquisarPessoa = modelo =>
             {
-                modelo.Selecionado = modelo.Resultados.First();
+                modelo.Selecionado = modelo.Resultados.OfType<ItemDeCliente>().Single(item => item.Id == 1);
                 modelo.SelecionarCommand.Execute(null);
 
                 return Task.CompletedTask;
             };
 
-            await ConfirmarAsync(editor, "mercearia");
+            await ConfirmarAsync(editor, "ltda");
 
-            Assert.Equal("mercearia", Assert.Single(ambiente.Dialogos.PesquisasDePessoa).Texto);
+            Assert.Equal("ltda", Assert.Single(ambiente.Dialogos.PesquisasDePessoa).Texto);
             Assert.Equal("Mercearia Boa Vista Ltda", editor.ClienteNome);
             Assert.Equal("Boleto", editor.TipoSelecionado!.Nome);
             Assert.Equal("1", editor.IdDoClienteTexto);
@@ -243,11 +414,11 @@ public sealed class IdDoClienteNoPedidoTestes
             var (janela, _, editor, focos) = await AbrirPedidoNovoAsync(ambiente);
             await ConfirmarAsync(editor, "1");
 
-            await ConfirmarAsync(editor, "ana paula");
+            await ConfirmarAsync(editor, "ltda");
 
-            Assert.Equal("ana paula", Assert.Single(ambiente.Dialogos.PesquisasDePessoa).Texto);
+            Assert.Equal("ltda", Assert.Single(ambiente.Dialogos.PesquisasDePessoa).Texto);
             Assert.Equal("Mercearia Boa Vista Ltda", editor.ClienteNome);
-            Assert.Equal("ana paula", editor.IdDoClienteTexto);
+            Assert.Equal("ltda", editor.IdDoClienteTexto);
             Assert.Equal(EditorDoPedidoViewModel.CampoDoIdDoCliente, focos.Last());
 
             janela.Close();
@@ -469,7 +640,7 @@ public sealed class IdDoClienteNoPedidoTestes
     // ---- interface ----
 
     [Fact]
-    public async Task Enter_e_Tab_no_campo_conferem_o_ID_e_o_foco_vai_a_empresa_e_CPF_ou_texto_abre_o_dialogo()
+    public async Task Enter_e_Tab_no_campo_conferem_o_ID_ou_o_CPF_unico_e_o_foco_vai_a_empresa_e_o_F2_abre_o_dialogo()
     {
         await SessaoDeInterface.Rodar(async () =>
         {
@@ -495,15 +666,37 @@ public sealed class IdDoClienteNoPedidoTestes
             Assert.Equal("Ana Paula Ferreira", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
             Assert.Equal("SeletorDeEmpresaDoPedido", NomeDoFoco(janela));
 
-            // Enter com um CPF abre o diálogo com o CPF; cancelado, o foco volta ao campo.
+            // Enter com um CPF que acha um só cadastro troca o cliente e leva o foco adiante, sem diálogo.
             janela.Achar<TextBox>("CampoIdDoCliente").Focus();
             janela.Achar<TextBox>("CampoIdDoCliente").Text = "390.533.447-05";
             janela.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
+            Assert.Empty(ambiente.Dialogos.PesquisasDePessoa);
+            Assert.Equal("João da Silva Souza", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
+            Assert.Equal("SeletorDeEmpresaDoPedido", NomeDoFoco(janela));
+
+            // Tab com um CNPJ que acha um só cadastro também.
+            janela.Achar<TextBox>("CampoIdDoCliente").Focus();
+            janela.Achar<TextBox>("CampoIdDoCliente").Text = "11.444.777/0001-61";
+            janela.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.Empty(ambiente.Dialogos.PesquisasDePessoa);
+            Assert.Equal("Mercearia Boa Vista Ltda", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
+            Assert.Equal("SeletorDeEmpresaDoPedido", NomeDoFoco(janela));
+
+            // F2 com o mesmo CPF abre o diálogo e o usuário precisa selecionar.
+            janela.Achar<TextBox>("CampoIdDoCliente").Focus();
+            janela.Achar<TextBox>("CampoIdDoCliente").Text = "390.533.447-05";
+            janela.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+            await editor.AguardarAsync();
+            AuxiliarDeInterface.Assentar();
             var pesquisa = Assert.Single(ambiente.Dialogos.PesquisasDePessoa);
             Assert.Equal("390.533.447-05", pesquisa.Texto);
             Assert.Equal([3L], Ids(pesquisa));
+            Assert.Null(pesquisa.Escolhido);
+            Assert.Equal("Mercearia Boa Vista Ltda", janela.Achar<TextBlock>("NomeDoClienteDoPedido").Text);
             Assert.Equal("CampoIdDoCliente", NomeDoFoco(janela));
 
             // ID inexistente: a mensagem aparece abaixo e o foco fica no campo.
