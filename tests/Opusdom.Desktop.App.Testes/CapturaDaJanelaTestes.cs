@@ -1279,6 +1279,47 @@ public sealed class CapturaDaJanelaTestes
     }
 
     [FatoComCaptura]
+    public async Task Gera_a_captura_da_janela_de_informacoes_do_produto_em_480x520_com_nome_longo()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Estoque.Quantidade = 148m;
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PrepararAsFotosDaA17(ambiente);
+            using (var conexao = ambiente.Nucleo.Banco.CriarConexao())
+            using (var comando = conexao.CreateCommand())
+            {
+                comando.CommandText = "UPDATE produtos SET nome = $nome, sku = $sku, secao_nome = $secao WHERE id = 1;";
+                comando.Parameters.AddWithValue("$nome", "Café Torrado e Moído Especial Gourmet 500 g em Embalagem a Vácuo com Válvula (Safra 2026, Lote 0417)");
+                comando.Parameters.AddWithValue("$sku", "CAFE-TORRADO-MOIDO-ESPECIAL-500G-VACUO");
+                comando.Parameters.AddWithValue("$secao", "Mercearia e Bebidas Quentes Selecionadas");
+                Assert.Equal(1, comando.ExecuteNonQuery());
+            }
+
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            ambiente.Dialogos.AoMostrarInformacoes = async modelo =>
+            {
+                var informacoes = new JanelaDeInformacoesDoProduto(modelo)
+                {
+                    Width = 480,
+                    Height = 520,
+                };
+                informacoes.Show();
+                await modelo.CarregarEstoqueAsync();
+                await modelo.Foto.CarregarAsync();
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                SalvarCaptura(informacoes, "a17-informacoes-do-produto-480x520-nome-longo.png");
+                informacoes.Close();
+            };
+            await editor.MostrarInformacoesDoItemCommand.ExecuteAsync(editor.Itens[0]);
+            await editor.AguardarAsync();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
     public async Task Gera_a_captura_da_tabela_de_itens_em_800x480_com_o_minimo_de_quatro_digitos()
     {
         await SessaoDeInterface.Rodar(async () =>

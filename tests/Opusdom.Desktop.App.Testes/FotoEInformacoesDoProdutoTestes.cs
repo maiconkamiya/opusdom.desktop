@@ -735,7 +735,7 @@ public sealed class FotoEInformacoesDoProdutoTestes
                 // Nenhum texto do cabeçalho fica cortado sem querer. Em janela baixa o nome e os valores cortam de propósito (reticências e dica com o texto inteiro, conferidos
                 // em Em_janela_baixa_o_cabecalho_cabe...); em janela alta nada corta.
                 var cortados = TextoCortadoNoEditorTestes.Cortados(cabecalho, rotulo);
-                if (altura >= JanelaDeInformacoesDoProduto.AlturaDaFotoReduzida)
+                if (!JanelaDeInformacoesDoProduto.UsaLayoutCompacto(largura, altura))
                 {
                     Assert.Empty(cortados);
                 }
@@ -746,7 +746,7 @@ public sealed class FotoEInformacoesDoProdutoTestes
 
                 // A foto encolhe (200 para 120 px) quando a janela é baixa.
                 var foto = janela.Achar<FotoDoProdutoView>("FotoDoProdutoNaJanela");
-                var esperada = janela.Bounds.Height < JanelaDeInformacoesDoProduto.AlturaDaFotoReduzida ? 120 : 200;
+                var esperada = JanelaDeInformacoesDoProduto.UsaLayoutCompacto(largura, altura) ? 120 : 200;
                 Assert.Equal(esperada, foto.Bounds.Width);
                 Assert.Equal(esperada, foto.Bounds.Height);
             });
@@ -829,17 +829,115 @@ public sealed class FotoEInformacoesDoProdutoTestes
                 Assert.Equal(Topo(janela.Achar<TextBlock>("EanDoProdutoNaJanela"), janela), Topo(janela.Achar<TextBlock>("UnidadeDoProdutoNaJanela"), janela), 0.75);
                 Assert.True(Topo(janela.Achar<TextBlock>("EanDoProdutoNaJanela"), janela) > Topo(janela.Achar<TextBlock>("IdDoProdutoNaJanela"), janela) + 8);
 
-                // A descrição: nem cobre o rótulo, nem passa por baixo do botão Fechar, e tem 80 px ou mais.
+                ConferirDescricaoSobraEntreOCabecalhoEOFechar(janela, rotulo);
                 var descricao = janela.Achar<TextBox>("DescricaoDoProdutoNaJanela");
-                var rotuloDaDescricao = janela.Achar<TextBlock>("RotuloDaDescricao");
-                var fechar = janela.Achar<Button>("BotaoFecharInformacoes");
-                var cabecalho = janela.Achar<Grid>("CabecalhoDasInformacoesDoProduto");
-                Assert.True(Topo(descricao, janela) >= Base(rotuloDaDescricao, janela) - 0.75, $"{rotulo}: a descrição ({Topo(descricao, janela):0.#}) cobre o rótulo (que termina em {Base(rotuloDaDescricao, janela):0.#})");
-                Assert.True(Topo(rotuloDaDescricao, janela) >= Base(cabecalho, janela) - 0.75, $"{rotulo}: o rótulo da descrição entra no cabeçalho");
-                Assert.True(Base(descricao, janela) <= Topo(fechar, janela) + 0.75, $"{rotulo}: a descrição ({Base(descricao, janela):0.#}) passa por baixo do botão Fechar (que começa em {Topo(fechar, janela):0.#})");
-                Assert.True(Base(fechar, janela) <= janela.Bounds.Height + 0.75, $"{rotulo}: o botão Fechar passou da borda de baixo");
-                Assert.True(descricao.Bounds.Height >= 80 - 0.75, $"{rotulo}: a descrição tem só {descricao.Bounds.Height:0.#} px");
                 Assert.True(descricao.Bounds.Height >= 100 || altura > 360, $"{rotulo}: a descrição tem {descricao.Bounds.Height:0.#} px; em 480 x 360 a folga para a fonte do Windows pede 100 px ou mais");
+            });
+
+            principal.Close();
+        });
+    }
+
+    /// <summary>A descrição não cobre o rótulo, não passa por baixo do botão Fechar, o cabeçalho cabe acima dela e ela tem 80 px ou mais.</summary>
+    private static void ConferirDescricaoSobraEntreOCabecalhoEOFechar(Window janela, string rotulo)
+    {
+        var descricao = janela.Achar<TextBox>("DescricaoDoProdutoNaJanela");
+        var rotuloDaDescricao = janela.Achar<TextBlock>("RotuloDaDescricao");
+        var fechar = janela.Achar<Button>("BotaoFecharInformacoes");
+        var cabecalho = janela.Achar<Grid>("CabecalhoDasInformacoesDoProduto");
+        Assert.True(Topo(descricao, janela) >= Base(rotuloDaDescricao, janela) - 0.75, $"{rotulo}: a descrição ({Topo(descricao, janela):0.#}) cobre o rótulo (que termina em {Base(rotuloDaDescricao, janela):0.#})");
+        Assert.True(Topo(rotuloDaDescricao, janela) >= Base(cabecalho, janela) - 0.75, $"{rotulo}: o rótulo da descrição ({Topo(rotuloDaDescricao, janela):0.#}) entra no cabeçalho (que termina em {Base(cabecalho, janela):0.#})");
+        Assert.True(Base(descricao, janela) <= Topo(fechar, janela) + 0.75, $"{rotulo}: a descrição ({Base(descricao, janela):0.#}) passa por baixo do botão Fechar (que começa em {Topo(fechar, janela):0.#})");
+        Assert.True(Base(fechar, janela) <= janela.Bounds.Height + 0.75, $"{rotulo}: o botão Fechar passou da borda de baixo");
+        Assert.True(descricao.Bounds.Height >= 80 - 0.75, $"{rotulo}: a descrição tem só {descricao.Bounds.Height:0.#} px");
+    }
+
+    private static readonly int[] LargurasDaVarredura = [480, 500, 520, 560, 600, 760];
+
+    private static readonly int[] AlturasDaVarredura = [360, 400, 500, 509, 520, 540, 600];
+
+    /// <summary>Toda combinação de largura (480 a 760) e altura (360 a 600) da varredura.</summary>
+    public static TheoryData<int, int> TodosOsTamanhosDaJanelaDeInformacoes
+    {
+        get
+        {
+            var dados = new TheoryData<int, int>();
+            foreach (var largura in LargurasDaVarredura)
+            {
+                foreach (var altura in AlturasDaVarredura)
+                {
+                    dados.Add(largura, altura);
+                }
+            }
+
+            return dados;
+        }
+    }
+
+    /// <summary>As combinações da varredura em que a janela usa o layout compacto (largura menor que 560 ou altura menor que 500).</summary>
+    public static TheoryData<int, int> TamanhosCompactosDaJanelaDeInformacoes
+    {
+        get
+        {
+            var dados = new TheoryData<int, int>();
+            foreach (var largura in LargurasDaVarredura)
+            {
+                foreach (var altura in AlturasDaVarredura.Where(altura => JanelaDeInformacoesDoProduto.UsaLayoutCompacto(largura, altura)))
+                {
+                    dados.Add(largura, altura);
+                }
+            }
+
+            return dados;
+        }
+    }
+
+    /// <summary>
+    /// No AMD (480 de largura, 500 a 540 de altura, produto de nome longo) a janela usava o layout alto na largura mínima: a coluna dos campos fica estreita, o nome ocupava 5
+    /// linhas, o cabeçalho 348 px e a descrição cobria o rótulo "Descrição" e passava por baixo do Fechar (456 contra 448). O layout compacto vale também para a janela estreita
+    /// (menos de 560 px): em toda combinação de largura (480 a 760) e altura (360 a 600) o cabeçalho cabe, a descrição tem 80 px ou mais e não cobre o rótulo nem o Fechar.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TodosOsTamanhosDaJanelaDeInformacoes))]
+    public async Task Em_toda_largura_de_480_a_760_e_altura_de_360_a_600_o_cabecalho_cabe_com_o_produto_de_nome_longo(int largura, int altura) =>
+        await ConferirOCabecalhoNaVarreduraAsync(largura, altura, UsarOProdutoMaisLongo);
+
+    /// <summary>O pior produto possível (nome de 5 vezes o nome longo, SKU e seção enormes) em todo tamanho em que a janela usa o layout compacto, que limita o cabeçalho qualquer que seja o produto.</summary>
+    [Theory]
+    [MemberData(nameof(TamanhosCompactosDaJanelaDeInformacoes))]
+    public async Task Em_todo_tamanho_compacto_o_cabecalho_cabe_com_o_pior_produto(int largura, int altura) =>
+        await ConferirOCabecalhoNaVarreduraAsync(largura, altura, UsarOProdutoExtremo);
+
+    private static async Task ConferirOCabecalhoNaVarreduraAsync(int largura, int altura, Action<AmbienteDeApp> cadastrarProduto)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            LigarOCdn(ambiente);
+            var (principal, editor, _) = await AbrirItensAsync(ambiente, comFoto: true);
+            cadastrarProduto(ambiente);
+
+            await ComAJanelaAbertaAsync(ambiente, editor, async (janela, modelo) =>
+            {
+                await modelo.Foto.CarregarAsync();
+                await modelo.CarregarEstoqueAsync();
+                janela.Width = largura;
+                janela.Height = altura;
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                var rotulo = $"{largura}x{altura}";
+
+                var nome = janela.Achar<TextBlock>("NomeDoProdutoNaJanela");
+                Assert.Equal(JanelaDeInformacoesDoProduto.UsaLayoutCompacto(largura, altura), nome.MaxLines == 2);
+
+                // Janela estreita (menos de 560 px) ou baixa (menos de 500 px): layout compacto, com a foto reduzida, qualquer que seja o par.
+                if (largura < 560 || altura < 500)
+                {
+                    Assert.Equal(2, nome.MaxLines);
+                    Assert.Equal(120, janela.Achar<FotoDoProdutoView>("FotoDoProdutoNaJanela").Bounds.Width);
+                }
+
+                ConferirDescricaoSobraEntreOCabecalhoEOFechar(janela, rotulo);
             });
 
             principal.Close();

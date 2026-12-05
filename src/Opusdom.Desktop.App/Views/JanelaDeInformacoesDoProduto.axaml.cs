@@ -17,8 +17,11 @@ namespace Opusdom.Desktop.App.Views;
 /// </summary>
 public partial class JanelaDeInformacoesDoProduto : Window
 {
-    /// <summary>Abaixo desta altura da janela a foto encolhe (200 para 120 px), para o cabeçalho deixar espaço à descrição, que é a única que rola.</summary>
+    /// <summary>Abaixo desta altura da janela o layout é o compacto (foto de 120 px, nome em 2 linhas, campos dois por linha), para o cabeçalho deixar espaço à descrição, que é a única que rola.</summary>
     public const double AlturaDaFotoReduzida = 500;
+
+    /// <summary>Abaixo desta largura da janela o layout também é o compacto: a coluna dos campos fica estreita, o nome de um produto de nome longo passa de 5 linhas e o cabeçalho, mesmo com a altura padrão, cobre a descrição.</summary>
+    public const double LarguraDoLayoutAlto = 560;
 
     /// <summary>A altura com que a janela abre quando o monitor é grande (a do XAML).</summary>
     public const double AlturaInicialPadrao = 520;
@@ -40,7 +43,7 @@ public partial class JanelaDeInformacoesDoProduto : Window
     public JanelaDeInformacoesDoProduto()
     {
         InitializeComponent();
-        SizeChanged += (_, argumentos) => AjustarAAltura(argumentos.NewSize.Height);
+        SizeChanged += (_, argumentos) => AjustarAoTamanho(argumentos.NewSize.Width, argumentos.NewSize.Height);
     }
 
     /// <summary>Cria a janela.</summary>
@@ -54,7 +57,7 @@ public partial class JanelaDeInformacoesDoProduto : Window
         var (alturaInicial, alturaMinima) = AlturasPara(alturaUtilDoMonitor);
         MinHeight = alturaMinima;
         Height = alturaInicial;
-        SizeChanged += (_, argumentos) => AjustarAAltura(argumentos.NewSize.Height);
+        SizeChanged += (_, argumentos) => AjustarAoTamanho(argumentos.NewSize.Width, argumentos.NewSize.Height);
         _modelo = modelo;
         DataContext = modelo;
         modelo.FecharSolicitado += AoPedirParaFechar;
@@ -112,14 +115,19 @@ public partial class JanelaDeInformacoesDoProduto : Window
     /// <param name="escala">A escala do Windows (1, 1,25, 1,5...).</param>
     public static double AlturaUtilLogica(PixelRect areaUtil, double escala) => areaUtil.Height / (escala > 0 ? escala : 1);
 
+    /// <summary>Se a janela de <paramref name="largura"/> x <paramref name="altura"/> usa o layout compacto: altura menor que <see cref="AlturaDaFotoReduzida"/> ou largura menor que <see cref="LarguraDoLayoutAlto"/>.</summary>
+    /// <param name="largura">A largura da janela, em pixels lógicos.</param>
+    /// <param name="altura">A altura da janela, em pixels lógicos.</param>
+    public static bool UsaLayoutCompacto(double largura, double altura) => altura < AlturaDaFotoReduzida || largura < LarguraDoLayoutAlto;
+
     /// <summary>
-    /// Ajusta o cabeçalho à altura da janela. Em janela baixa (menos de <see cref="AlturaDaFotoReduzida"/>): a foto encolhe (200 para 120 px), o nome fica em no máximo 2 linhas
+    /// Ajusta o cabeçalho ao tamanho da janela. No layout compacto (<see cref="UsaLayoutCompacto"/>: janela baixa ou estreita): a foto encolhe (200 para 120 px), o nome fica em no máximo 2 linhas
     /// com reticências, ID e SKU e EAN e unidade vão dois por linha e cada valor ocupa uma linha só (a dica traz o texto inteiro), de modo que o cabeçalho tem altura
     /// limitada e a descrição, a única que rola, sempre sobra ao menos 80 px. Em janela alta tudo quebra de linha, como antes.
     /// </summary>
-    private void AjustarAAltura(double altura)
+    private void AjustarAoTamanho(double largura, double altura)
     {
-        var baixa = altura < AlturaDaFotoReduzida;
+        var baixa = UsaLayoutCompacto(largura, altura);
         FotoDoProdutoNaJanela.Classes.Set("foto-reduzida", baixa);
 
         NomeDoProdutoNaJanela.MaxLines = baixa ? 2 : 0;

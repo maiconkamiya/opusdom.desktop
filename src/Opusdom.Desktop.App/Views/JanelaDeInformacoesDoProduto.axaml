@@ -12,7 +12,7 @@
     No maximo UMA rolagem: so a caixa da descricao rola. O cabecalho (foto e campos) e o botao Fechar ficam fixos, e a descricao ocupa o espaco que sobra (no
     minimo 80 px); a foto encolhe de 200 para 120 px quando a altura da janela e pequena (JanelaDeInformacoesDoProduto.axaml.cs). Esc fecha. Tab: foto,
     descricao, Fechar. Nao mostra preco minimo.
-    Janela baixa (menos de 500 px): o nome fica em ate 2 linhas (reticencias e dica com o nome inteiro), os campos curtos vao dois por linha e cada valor ocupa uma
+    Janela baixa (menos de 500 px) ou estreita (menos de 560 px): layout compacto, o nome fica em ate 2 linhas (reticencias e dica com o nome inteiro), os campos curtos vao dois por linha e cada valor ocupa uma
     linha so; assim o cabecalho tem altura limitada, qualquer que seja o produto. A altura inicial nunca passa de 90 % da area util do monitor (AlturasPara).
   -->
   <Grid RowDefinitions="Auto,*,Auto" Margin="20,16">
@@ -24,7 +24,7 @@
       <StackPanel Grid.Column="1" Spacing="6">
         <TextBlock Name="NomeDoProdutoNaJanela" Classes="subtitulo" TextWrapping="Wrap" Text="{Binding Nome}" ToolTip.Tip="{Binding Nome}" />
 
-        <!-- Os campos: uma coluna de rotulo e valor (janela alta) ou, em janela baixa, ID e SKU, EAN e unidade dois por linha, com cada valor em uma linha so (posicoes em AjustarACabecalho). -->
+        <!-- Os campos: uma coluna de rotulo e valor (janela alta) ou, no layout compacto (janela baixa ou estreita), ID e SKU, EAN e unidade dois por linha, com cada valor em uma linha so (posicoes em AjustarAoTamanho). -->
         <Grid Name="CamposDasInformacoesDoProduto" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
           <DockPanel Name="CelulaDoId" Grid.Row="0" Grid.ColumnSpan="2">
             <TextBlock Name="RotuloDoId" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="ID" />

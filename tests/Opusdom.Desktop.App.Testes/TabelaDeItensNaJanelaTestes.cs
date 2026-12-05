@@ -85,8 +85,11 @@ public sealed class TabelaDeItensNaJanelaTestes
         });
     }
 
-    /// <summary>A coluna do nome nunca fica menor que isto (era 125 px na 0.16.0, antes da foto e do botão Informações).</summary>
-    private const double NomeMinimo = 125;
+    /// <summary>
+    /// A coluna do nome nunca fica menor que isto (era 125 px na 0.16.0, antes da foto e do botão Informações). Os 134 dão folga a "Arroz Agulhinha 5 kg" (129,8 px), que com
+    /// 129 px de coluna ganhava reticências na janela real (AMD, 3ª verificação).
+    /// </summary>
+    private const double NomeMinimo = 134;
 
     public static TheoryData<int, int> TamanhosDoNome => new()
     {
@@ -101,12 +104,12 @@ public sealed class TabelaDeItensNaJanelaTestes
 
     /// <summary>
     /// A foto e o botão Informações tomaram largura da tabela de itens e a coluna do nome caiu de 125 px para 76 a 94 px em 800 x 480 (todo nome ganhava reticências).
-    /// A regra: a coluna do nome tem ao menos 125 px em qualquer tamanho, o nome de teste "Café Torrado 500 g" cabe inteiro e os números (também os grandes) não cortam.
+    /// A regra: a coluna do nome tem ao menos 134 px em qualquer tamanho, o nome de teste "Café Torrado 500 g" cabe inteiro e os números (também os grandes) não cortam.
     /// A escala do Windows (100, 125 e 150 %) não muda este layout, que é em pixels lógicos: 800 x 480 é o mesmo em qualquer uma.
     /// </summary>
     [Theory]
     [MemberData(nameof(TamanhosDoNome))]
-    public async Task A_coluna_do_nome_tem_ao_menos_125_px_e_o_nome_curto_cabe_inteiro_com_numeros_grandes(int largura, int altura)
+    public async Task A_coluna_do_nome_tem_ao_menos_134_px_e_o_nome_curto_cabe_inteiro_com_numeros_grandes(int largura, int altura)
     {
         await SessaoDeInterface.Rodar(async () =>
         {
@@ -138,7 +141,7 @@ public sealed class TabelaDeItensNaJanelaTestes
                 var linha = (ListBoxItem)tabela.ContainerFromIndex(indice)!;
                 var nome = linha.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "TextoDaDescricaoDoItem");
                 var inteiro = new TextLayout(nome.Text!, new Typeface(nome.FontFamily, nome.FontStyle, nome.FontWeight), nome.FontSize, Brushes.Black);
-                if (nome.Bounds.Width < NomeMinimo - Tolerancia)
+                if (nome.Bounds.Width < NomeMinimo)
                 {
                     problemas.Add($"{rotulo}: a coluna do nome tem {nome.Bounds.Width:0.#} px (mínimo {NomeMinimo}).");
                 }
@@ -166,7 +169,7 @@ public sealed class TabelaDeItensNaJanelaTestes
 
     /// <summary>
     /// O orçamento de largura da tabela em 800 x 480 (A17, 2ª rodada no AMD). Com a barra de rolagem de 17 px do corpo do editor presente (simulada com a janela 17 px mais
-    /// estreita quando a barra não aparece; mais 2 px de arredondamento da escala de 125 e 150 %): o nome tem 125 px ou mais, o ID de 7 algarismos cabe, "Mínimo R$ 9.999,99"
+    /// estreita quando a barra não aparece; mais 2 px de arredondamento da escala de 125 e 150 %): o nome tem 134 px ou mais ("Arroz Agulhinha 5 kg", de 129,8 px, cabe inteiro), o ID de 7 algarismos cabe, "Mínimo R$ 9.999,99"
     /// fica em UMA linha (a 2ª linha atravessa as colunas da quantidade e do preço) e nenhum outro texto da tabela corta.
     /// </summary>
     [Theory]
@@ -179,7 +182,7 @@ public sealed class TabelaDeItensNaJanelaTestes
     [InlineData(EditorResponsivoTestes.Estado.Enviado, 798)]
     [InlineData(EditorResponsivoTestes.Estado.Recusado, 800)]
     [InlineData(EditorResponsivoTestes.Estado.Recusado, 798)]
-    public async Task Em_800x480_com_a_barra_de_rolagem_o_nome_tem_125_px_o_ID_de_7_algarismos_e_o_minimo_de_4_digitos_cabem(EditorResponsivoTestes.Estado estado, int largura)
+    public async Task Em_800x480_com_a_barra_de_rolagem_o_nome_tem_134_px_o_ID_de_7_algarismos_e_o_minimo_de_4_digitos_cabem(EditorResponsivoTestes.Estado estado, int largura)
     {
         await SessaoDeInterface.Rodar(async () =>
         {
@@ -191,10 +194,10 @@ public sealed class TabelaDeItensNaJanelaTestes
                 {
                     Itens =
                     [
+                        new ItemDoPedidoLocal(1, "Arroz Agulhinha 5 kg", "PC", 10m, 100m, 0m),
+                        new ItemDoPedidoLocal(1, "Brinde Promocional sem Foto", "UN", 1m, estado == EditorResponsivoTestes.Estado.Rascunho ? 10m : 100m, 0m),
                         new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
                         new ItemDoPedidoLocal(1, "Café Torrado e Moído Especial Gourmet 500 g em Embalagem a Vácuo com Válvula", "UN", 1250m, 159.9m, 0m),
-                        new ItemDoPedidoLocal(1, "Brinde Promocional sem Foto", "UN", 1m, estado == EditorResponsivoTestes.Estado.Rascunho ? 10m : 100m, 0m),
-                        new ItemDoPedidoLocal(1, "Arroz Agulhinha 5 kg", "PC", 10m, 100m, 0m),
                     ],
                 });
             janela.MinWidth = 0;
@@ -227,7 +230,7 @@ public sealed class TabelaDeItensNaJanelaTestes
                 TextBlock Texto(string nome) => linha.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == nome);
                 var descricao = Texto("TextoDaDescricaoDoItem");
                 var minimo = Texto("TextoDoMinimo");
-                if (descricao.Bounds.Width < NomeMinimo - Tolerancia)
+                if (descricao.Bounds.Width < NomeMinimo)
                 {
                     problemas.Add($"{rotulo} linha {indice + 1}: o nome tem {descricao.Bounds.Width:0.#} px (mínimo {NomeMinimo}).");
                 }
@@ -235,7 +238,18 @@ public sealed class TabelaDeItensNaJanelaTestes
                 var nomeInteiro = new TextLayout(descricao.Text!, new Typeface(descricao.FontFamily, descricao.FontStyle, descricao.FontWeight), descricao.FontSize, Brushes.Black).Width;
                 if (nomeInteiro <= NomeMinimo && nomeInteiro > descricao.Bounds.Width + Tolerancia)
                 {
-                    problemas.Add($"{rotulo} linha {indice + 1}: \"{descricao.Text}\" ({nomeInteiro:0.#} px) tem menos de 125 px e ainda assim não cabe ({descricao.Bounds.Width:0.#}).");
+                    problemas.Add($"{rotulo} linha {indice + 1}: \"{descricao.Text}\" ({nomeInteiro:0.#} px) tem menos de 134 px e ainda assim não cabe ({descricao.Bounds.Width:0.#}).");
+                }
+
+                // "Arroz Agulhinha 5 kg" (129,8 px) cabe inteiro, sem reticências; "Brinde Promocional sem Foto" (185 px) continua com reticências e a dica com o nome inteiro.
+                if (descricao.Text == "Arroz Agulhinha 5 kg" && nomeInteiro > descricao.Bounds.Width)
+                {
+                    problemas.Add($"{rotulo} linha {indice + 1}: \"{descricao.Text}\" ({nomeInteiro:0.#} px) não cabe na coluna do nome ({descricao.Bounds.Width:0.#} px) e ganha reticências.");
+                }
+
+                if (descricao.Text == "Brinde Promocional sem Foto" && (descricao.TextTrimming != TextTrimming.CharacterEllipsis || ToolTip.GetTip(descricao) as string != descricao.Text))
+                {
+                    problemas.Add($"{rotulo} linha {indice + 1}: o nome longo devia ter reticências e a dica com o texto inteiro.");
                 }
 
                 if (minimo.Bounds.Height > (minimo.FontSize * 1.6) + Tolerancia)
@@ -300,7 +314,7 @@ public sealed class TabelaDeItensNaJanelaTestes
             var corpo = janela.Achar<ScrollViewer>("RolagemDoEditor");
             Assert.True(corpo.Extent.Height <= corpo.Viewport.Height + 0.5, $"{estado} 800x{altura}: o corpo do editor passa {corpo.Extent.Height - corpo.Viewport.Height:0.#} px da área visível e abre a barra de rolagem");
             var descricao = janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "TextoDaDescricaoDoItem");
-            Assert.True(descricao.Bounds.Width >= NomeMinimo - Tolerancia, $"{estado} 800x{altura}: o nome tem {descricao.Bounds.Width:0.#} px");
+            Assert.True(descricao.Bounds.Width >= NomeMinimo, $"{estado} 800x{altura}: o nome tem {descricao.Bounds.Width:0.#} px");
             janela.Close();
         });
     }

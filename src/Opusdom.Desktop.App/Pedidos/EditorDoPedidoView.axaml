@@ -496,14 +496,16 @@
               <!--
                 Colunas: # | foto (a largura da foto, 40 px, 28 px na compacta, mais 4 de folga) | ID | produto (nome e unidade) | quantidade | preco | desconto | total | "Informacoes" | remover.
                 Orcamento de largura em 800 x 480 (compacta), com a barra de rolagem do corpo do editor presente: a tabela tem 637 px (695 de area do editor menos o recuo do cartao e
-                os 12 px da margem direita). Fixas: # 24 + foto 28+4 + ID 56 + quantidade 82 + preco 88 + desconto 72 + total 100 + informacoes 24 + remover 24 = 502; sobram 135 para o
-                produto, 6 de margem e 129 de texto: o nome tem 125 px ou mais ("Brinde Promocional sem Foto" e "Arroz Agulhinha 5 kg" so ganham reticencias se passarem disso de
-                verdade). Cada coluna tem folga para a maior cifra na letra da densidade ampla (14 px, a mais larga) e do que ja cabia antes: ID de 7 algarismos (56 px a 14), quantidade
-                12.345,6789 (79), preco 1.234.567,89 (83; o cabecalho "Preco unit. (R$)" mede 84 a 12 px), desconto 999.999,99 (71) e total 121.932.630,99 (100, negrito).
-                O "Minimo R$ ..." fica na 2a linha e atravessa as colunas da quantidade e do preco (170 px), de modo que cabe em uma linha ate "Minimo R$ 9.999,99" (111 px).
+                os 12 px da margem direita; 2 px a menos na escala de 125 e 150 %). Fixas: # 22 + foto 28+4 + ID 56 + quantidade 80 + preco 88 + desconto 72 + total 100 + informacoes 24 +
+                remover 24 = 498; sobram 139 para o produto, 2 de margem e 137 de texto (135 com os 2 px da escala): o nome tem 134 px ou mais, o que da folga a "Arroz Agulhinha 5 kg"
+                (129,8 px; com 129 px ele ganhava reticencias na janela real do AMD) e a "Cafe Torrado 500 g" ("Brinde Promocional sem Foto", de 185 px, continua com reticencias e dica).
+                O "#" cabe ate 3 algarismos (12 px, 21 px). Cada coluna tem folga para a maior cifra na letra da densidade ampla (14 px, a mais larga) e do que ja cabia antes: ID de
+                7 algarismos (56 px a 14), quantidade 12.345,6789 (79), preco 1.234.567,89 (83; o cabecalho "Preco unit. (R$)" mede 84 a 12 px), desconto 999.999,99 (71) e total
+                121.932.630,99 (100, negrito). O "Minimo R$ ..." fica na 2a linha e atravessa as colunas da quantidade e do preco (168 px), de modo que cabe em uma linha ate
+                "Minimo R$ 9.999,99" (111 px).
                 A mesma lista de colunas esta em cada linha (abaixo): mudou aqui, mude la.
               -->
-              <Grid Grid.Row="2" ColumnDefinitions="24,Auto,56,*,82,88,72,100,24,24" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
+              <Grid Grid.Row="2" ColumnDefinitions="22,Auto,56,*,80,88,72,100,24,24" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
                 <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
                 <Border Grid.Column="1" Classes="espaco-da-foto-item" Margin="0,0,4,0" />
                 <TextBlock Grid.Column="2" Classes="rotulo" Text="ID" />
@@ -525,11 +527,11 @@
                     <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
                       <Border Classes="linha-de-tabela" Padding="0,4">
                         <StackPanel Spacing="4">
-                          <Grid ColumnDefinitions="24,Auto,56,*,82,88,72,100,24,24" RowDefinitions="Auto,Auto">
+                          <Grid ColumnDefinitions="22,Auto,56,*,80,88,72,100,24,24" RowDefinitions="Auto,Auto">
                             <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Text="{Binding Numero}" />
                             <vw:FotoDoProdutoView Name="FotoDoItem" Grid.Column="1" Grid.RowSpan="2" Classes="foto-item" DataContext="{Binding Foto}" Margin="0,0,4,0" />
                             <TextBlock Name="TextoDoIdDoProdutoDoItem" Grid.Column="2" Classes="secundario" VerticalAlignment="Top" Text="{Binding IdDoProdutoTexto}" />
-                            <StackPanel Grid.Column="3" Grid.RowSpan="2" Spacing="2" VerticalAlignment="Top" Margin="0,0,6,0">
+                            <StackPanel Grid.Column="3" Grid.RowSpan="2" Spacing="2" VerticalAlignment="Top" Margin="0,0,2,0">
                               <TextBlock Name="TextoDaDescricaoDoItem" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding DescricaoTexto}" ToolTip.Tip="{Binding DescricaoTexto}" />
                               <TextBlock Classes="secundario" FontSize="12" Text="{Binding UnidadeTexto}" />
                             </StackPanel>
