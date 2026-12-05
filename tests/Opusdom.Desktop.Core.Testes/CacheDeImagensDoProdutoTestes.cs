@@ -296,6 +296,198 @@ public sealed class CacheDeImagensDoProdutoTestes
         Assert.Equal(10, cenario.Cdn.Requisicoes.Count);
     }
 
+    // ---- a fila: quem sai da tela cancela, o mais recente passa na frente ----
+
+    private static string UrlDaFoto(int id) => $"https://cdn.demonstracao.test/fotos/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}.jpg";
+
+    private static int IdDaRequisicao(RequisicaoDeDownload requisicao) =>
+        int.Parse(Path.GetFileNameWithoutExtension(requisicao.Endereco.AbsolutePath), System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Um CDN lento: cada requisição fica parada até o teste liberar a foto dela (ou todas).</summary>
+    private sealed class CdnParado
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TaskCompletionSource> _portoes = new();
+
+        private TaskCompletionSource Portao(int id) => _portoes.GetOrAdd(id, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+
+        public async Task<HttpResponseMessage> ResponderAsync(HttpRequestMessage requisicao, CancellationToken cancelamento)
+        {
+            await Portao(int.Parse(Path.GetFileNameWithoutExtension(requisicao.RequestUri!.AbsolutePath), System.Globalization.CultureInfo.InvariantCulture)).Task.WaitAsync(cancelamento);
+
+            return Imagem(Foto);
+        }
+
+        public void Liberar(int id) => Portao(id).TrySetResult();
+
+        public void LiberarTudo()
+        {
+            foreach (var id in Enumerable.Range(1, 60))
+            {
+                Liberar(id);
+            }
+        }
+    }
+
+    private static async Task AguardarAsync(Func<bool> condicao)
+    {
+        var limite = DateTime.UtcNow.AddSeconds(10);
+        while (!condicao())
+        {
+            Assert.True(DateTime.UtcNow < limite, "a condição esperada não aconteceu em 10 s");
+            await Task.Delay(10);
+        }
+    }
+
+    private static int Requisitadas(Cenario cenario)
+    {
+        lock (cenario.Cdn.Requisicoes)
+        {
+            return cenario.Cdn.Requisicoes.Count;
+        }
+    }
+
+    private static int[] Ordem(Cenario cenario)
+    {
+        lock (cenario.Cdn.Requisicoes)
+        {
+            return [.. cenario.Cdn.Requisicoes.Select(IdDaRequisicao)];
+        }
+    }
+
+    [Fact]
+    public async Task Quem_sai_da_tela_cancela_o_pedido_pendente_e_so_baixam_os_em_andamento_e_os_que_ficaram()
+    {
+        var cdn = new CdnParado();
+        using var cenario = new Cenario(cdn.ResponderAsync);
+        var cancelamentos = Enumerable.Range(1, 20).Select(_ => new CancellationTokenSource()).ToArray();
+
+        var tarefas = Enumerable.Range(1, 20)
+            .Select(id => cenario.Cache.ObterCaminhoOuBaixarAsync(id, UrlDaFoto(id), cancelamentos[id - 1].Token))
+            .ToArray();
+        await AguardarAsync(() => Requisitadas(cenario) == CacheDeImagensDoProduto.MaximoEmParalelo);
+
+        // Os 4 primeiros estão baixando; 16 esperam vaga. 15 deles saem da tela e cancelam; o 20 fica.
+        for (var id = 5; id <= 19; id++)
+        {
+            cancelamentos[id - 1].Cancel();
+        }
+
+        for (var id = 5; id <= 19; id++)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tarefas[id - 1]);
+        }
+
+        cdn.LiberarTudo();
+        foreach (var id in new[] { 1, 2, 3, 4, 20 })
+        {
+            Assert.NotNull(await tarefas[id - 1]);
+        }
+
+        Assert.Equal([1, 2, 3, 4, 20], Ordem(cenario).Order().ToArray());
+        Assert.Equal(5, Requisitadas(cenario));
+        Assert.Equal(5, cenario.Arquivos().Length);
+    }
+
+    [Fact]
+    public async Task O_pedido_mais_recente_e_atendido_antes_dos_antigos_quando_uma_vaga_abre()
+    {
+        var cdn = new CdnParado();
+        using var cenario = new Cenario(cdn.ResponderAsync);
+
+        var tarefas = Enumerable.Range(1, 10).Select(id => cenario.Cache.ObterCaminhoOuBaixarAsync(id, UrlDaFoto(id))).ToArray();
+        await AguardarAsync(() => Requisitadas(cenario) == CacheDeImagensDoProduto.MaximoEmParalelo);
+
+        // Cada foto que termina abre uma vaga, e a vaga vai para o pedido mais recente da fila: depois dos 4 primeiros (cuja ordem de chegada ao CDN é livre),
+        // vêm o 10, o 9, o 8, o 7, o 6 e por último o 5, nunca o 5 antes do 10.
+        var esperado = 4;
+        foreach (var liberada in new[] { 1, 2, 3, 4, 10, 9 })
+        {
+            cdn.Liberar(liberada);
+            esperado++;
+            await AguardarAsync(() => Requisitadas(cenario) == esperado);
+        }
+
+        Assert.Equal([1, 2, 3, 4], Ordem(cenario)[..4].Order().ToArray());
+        Assert.Equal([10, 9, 8, 7, 6, 5], Ordem(cenario)[4..]);
+
+        cdn.LiberarTudo();
+        Assert.All(await Task.WhenAll(tarefas), Assert.NotNull);
+    }
+
+    [Fact]
+    public async Task Cancelar_o_pedido_ja_em_andamento_nao_interrompe_o_download_e_a_foto_fica_no_disco()
+    {
+        var cdn = new CdnParado();
+        using var cenario = new Cenario(cdn.ResponderAsync);
+        using var cancelamento = new CancellationTokenSource();
+
+        var tarefa = cenario.Cache.ObterCaminhoOuBaixarAsync(1, UrlDaFoto(1), cancelamento.Token);
+        await AguardarAsync(() => Requisitadas(cenario) == 1);
+        cancelamento.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tarefa);
+
+        cdn.Liberar(1);
+        await AguardarAsync(() => cenario.Cache.ObterCaminhoSeBaixada(1, UrlDaFoto(1)) is not null);
+
+        Assert.Single(cenario.Arquivos());
+        Assert.Equal(1, Requisitadas(cenario));
+    }
+
+    [Fact]
+    public async Task Com_dois_interessados_na_mesma_foto_cancelar_um_nao_tira_o_pedido_da_fila_e_cancelar_os_dois_tira()
+    {
+        var cdn = new CdnParado();
+        using var cenario = new Cenario(cdn.ResponderAsync);
+        var ocupadas = Enumerable.Range(1, CacheDeImagensDoProduto.MaximoEmParalelo).Select(id => cenario.Cache.ObterCaminhoOuBaixarAsync(id, UrlDaFoto(id))).ToArray();
+        await AguardarAsync(() => Requisitadas(cenario) == CacheDeImagensDoProduto.MaximoEmParalelo);
+
+        using var primeiroInteressado = new CancellationTokenSource();
+        using var segundoInteressado = new CancellationTokenSource();
+        var umaFoto = cenario.Cache.ObterCaminhoOuBaixarAsync(5, UrlDaFoto(5), primeiroInteressado.Token);
+        var amesma = cenario.Cache.ObterCaminhoOuBaixarAsync(5, UrlDaFoto(5), segundoInteressado.Token);
+        var outraFoto = cenario.Cache.ObterCaminhoOuBaixarAsync(6, UrlDaFoto(6), primeiroInteressado.Token);
+        var amesmaDaOutra = cenario.Cache.ObterCaminhoOuBaixarAsync(6, UrlDaFoto(6), segundoInteressado.Token);
+
+        primeiroInteressado.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => umaFoto);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => outraFoto);
+        segundoInteressado.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => amesma);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => amesmaDaOutra);
+
+        cdn.LiberarTudo();
+        Assert.All(await Task.WhenAll(ocupadas), Assert.NotNull);
+
+        // Os dois cancelaram as duas fotos: nenhuma delas foi baixada.
+        Assert.Equal(CacheDeImagensDoProduto.MaximoEmParalelo, Requisitadas(cenario));
+        Assert.DoesNotContain(5, Ordem(cenario));
+        Assert.DoesNotContain(6, Ordem(cenario));
+
+        // E um novo pedido da mesma foto volta a funcionar (o pedido cancelado não ficou preso na fila).
+        Assert.NotNull(await cenario.Cache.ObterCaminhoOuBaixarAsync(5, UrlDaFoto(5)));
+    }
+
+    [Fact]
+    public async Task Cancelar_so_um_dos_dois_interessados_mantem_o_download_para_o_outro()
+    {
+        var cdn = new CdnParado();
+        using var cenario = new Cenario(cdn.ResponderAsync);
+        var ocupadas = Enumerable.Range(1, CacheDeImagensDoProduto.MaximoEmParalelo).Select(id => cenario.Cache.ObterCaminhoOuBaixarAsync(id, UrlDaFoto(id))).ToArray();
+        await AguardarAsync(() => Requisitadas(cenario) == CacheDeImagensDoProduto.MaximoEmParalelo);
+
+        using var desistente = new CancellationTokenSource();
+        var quemDesiste = cenario.Cache.ObterCaminhoOuBaixarAsync(5, UrlDaFoto(5), desistente.Token);
+        var quemFica = cenario.Cache.ObterCaminhoOuBaixarAsync(5, UrlDaFoto(5));
+        desistente.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => quemDesiste);
+
+        cdn.LiberarTudo();
+        await Task.WhenAll(ocupadas);
+
+        Assert.NotNull(await quemFica);
+        Assert.Single(Ordem(cenario), 5);
+    }
+
     [Fact]
     public async Task Sair_da_conta_apaga_a_pasta_das_fotos_junto_com_o_banco()
     {
