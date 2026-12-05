@@ -3,6 +3,22 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.16.0] – 2026-12-05
+
+Os itens do pedido agora são editados num **diálogo do item**, e a lista deixa de ter campos para digitar.
+
+### Adicionado
+
+- **Diálogo do item**: dê dois cliques num item da aba Itens (ou selecione e pressione Enter) para abrir as informações do produto e os campos Quantidade, Valor unitário e Desconto (%), com o Sub-total que não pode ser editado. Ao mudar o valor unitário, o desconto é recalculado sobre o preço de tabela, e ao mudar o desconto, o valor unitário é recalculado.
+- O diálogo confere o **preço mínimo**: abaixo dele o campo fica em erro e o botão Confirmar fica travado. Em pedido já enviado, o diálogo abre só para consulta.
+- A lista de itens mostra o **ID do produto**.
+- Na aba **Produto**, o primeiro resultado da busca já vem selecionado. Pressione Enter ou a seta para baixo na busca para ir à lista, use as setas para navegar e Enter ou dois cliques para abrir o diálogo, com quantidade 1 e o preço de tabela, antes de incluir o item.
+
+### Alterado
+
+- Quantidade, preço e descrição não são mais digitados dentro da lista de itens; a lista é só de leitura.
+- O texto selecionado nos campos agora aparece com fundo escuro e letra branca, para ler melhor.
+
 ## [0.15.0] – 2026-12-04
 
 A tela de digitar o pedido de venda ficou **100% responsiva**: ela se adapta à janela e à escala do Windows (100%, 125% e 150%), sem cortar nada e sem barra de rolagem de página.
