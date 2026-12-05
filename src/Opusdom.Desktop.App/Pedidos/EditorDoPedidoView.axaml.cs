@@ -174,8 +174,15 @@ public partial class EditorDoPedidoView : UserControl
     /// </summary>
     private void AoApertarTeclaNasListas(object? remetente, KeyEventArgs argumentos)
     {
-        if (DataContext is not EditorDoPedidoViewModel editor || argumentos.Source is not Control origem || origem is not (ListBoxItem or ListBox))
+        if (DataContext is not EditorDoPedidoViewModel editor || argumentos.Source is not Control origem)
         {
+            return;
+        }
+
+        if (origem is not (ListBoxItem or ListBox))
+        {
+            AbrirInformacoesPeloF3DoBotaoDaLinha(editor, origem, argumentos);
+
             return;
         }
 
@@ -204,6 +211,36 @@ public partial class EditorDoPedidoView : UserControl
         {
             argumentos.Handled = true;
             FocarABuscaDoProduto(selecionarTudo: false);
+        }
+    }
+
+    /// <summary>
+    /// F3 (sem modificadores) com o foco num botão dentro de uma linha da tabela de itens ("Informações" ou "Remover") ou da lista da aba Produto abre as informações do
+    /// produto dessa linha, a do botão. Só o F3: Enter e Espaço continuam acionando o botão, e as demais teclas seguem o caminho de sempre.
+    /// </summary>
+    private void AbrirInformacoesPeloF3DoBotaoDaLinha(EditorDoPedidoViewModel editor, Control origem, KeyEventArgs argumentos)
+    {
+        if (argumentos.Key != Key.F3 || argumentos.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        var botao = origem as Button ?? origem.GetVisualAncestors().OfType<Button>().FirstOrDefault();
+        var lista = botao?.GetVisualAncestors().OfType<ListBox>().FirstOrDefault();
+        if (botao is null || lista is null)
+        {
+            return;
+        }
+
+        if (lista.Name == "ListaDeProdutosDaAba" && botao.DataContext is LinhaDoProdutoDaAba doProduto)
+        {
+            argumentos.Handled = true;
+            _ = editor.MostrarInformacoesDoProdutoDaAbaCommand.ExecuteAsync(doProduto);
+        }
+        else if (lista.Name == "TabelaDeItensDoPedido" && botao.DataContext is LinhaDoItemViewModel doItem)
+        {
+            argumentos.Handled = true;
+            _ = editor.MostrarInformacoesDoItemCommand.ExecuteAsync(doItem);
         }
     }
 

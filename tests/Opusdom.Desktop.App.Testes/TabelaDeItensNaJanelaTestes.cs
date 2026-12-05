@@ -11,6 +11,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 
 using Opusdom.Desktop.App.Pedidos;
+using Opusdom.Desktop.App.Views;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Pedidos;
 
@@ -315,6 +316,57 @@ public sealed class TabelaDeItensNaJanelaTestes
             Assert.True(corpo.Extent.Height <= corpo.Viewport.Height + 0.5, $"{estado} 800x{altura}: o corpo do editor passa {corpo.Extent.Height - corpo.Viewport.Height:0.#} px da área visível e abre a barra de rolagem");
             var descricao = janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "TextoDaDescricaoDoItem");
             Assert.True(descricao.Bounds.Width >= NomeMinimo, $"{estado} 800x{altura}: o nome tem {descricao.Bounds.Width:0.#} px");
+            janela.Close();
+        });
+    }
+
+    /// <summary>
+    /// A 4ª rodada no AMD: com 100 itens ou mais (3 algarismos no "#") na janela maximizada, a foto cobria ~2 px do último algarismo (a coluna do "#" tinha 22 px).
+    /// Mede o texto do número de verdade, com a fonte da coluna, contra o começo da foto (a largura da coluna do "#"), em cada densidade.
+    /// </summary>
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(1280, 720)]
+    [InlineData(800, 480)]
+    public async Task Com_100_itens_ou_mais_o_numero_de_3_algarismos_nao_e_coberto_pela_foto(int largura, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor) = await EditorResponsivoTestes.AbrirAsync(ambiente, EditorResponsivoTestes.Estado.Rascunho, ajustar: pedido => ComItens(pedido, 120));
+            janela.MinWidth = 0;
+            janela.MinHeight = 0;
+            janela.Width = largura;
+            janela.Height = altura;
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
+            AuxiliarDeInterface.Assentar();
+            var rotulo = $"{largura}x{altura} ({EditorResponsivoTestes.EditorDa(janela).Densidade})";
+
+            var tabela = janela.Achar<ListBox>("TabelaDeItensDoPedido");
+
+            // A lista só desenha as linhas que cabem: leva a rolagem ao fim para os números de 3 algarismos (100 a 120) existirem na tela.
+            tabela.ScrollIntoView(119);
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+            var verificadas = 0;
+            for (var indice = 99; indice < tabela.ItemCount; indice++)
+            {
+                if (tabela.ContainerFromIndex(indice) is not ListBoxItem linha)
+                {
+                    continue;
+                }
+
+                var numero = linha.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Text == (indice + 1).ToString(CultureInfo.InvariantCulture));
+                var foto = linha.GetVisualDescendants().OfType<FotoDoProdutoView>().First(candidata => candidata.Name == "FotoDoItem");
+                var texto = new TextLayout(numero.Text!, new Typeface(numero.FontFamily, numero.FontStyle, numero.FontWeight), numero.FontSize, Brushes.Black).Width;
+                var disponivel = foto.TranslatePoint(default, numero)!.Value.X;
+                Assert.True(texto <= disponivel + Tolerancia, $"{rotulo}: o número {numero.Text} mede {texto:0.##} px e a foto começa a {disponivel:0.##} px do início da coluna do \"#\".");
+                verificadas++;
+            }
+
+            Assert.True(verificadas > 0, $"{rotulo}: nenhuma linha com número de 3 algarismos foi desenhada.");
             janela.Close();
         });
     }

@@ -395,6 +395,76 @@ public sealed class FotoEInformacoesDoProdutoTestes
         });
     }
 
+    /// <summary>A 4ª rodada no AMD: com o foco no botão "Informações" ou "Remover" da linha da tabela de itens, o F3 não fazia nada (só valia com o foco na linha).</summary>
+    [Theory]
+    [InlineData("BotaoInformacoesDoItem")]
+    [InlineData("BotaoRemoverItem")]
+    public async Task Na_tabela_de_itens_o_F3_com_o_foco_num_botao_da_linha_abre_as_informacoes_do_produto_dessa_linha(string nomeDoBotao)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor, tabela) = await AbrirItensAsync(ambiente, comFoto: false);
+
+            // O foco no botão da 2ª linha, com a 1ª linha marcada: o F3 vale para a linha do botão, não para a marcada.
+            tabela.SelectedIndex = 0;
+            var botao = Linha(tabela, 1).GetVisualDescendants().OfType<Button>().First(candidato => candidato.Name == nomeDoBotao);
+            Assert.True(botao.Focus());
+            AuxiliarDeInterface.Assentar();
+            Assert.Same(botao, Focado(janela));
+            Tecla(janela, PhysicalKey.F3);
+            await editor.AguardarAsync();
+
+            Assert.Equal(2, Assert.Single(ambiente.Dialogos.InformacoesAbertas).ProdutoId);
+            Assert.Equal(2, editor.Itens.Count);
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Na_aba_Produto_o_F3_com_o_foco_no_botao_Informacoes_da_linha_abre_as_informacoes_do_produto_dessa_linha()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor, lista) = await AbrirProdutoAsync(ambiente);
+
+            Assert.True(lista.ItemCount >= 2, "a lista da aba Produto devia ter ao menos 2 produtos");
+            lista.SelectedIndex = 0;
+            var botao = Linha(lista, 1).GetVisualDescendants().OfType<Button>().First(candidato => candidato.Name == "BotaoInformacoesDoProdutoNaLista");
+            Assert.True(botao.Focus());
+            AuxiliarDeInterface.Assentar();
+            Assert.Same(botao, Focado(janela));
+            Tecla(janela, PhysicalKey.F3);
+            await editor.AguardarAsync();
+
+            Assert.Equal(((LinhaDoProdutoDaAba)lista.Items[1]!).Id, Assert.Single(ambiente.Dialogos.InformacoesAbertas).ProdutoId);
+            janela.Close();
+        });
+    }
+
+    /// <summary>Só o F3 muda: Enter no botão "Remover" continua acionando o botão (remove o item) e não abre as informações.</summary>
+    [Fact]
+    public async Task Na_tabela_de_itens_o_Enter_com_o_foco_no_botao_da_linha_continua_acionando_o_botao_e_nao_abre_informacoes()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor, tabela) = await AbrirItensAsync(ambiente, comFoto: false);
+
+            var botao = Linha(tabela, 1).GetVisualDescendants().OfType<Button>().First(candidato => candidato.Name == "BotaoRemoverItem");
+            Assert.True(botao.Focus());
+            AuxiliarDeInterface.Assentar();
+            janela.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            AuxiliarDeInterface.Assentar();
+            await editor.AguardarAsync();
+
+            Assert.Empty(ambiente.Dialogos.InformacoesAbertas);
+            Assert.Single(editor.Itens);
+            janela.Close();
+        });
+    }
+
     [Fact]
     public async Task O_dialogo_do_item_tem_a_foto_e_o_botao_Informacoes_que_abre_as_informacoes_do_mesmo_produto()
     {
