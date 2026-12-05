@@ -433,4 +433,53 @@ public sealed class ItemDoPedidoNaTelaTestes
             janela.Close();
         });
     }
+
+    [Fact]
+    public async Task Na_lista_da_aba_Produto_nome_e_SKU_longos_levam_o_texto_inteiro_na_dica_e_nao_encostam_na_coluna_vizinha_em_todos_os_tamanhos()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor, lista, _) = await AbrirProdutoAsync(ambiente);
+            const string nome = "Café Torrado e Moído Tradicional Extra Forte 500 g Embalagem a Vácuo com Válvula";
+            const string sku = "CAF-TORRADO-MOIDO-EXTRA-FORTE-500G-VACUO-LOTE-2026";
+            editor.ProdutosDaAba = [.. Enumerable.Range(1, 3).Select(numero => new LinhaDoProdutoDaAba(100000 + numero, $"{nome} {numero}", $"{sku}-{numero}", "UN", "1.234,50"))];
+            var problemas = new System.Collections.Generic.List<string>();
+
+            foreach (var (largura, altura, _) in EditorResponsivoTestes.Tamanhos)
+            {
+                janela.Width = largura;
+                janela.Height = altura;
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+
+                foreach (var linha in lista.GetVisualDescendants().OfType<ListBoxItem>().Where(linha => linha.IsEffectivelyVisible))
+                {
+                    var celulas = linha.GetVisualDescendants().OfType<TextBlock>().ToList();
+                    var textoDoNome = celulas.First(texto => texto.Name == "NomeDoProdutoNaLista");
+                    var textoDoSku = celulas.First(texto => texto.Name == "SkuDoProdutoNaLista");
+                    var unidade = celulas.First(texto => texto.Text == "UN");
+                    var rotulo = $"{largura}x{altura}";
+                    if (ToolTip.GetTip(textoDoNome) as string != textoDoNome.Text || ToolTip.GetTip(textoDoSku) as string != textoDoSku.Text)
+                    {
+                        problemas.Add($"{rotulo}: o nome ou o SKU da lista não leva o texto inteiro na dica.");
+                    }
+
+                    double Esquerda(Control controle) => controle.TranslatePoint(default, janela)!.Value.X;
+                    if (Esquerda(textoDoNome) + textoDoNome.Bounds.Width + 8 > Esquerda(textoDoSku) + 0.75)
+                    {
+                        problemas.Add($"{rotulo}: o nome encosta na coluna do SKU.");
+                    }
+
+                    if (Esquerda(textoDoSku) + textoDoSku.Bounds.Width + 8 > Esquerda(unidade) + 0.75)
+                    {
+                        problemas.Add($"{rotulo}: o SKU ({Esquerda(textoDoSku) + textoDoSku.Bounds.Width:0.#}) encosta na coluna UN ({Esquerda(unidade):0.#}).");
+                    }
+                }
+            }
+
+            janela.Close();
+            Assert.True(problemas.Count == 0, string.Join(System.Environment.NewLine, problemas.Distinct()));
+        });
+    }
 }

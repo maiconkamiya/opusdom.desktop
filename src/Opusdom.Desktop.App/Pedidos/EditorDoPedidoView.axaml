@@ -452,7 +452,7 @@
                 <StackPanel Classes="entrada-id" Grid.Column="0" Margin="0,0,12,0">
                   <TextBlock Classes="rotulo" Text="ID do produto" />
                   <StackPanel Orientation="Horizontal" Spacing="4">
-                    <TextBox Name="CampoIdDoProduto" Classes="larg-170" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome do produto" KeyDown="AoApertarTeclaNoIdDoProduto" />
+                    <TextBox Name="CampoIdDoProduto" Classes="larg-170" Text="{Binding IdDoProdutoTexto}" PlaceholderText="ID ou nome" KeyDown="AoApertarTeclaNoIdDoProduto" />
                     <Button Name="BotaoPesquisarProduto" Command="{Binding PesquisarProdutoCommand}" IsTabStop="False" ToolTip.Tip="Pesquisar produto (F2)"
                             AutomationProperties.Name="Pesquisar produto">
                       <Path Classes="icone" Data="{StaticResource Icone.Busca}" />
@@ -461,15 +461,15 @@
                 </StackPanel>
                 <StackPanel Classes="entrada-quantidade" Grid.Column="1" Margin="0,0,12,0">
                   <TextBlock Classes="rotulo" Text="Quantidade" />
-                  <TextBox Name="CampoQuantidadeDaEntrada" Classes="larg-100" HorizontalContentAlignment="Right" Text="{Binding QuantidadeDaEntradaTexto}" PlaceholderText="1" KeyDown="AoApertarTeclaNaQuantidadeDaEntrada" />
+                  <TextBox Name="CampoQuantidadeDaEntrada" Classes="larg-100" HorizontalAlignment="Left" HorizontalContentAlignment="Right" Text="{Binding QuantidadeDaEntradaTexto}" PlaceholderText="1" KeyDown="AoApertarTeclaNaQuantidadeDaEntrada" />
                 </StackPanel>
                 <StackPanel Classes="entrada-preco" Margin="0,0,12,0">
                   <TextBlock Classes="rotulo" Text="Valor unitário (R$)" />
-                  <TextBox Name="CampoPrecoDaEntrada" Classes="larg-130" HorizontalContentAlignment="Right" Text="{Binding PrecoDaEntradaTexto}" PlaceholderText="Preço da tabela" KeyDown="AoApertarTeclaNoPrecoDaEntrada" />
+                  <TextBox Name="CampoPrecoDaEntrada" Classes="larg-130" HorizontalAlignment="Left" HorizontalContentAlignment="Right" Text="{Binding PrecoDaEntradaTexto}" PlaceholderText="Preço" KeyDown="AoApertarTeclaNoPrecoDaEntrada" />
                 </StackPanel>
                 <StackPanel Classes="entrada-desconto" Margin="0,0,12,0">
                   <TextBlock Classes="rotulo" Text="Desconto (R$)" />
-                  <TextBox Name="CampoDescontoDaEntrada" Classes="larg-110" HorizontalContentAlignment="Right" Text="{Binding DescontoDaEntradaTexto}" PlaceholderText="0,00" KeyDown="AoApertarTeclaNoDescontoDaEntrada" />
+                  <TextBox Name="CampoDescontoDaEntrada" Classes="larg-110" HorizontalAlignment="Left" HorizontalContentAlignment="Right" Text="{Binding DescontoDaEntradaTexto}" PlaceholderText="0,00" KeyDown="AoApertarTeclaNoDescontoDaEntrada" />
                 </StackPanel>
                 <Button Name="BotaoAdicionarItem" Classes="principal entrada-adicionar" HorizontalAlignment="Left" VerticalAlignment="Bottom" Command="{Binding AdicionarItemDaEntradaCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -588,8 +588,8 @@
                 <DataTemplate x:DataType="pd:LinhaDoProdutoDaAba">
                   <Grid ColumnDefinitions="56,3*,2*,44,100">
                     <TextBlock Grid.Column="0" Classes="secundario" Text="{Binding Id}" />
-                    <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-                    <TextBlock Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Name="NomeDoProdutoNaLista" Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Nome}" />
+                    <TextBlock Name="SkuDoProdutoNaLista" Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Sku}" />
                     <TextBlock Grid.Column="3" Classes="secundario" Text="{Binding Unidade}" />
                     <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding PrecoTexto}" />
                   </Grid>
