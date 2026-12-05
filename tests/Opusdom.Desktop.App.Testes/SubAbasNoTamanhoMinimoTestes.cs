@@ -52,7 +52,7 @@ public sealed class SubAbasNoTamanhoMinimoTestes
 
                     foreach (var controle in cartao.GetVisualDescendants().OfType<Control>())
                     {
-                        if (!controle.IsEffectivelyVisible || controle.Bounds.Height <= 0 || controle.GetVisualAncestors().OfType<ScrollViewer>().Any())
+                        if (!controle.IsEffectivelyVisible || controle.Bounds.Height <= 0 || controle.GetVisualAncestors().TakeWhile(ancestral => ancestral != cartao).OfType<ScrollViewer>().Any())
                         {
                             continue;
                         }

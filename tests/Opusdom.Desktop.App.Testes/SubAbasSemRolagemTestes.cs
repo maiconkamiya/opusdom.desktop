@@ -31,6 +31,17 @@ public sealed class SubAbasSemRolagemTestes
         "RolagemDosProblemasDoPedido",
         "RolagemDasParcelas",
         "RolagemDasLinhasDaRecusa",
+        // A13: as rolagens de último recurso de cada aba (só aparece barra se o conteúdo não couber, em janela muito pequena).
+        "RolagemDaAbaCliente",
+        "RolagemDaAbaCondicoes",
+        "RolagemDaAbaEntrega",
+        "RolagemDaAbaTransporte",
+        "RolagemDaAbaFiscal",
+        "RolagemDaAbaFreteEDesconto",
+        "RolagemDaAbaProduto",
+        "RolagemDaAbaObservacoes",
+        // A13: a rolagem do corpo do editor, que só rola quando a janela é tão baixa que as abas ficariam menores que o mínimo.
+        "RolagemDoEditor",
     ];
 
     public static TheoryData<int, int> Tamanhos => new() { { 1100, 720 }, { 900, 680 } };
@@ -41,8 +52,11 @@ public sealed class SubAbasSemRolagemTestes
     private static bool DentroDeCaixaOuListaPermitida(Visual visual) =>
         visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" });
 
+    /// <summary>A rolagem de último recurso não esconde nada neste teste: o que mora dentro dela continua medido contra a borda da área das abas (A13).</summary>
+    private static bool EhRolagemDeUltimoRecurso(ScrollViewer rolagem) => rolagem.Name?.StartsWith("RolagemDaAba", StringComparison.Ordinal) == true || rolagem.Name == "RolagemDoEditor";
+
     private static bool DentroDeRolagemPermitida(Visual visual) =>
-        visual.GetVisualAncestors().OfType<ScrollViewer>().Any(EhRolagemPermitida) || DentroDeCaixaOuListaPermitida(visual);
+        visual.GetVisualAncestors().OfType<ScrollViewer>().Any(rolagem => EhRolagemPermitida(rolagem) && !EhRolagemDeUltimoRecurso(rolagem)) || DentroDeCaixaOuListaPermitida(visual);
 
     /// <summary>
     /// Mede o editor aberto e devolve o que está errado: barra de rolagem fora das listagens de dados, rolagem que estoura, e qualquer controle fora das listagens
@@ -283,7 +297,7 @@ public sealed class SubAbasSemRolagemTestes
             var editorView = janela.GetVisualDescendants().OfType<EditorDoPedidoView>().Single();
             var abas = editorView.Achar<TabControl>("AbasDoPedido");
             Assert.DoesNotContain(editorView.GetVisualDescendants().OfType<ScrollViewer>(), rolagem => !EhRolagemPermitida(rolagem));
-            Assert.DoesNotContain(abas.GetVisualAncestors().TakeWhile(ancestral => ancestral != editorView), ancestral => ancestral is ScrollViewer);
+            Assert.DoesNotContain(abas.GetVisualAncestors().TakeWhile(ancestral => ancestral != editorView), ancestral => ancestral is ScrollViewer { Name: not "RolagemDoEditor" });
             janela.Close();
         });
     }

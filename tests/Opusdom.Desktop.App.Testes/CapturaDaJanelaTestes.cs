@@ -471,6 +471,68 @@ public sealed class CapturaDaJanelaTestes
         });
     }
 
+    // ---- A13: editor responsivo (densidade compacta, padrão e ampla) ----
+
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_do_editor_responsivo_em_cada_tamanho()
+    {
+        foreach (var (largura, altura) in new[] { (1440, 900), (1100, 720), (911, 512), (800, 480) })
+        {
+            await SessaoDeInterface.Rodar(async () =>
+            {
+                using var ambiente = new AmbienteDeApp();
+                var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente, altura: altura, largura: largura);
+                PedidosTestes.IrParaSubAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.SubAbaCliente);
+                SalvarCaptura(janela, $"a13-cliente-{largura}x{altura}.png");
+                PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+                SalvarCaptura(janela, $"a13-itens-{largura}x{altura}.png");
+                janela.Close();
+            });
+        }
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_do_pedido_recusado_em_900_por_680()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial, cenario) = await EnvioTestes.AbrirComFilaAsync(ambiente);
+            janela.Width = 900;
+            janela.Height = 680;
+            var editor = await PedidosTestes.AbrirEditorAsync(inicial, cenario.Recusado.Id);
+            AuxiliarDeInterface.Assentar();
+            Assert.True(editor.EstaRecusado);
+            SalvarCaptura(janela, "a13-recusado-900x680.png");
+            janela.Close();
+        });
+    }
+
+    /// <summary>A13.1: a aba Itens do pedido na fila, enviado e recusado nos três tamanhos mais apertados, com três itens. A tabela mostra ao menos uma linha.</summary>
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_da_aba_Itens_na_fila_enviado_e_recusado_nos_tamanhos_apertados()
+    {
+        foreach (var (estado, nome) in new[] { (EditorResponsivoTestes.Estado.NaFila, "na-fila"), (EditorResponsivoTestes.Estado.Enviado, "enviado"), (EditorResponsivoTestes.Estado.Recusado, "recusado") })
+        {
+            foreach (var (largura, altura) in new[] { (1093, 535), (911, 512), (800, 480) })
+            {
+                await SessaoDeInterface.Rodar(async () =>
+                {
+                    using var ambiente = new AmbienteDeApp();
+                    var (janela, _, editor) = await EditorResponsivoTestes.AbrirAsync(ambiente, estado, ajustar: pedido => pedido with { Itens = [.. ItensParaCapturaDeRolagem(3)] });
+                    janela.Width = largura;
+                    janela.Height = altura;
+                    AuxiliarDeInterface.Assentar();
+                    AuxiliarDeInterface.Assentar();
+                    PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+                    AuxiliarDeInterface.Assentar();
+                    SalvarCaptura(janela, $"a13-itens-{nome}-{largura}x{altura}.png");
+                    janela.Close();
+                });
+            }
+        }
+    }
+
     private static ItemDoPedidoLocal[] ItensParaCapturaDeRolagem(int quantidade)
     {
         var modelos = new[]

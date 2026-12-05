@@ -3,6 +3,21 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.15.0] – 2026-12-04
+
+A tela de digitar o pedido de venda ficou **100% responsiva**: ela se adapta à janela e à escala do Windows (100%, 125% e 150%), sem cortar nada e sem barra de rolagem de página.
+
+### Adicionado
+
+- A fonte Open Sans agora vai dentro do aplicativo (licença SIL OFL na tela Sobre), então o texto ocupa o mesmo espaço em qualquer computador.
+- O editor do pedido escolhe sozinho entre três densidades conforme o tamanho da janela: compacta (menos margens e botões da barra só com ícone), padrão e ampla (mais espaço entre os campos).
+
+### Alterado
+
+- A janela pode ser reduzida até 800 x 480 e abre limitada à área útil da tela.
+- Campos e colunas do editor passam a ter largura flexível; a tabela de itens trunca o nome longo em vez de estourar.
+- Em janela muito pequena, a aba que não couber ganha uma barra de rolagem própria como último recurso; fora isso, só as listagens rolam.
+
 ## [0.14.0] – 2026-12-04
 
 No pedido, o **campo "ID do cliente" escolhe sozinho o cliente quando a busca acha um só cadastro**.

@@ -30,6 +30,9 @@
   <ItemGroup>
     <!-- O icone (gerado por tools/gerar-icone.mjs) tambem vai como recurso, para o Icon das janelas. -->
     <AvaloniaResource Include="Recursos\icone.ico" />
+    <!-- A Open Sans (regular, semi-negrito e negrito) vai dentro do assembly, com a licenca SIL OFL 1.1: o instalador nao depende da fonte do Windows. -->
+    <AvaloniaResource Include="Recursos\Fontes\*.ttf" />
+    <AvaloniaResource Include="Recursos\Fontes\OFL.txt" />
   </ItemGroup>
 
   <ItemGroup>

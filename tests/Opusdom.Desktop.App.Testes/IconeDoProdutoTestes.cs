@@ -101,6 +101,7 @@ public sealed class IconeDoProdutoTestes
             sobre.Show();
             Dispatcher.UIThread.RunJobs();
             Assert.NotNull(sobre.Icon);
+            Assert.Equal("Fonte Open Sans, licença SIL OFL 1.1", sobre.Achar<Avalonia.Controls.TextBlock>("LicencaDaFonteDoProduto").Text);
 
             sobre.Close();
             principal.Close();
