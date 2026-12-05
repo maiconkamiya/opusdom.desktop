@@ -32,7 +32,7 @@ A tela de digitar o pedido de venda ficou **100% responsiva**: ela se adapta à 
 
 - A janela pode ser reduzida até 800 x 480 e abre limitada à área útil da tela.
 - Campos e colunas do editor passam a ter largura flexível; a tabela de itens trunca o nome longo em vez de estourar.
-- Em janela muito pequena, a aba que não couber ganha uma barra de rolagem própria como último recurso; fora isso, só as listagens rolam.
+- Em janela muito pequena, o corpo do editor ganha uma barra de rolagem como último recurso; fora isso, só as listagens rolam.
 
 ## [0.14.0] – 2026-12-04
 
