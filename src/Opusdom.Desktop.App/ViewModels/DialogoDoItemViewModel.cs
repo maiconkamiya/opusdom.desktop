@@ -28,8 +28,7 @@ public enum ModoDoDialogoDoItem
 /// <summary>O que o diálogo do item confirmou.</summary>
 /// <param name="Quantidade">A quantidade.</param>
 /// <param name="PrecoUnitario">O valor unitário.</param>
-/// <param name="Descricao">A descrição do item.</param>
-public sealed record ResultadoDoDialogoDoItem(decimal Quantidade, decimal PrecoUnitario, string Descricao);
+public sealed record ResultadoDoDialogoDoItem(decimal Quantidade, decimal PrecoUnitario);
 
 /// <summary>O que o diálogo do item mostra do produto e do item.</summary>
 /// <param name="ProdutoId">O id do produto.</param>
@@ -39,7 +38,6 @@ public sealed record ResultadoDoDialogoDoItem(decimal Quantidade, decimal PrecoU
 /// <param name="Ean">O código de barras, se houver.</param>
 /// <param name="Tabela">O preço de tabela do produto para a empresa e a região do pedido, ou <c>null</c> se não há.</param>
 /// <param name="TabelaConferida"><c>false</c> quando ainda faltam empresa ou região (não há o que conferir).</param>
-/// <param name="Descricao">A descrição do item (nasce com o nome do produto).</param>
 /// <param name="QuantidadeTexto">A quantidade com que o diálogo abre.</param>
 /// <param name="PrecoTexto">O valor unitário com que o diálogo abre (vazio quando o produto não tem preço de tabela).</param>
 /// <param name="DescontoDoItem">O desconto em R$ que o item já traz da linha de entrada (o diálogo não o altera).</param>
@@ -51,13 +49,12 @@ public sealed record DadosDoItemNoDialogo(
     string? Ean,
     PrecoDoItem? Tabela,
     bool TabelaConferida,
-    string Descricao,
     string QuantidadeTexto,
     string PrecoTexto,
     decimal DescontoDoItem);
 
 /// <summary>
-/// O diálogo do item: informações do produto, descrição, quantidade, valor unitário, desconto em % e sub-total (somente leitura). As regras são as do
+/// O diálogo do item: informações do produto, quantidade, valor unitário, desconto em % e sub-total (somente leitura). As regras são as do
 /// opusdom.web (<c>regrasDoItem.ts</c>) e do servidor: o desconto em % é sobre o <b>preço de tabela</b> do produto; digitar o valor unitário recalcula o %
 /// (2 casas) e digitar o % recalcula o valor unitário (4 casas), sem laço (o campo que a pessoa digita nunca é reescrito). O preço mínimo trava o
 /// "Confirmar". Texto que não é número fica em erro e nunca é descartado em silêncio.
@@ -97,7 +94,6 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
         DescontoDoItemTexto = $"Desconto do item: R$ {Formatacao.Moeda(dados.DescontoDoItem)}";
 
         _atualizando = true;
-        DescricaoTexto = dados.Descricao;
         QuantidadeTexto = dados.QuantidadeTexto;
         PrecoTexto = dados.PrecoTexto;
         PercentualTexto = _base is { } tabelaBase && LeitorDeNumero.TentarLer(dados.PrecoTexto, out var preco)
@@ -160,10 +156,6 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
     /// <summary>"Desconto do item: R$ 5,00" (só somente leitura: o diálogo preserva o valor).</summary>
     public string DescontoDoItemTexto { get; }
 
-    /// <summary>A descrição do item.</summary>
-    [ObservableProperty]
-    public partial string DescricaoTexto { get; set; } = string.Empty;
-
     /// <summary>O texto da quantidade.</summary>
     [ObservableProperty]
     public partial string QuantidadeTexto { get; set; } = string.Empty;
@@ -199,10 +191,6 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
     /// <summary>O desconto em % tem erro.</summary>
     [ObservableProperty]
     public partial bool PercentualComErro { get; set; }
-
-    /// <summary>A descrição tem erro.</summary>
-    [ObservableProperty]
-    public partial bool DescricaoComErro { get; set; }
 
     /// <summary>O valor unitário está abaixo do preço mínimo da tabela.</summary>
     [ObservableProperty]
@@ -260,8 +248,6 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
     }
 
     partial void OnQuantidadeTextoChanged(string value) => AoDigitar();
-
-    partial void OnDescricaoTextoChanged(string value) => AoDigitar();
 
     partial void OnPrecoTextoChanged(string value)
     {
@@ -338,7 +324,7 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
             return null;
         }
 
-        return new ResultadoDoDialogoDoItem(quantidade, preco, DescricaoTexto.Trim());
+        return new ResultadoDoDialogoDoItem(quantidade, preco);
     }
 
     /// <summary>Relê os campos: erros, preço mínimo, sub-total e se "Confirmar" vale. Roda a cada digitação, com o texto lido até ali.</summary>
@@ -363,20 +349,12 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
             }
         }
 
-        var descricao = DescricaoTexto.Trim();
-        var erroDaDescricao = descricao.Length == 0
-            ? "A descrição do item não pode ficar vazia."
-            : descricao.Length > ValidadorDoPedido.MaximoDeCaracteresDaDescricaoDoItem
-                ? $"A descrição do item passa de {ValidadorDoPedido.MaximoDeCaracteresDaDescricaoDoItem} caracteres."
-                : null;
-
         SubtotalTexto = "R$ " + Formatacao.Moeda(CalculoDoPedido.TotalDoItem(quantidade, preco, _descontoDoItem));
         QuantidadeComErro = erroDaQuantidade is not null;
         PrecoComErro = erroDoPreco is not null;
         PercentualComErro = erroDoPercentual is not null;
-        DescricaoComErro = erroDaDescricao is not null;
         AbaixoDoMinimo = abaixoDoMinimo;
-        var erros = new[] { erroDaQuantidade, erroDoPreco, erroDoPercentual, erroDoDesconto, erroDaDescricao }.Where(texto => !string.IsNullOrEmpty(texto)).ToList();
+        var erros = new[] { erroDaQuantidade, erroDoPreco, erroDoPercentual, erroDoDesconto }.Where(texto => !string.IsNullOrEmpty(texto)).ToList();
         MensagemDeErro = string.Join(" ", erros);
         PodeConfirmar = Editavel && erros.Count == 0;
     }

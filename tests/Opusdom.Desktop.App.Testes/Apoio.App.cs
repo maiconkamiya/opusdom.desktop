@@ -161,8 +161,7 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
     /// <param name="quantidade">O texto da quantidade; <c>null</c> deixa o que veio.</param>
     /// <param name="preco">O texto do valor unitário; <c>null</c> deixa o que veio.</param>
     /// <param name="percentual">O texto do desconto em %; <c>null</c> deixa o que veio.</param>
-    /// <param name="descricao">O texto da descrição; <c>null</c> deixa o que veio.</param>
-    public void ConfirmarItem(string? quantidade = null, string? preco = null, string? percentual = null, string? descricao = null) =>
+    public void ConfirmarItem(string? quantidade = null, string? preco = null, string? percentual = null) =>
         AoEditarItem = modelo =>
         {
             if (quantidade is not null)
@@ -178,11 +177,6 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
             if (percentual is not null)
             {
                 modelo.PercentualTexto = percentual;
-            }
-
-            if (descricao is not null)
-            {
-                modelo.DescricaoTexto = descricao;
             }
 
             modelo.ConfirmarCommand.Execute(null);

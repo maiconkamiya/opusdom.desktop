@@ -154,7 +154,7 @@ public sealed class ItemDoPedidoNaTelaTestes
         {
             using var ambiente = new AmbienteDeApp();
             var (janela, editor, tabela) = await AbrirItensAsync(ambiente);
-            ambiente.Dialogos.ConfirmarItem(quantidade: "3", percentual: "10", descricao: "Açúcar Cristal 1 kg (fardo)");
+            ambiente.Dialogos.ConfirmarItem(quantidade: "3", percentual: "10");
 
             DuploClique(janela, Linha(tabela, 1));
             await editor.AguardarAsync();
@@ -162,16 +162,16 @@ public sealed class ItemDoPedidoNaTelaTestes
 
             // 10% sobre a tabela de 7,90 é 7,11; três unidades dão 21,33.
             var linha = editor.Itens[1];
-            Assert.Equal(("3", "7,11", "21,33", "Açúcar Cristal 1 kg (fardo)"), (linha.QuantidadeTexto, linha.PrecoTexto, linha.TotalTexto, linha.DescricaoTexto));
+            Assert.Equal(("3", "7,11", "21,33", "Açúcar Cristal 1 kg"), (linha.QuantidadeTexto, linha.PrecoTexto, linha.TotalTexto, linha.DescricaoTexto));
             var textos = tabela.GetVisualDescendants().OfType<TextBlock>().ToList();
             Assert.Equal("21,33", textos.Where(texto => texto.Name == "TextoDoTotalDoItem").Last().Text);
-            Assert.Equal("Açúcar Cristal 1 kg (fardo)", textos.Where(texto => texto.Name == "TextoDaDescricaoDoItem").Last().Text);
+            Assert.Equal("Açúcar Cristal 1 kg", textos.Where(texto => texto.Name == "TextoDaDescricaoDoItem").Last().Text);
             Assert.Equal("R$ 221,33", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
             Assert.Equal("Mínimo R$ 7,00", textos.Where(texto => texto.Name == "TextoDoMinimo").Last().Text);
 
             await editor.SalvarAgoraAsync(forcar: true);
             var gravado = ambiente.Pedidos.Repositorio.Obter(editor.Id)!.Itens[1];
-            Assert.Equal((3m, 7.11m, "Açúcar Cristal 1 kg (fardo)"), (gravado.Quantidade, gravado.PrecoUnitario, gravado.DescricaoEditada));
+            Assert.Equal((3m, 7.11m, (string?)null), (gravado.Quantidade, gravado.PrecoUnitario, gravado.DescricaoEditada));
             Assert.Equal("Açúcar Cristal 1 kg", gravado.Descricao);
 
             // O foco volta à linha que foi editada.

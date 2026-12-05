@@ -165,16 +165,16 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("CampoVolumeDoPedido", NomeDoFoco(janela));
             Assert.Equal("Cabeçalho •", editor.TituloDaAbaCabecalho);
 
-            // Um problema de item abre a aba Itens, e a descrição vazia leva o foco à linha do item (a tabela é somente leitura).
+            // Um problema de item abre a aba Itens, e o texto de quantidade ilegível leva o foco à linha do item (a tabela é somente leitura).
             editor.VolumeTexto = string.Empty;
             editor.InfoAdicionaisTexto = string.Empty;
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            editor.Itens[0].DescricaoTexto = "   ";
+            editor.Itens[0].QuantidadeTexto = "abc";
             await editor.AguardarAsync();
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaObservacoes);
-            var daDescricao = editor.Problemas.First(item => item.Campo == "Itens[0].Descricao");
-            Assert.Equal("Item 1: A descrição do item não pode ficar vazia.", daDescricao.Texto);
-            editor.IrParaProblemaCommand.Execute(daDescricao);
+            var daQuantidade = editor.Problemas.First(item => item.Campo == "Itens[0].Quantidade");
+            Assert.Equal("Item 1: A quantidade não é um número válido.", daQuantidade.Texto);
+            editor.IrParaProblemaCommand.Execute(daQuantidade);
             AuxiliarDeInterface.Assentar();
             Assert.Equal(EditorDoPedidoViewModel.AbaItens, editor.AbaSelecionada);
             Assert.Equal(0, PedidosTestes.LinhaFocada(janela)!.Indice);
@@ -460,7 +460,7 @@ public sealed class PedidoEmAbasTestes
     // ---- descrição do item ----
 
     [Fact]
-    public async Task A_descricao_editada_do_item_vai_ao_corpo_e_a_que_nao_mudou_nao_vai()
+    public async Task A_descricao_do_item_e_a_do_cadastro_e_o_corpo_enviado_nunca_leva_descricao_nos_itens()
     {
         await SessaoDeInterface.Rodar(async () =>
         {
@@ -470,34 +470,47 @@ public sealed class PedidoEmAbasTestes
             var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
 
-            // A descrição nasce com o nome do produto e, sem mudar, não vai ao corpo.
+            // A descrição é o nome do produto e, mesmo depois de mexer no item pelo diálogo, não vai ao corpo.
+            Assert.Equal("Café Torrado 500 g", janela.Achar<TextBlock>("TextoDaDescricaoDoItem").Text);
+            ambiente.Dialogos.ConfirmarItem(quantidade: "5");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             Assert.Equal("Café Torrado 500 g", janela.Achar<TextBlock>("TextoDaDescricaoDoItem").Text);
             await editor.AguardarAsync();
             await editor.FecharPedidoCommand.ExecuteAsync(null);
-            var semMudar = MontadorDoCorpoDoPedido.Montar(ambiente.Pedidos.Repositorio.Obter(pedido.Id)!);
-            Assert.False(semMudar["itens"]![0]!.AsObject().ContainsKey("descricao"));
+            var gravado = ambiente.Pedidos.Repositorio.Obter(pedido.Id)!;
+            Assert.Equal((5m, "Café Torrado 500 g", (string?)null), (gravado.Itens[0].Quantidade, gravado.Itens[0].Descricao, gravado.Itens[0].DescricaoEditada));
+            Assert.False(MontadorDoCorpoDoPedido.Montar(gravado)["itens"]![0]!.AsObject().ContainsKey("descricao"));
 
-            // Editada, vai em itens[].descricao; o nome do produto guardado no item continua o do cadastro.
-            await editor.ReabrirCommand.ExecuteAsync(null);
-            AuxiliarDeInterface.Assentar();
-            ambiente.Dialogos.ConfirmarItem(descricao: "Café Torrado 500 g (lote 7)");
+            janela.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Rascunho_antigo_com_descricao_editada_carrega_com_o_nome_do_cadastro_e_salva_sem_a_descricao_editada()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, inicial) = await PedidosTestes.AbrirEmPedidosAsync(ambiente);
+            var pedido = PedidosTestes.GravarPedidoValido(ambiente, antigo => antigo with
+            {
+                Itens = [new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 2m, 100m, 0m, "Café Torrado 500 g (lote 7)")],
+            });
+            Assert.Equal("Café Torrado 500 g (lote 7)", ambiente.Pedidos.Repositorio.Obter(pedido.Id)!.Itens[0].DescricaoEditada);
+
+            var editor = await PedidosTestes.AbrirEditorAsync(inicial, pedido.Id);
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
+            Assert.Equal("Café Torrado 500 g", editor.Itens[0].DescricaoTexto);
+            Assert.Equal("Café Torrado 500 g", janela.Achar<TextBlock>("TextoDaDescricaoDoItem").Text);
+
+            // Qualquer alteração e o salvamento descartam o texto editado: o item salvo e o corpo vêm do cadastro.
+            ambiente.Dialogos.ConfirmarItem(quantidade: "3");
             await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
-            Assert.Equal("Café Torrado 500 g (lote 7)", janela.Achar<TextBlock>("TextoDaDescricaoDoItem").Text);
             await editor.AguardarAsync();
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             var gravado = ambiente.Pedidos.Repositorio.Obter(pedido.Id)!;
-            Assert.Equal("Café Torrado 500 g", gravado.Itens[0].Descricao);
-            Assert.Equal("Café Torrado 500 g (lote 7)", gravado.Itens[0].DescricaoEditada);
-            Assert.Equal("Café Torrado 500 g (lote 7)", MontadorDoCorpoDoPedido.Montar(gravado)["itens"]![0]!["descricao"]!.GetValue<string>());
-
-            // Voltar ao texto original tira a descrição do corpo.
-            await editor.ReabrirCommand.ExecuteAsync(null);
-            AuxiliarDeInterface.Assentar();
-            ambiente.Dialogos.ConfirmarItem(descricao: "Café Torrado 500 g");
-            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
-            await editor.AguardarAsync();
-            await editor.FecharPedidoCommand.ExecuteAsync(null);
-            Assert.False(MontadorDoCorpoDoPedido.Montar(ambiente.Pedidos.Repositorio.Obter(pedido.Id)!)["itens"]![0]!.AsObject().ContainsKey("descricao"));
+            Assert.Equal((3m, "Café Torrado 500 g", (string?)null), (gravado.Itens[0].Quantidade, gravado.Itens[0].Descricao, gravado.Itens[0].DescricaoEditada));
+            Assert.False(MontadorDoCorpoDoPedido.Montar(gravado)["itens"]![0]!.AsObject().ContainsKey("descricao"));
 
             janela.Close();
         });
@@ -756,10 +769,10 @@ public sealed class PedidoEmAbasTestes
             editor.InfoAdicionaisTexto = "Entregar na doca 2.";
             editor.ObservacaoTexto = "Ligar antes.";
 
-            // Produto: um café pela aba Produto, com a descrição editada na aba Itens.
+            // Produto: um café pela aba Produto, pelo diálogo do item.
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaProduto);
             await editor.AguardarAsync();
-            ambiente.Dialogos.ConfirmarItem(quantidade: "3", descricao: "Café Torrado 500 g (lote 7)");
+            ambiente.Dialogos.ConfirmarItem(quantidade: "3");
             await editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(editor.ProdutosDaAba.Single(produto => produto.Nome.StartsWith("Café", StringComparison.Ordinal)));
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
             await editor.AguardarAsync();
@@ -788,7 +801,7 @@ public sealed class PedidoEmAbasTestes
             var item = corpo["itens"]!.AsArray().Single()!;
             Assert.Equal(1, item["produto_id"]!.GetValue<long>());
             Assert.Equal("3.0000", item["quantidade"]!.GetValue<string>());
-            Assert.Equal("Café Torrado 500 g (lote 7)", item["descricao"]!.GetValue<string>());
+            Assert.False(item.AsObject().ContainsKey("descricao"));
 
             janela.Close();
         });

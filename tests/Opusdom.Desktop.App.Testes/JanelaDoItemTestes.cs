@@ -45,7 +45,7 @@ public sealed class JanelaDoItemTestes
 
         return new DialogoDoItemViewModel(
             modo,
-            new DadosDoItemNoDialogo(1, nome, "UN", sku, ean, precoDeTabela, true, nome.Length > 120 ? nome[..120] : nome, quantidade, preco ?? (precoDeTabela is null ? string.Empty : Formatacao.Moeda(precoDeTabela.Final)), desconto));
+            new DadosDoItemNoDialogo(1, nome, "UN", sku, ean, precoDeTabela, true, quantidade, preco ?? (precoDeTabela is null ? string.Empty : Formatacao.Moeda(precoDeTabela.Final)), desconto));
     }
 
     private static JanelaDoItem Abrir(DialogoDoItemViewModel modelo)
@@ -69,7 +69,7 @@ public sealed class JanelaDoItemTestes
     // ---- foco e teclado ----
 
     [Fact]
-    public async Task A_janela_abre_com_o_foco_na_quantidade_e_o_texto_selecionado_e_a_descricao_aceita_120_caracteres()
+    public async Task A_janela_abre_com_o_foco_na_quantidade_e_o_texto_selecionado_e_nao_tem_campo_de_descricao()
     {
         await SessaoDeInterface.Rodar(() =>
         {
@@ -79,7 +79,9 @@ public sealed class JanelaDoItemTestes
 
             Assert.Same(quantidade, Focado(janela));
             Assert.Equal((0, quantidade.Text!.Length), (Math.Min(quantidade.SelectionStart, quantidade.SelectionEnd), Math.Max(quantidade.SelectionStart, quantidade.SelectionEnd)));
-            Assert.Equal(120, janela.Achar<TextBox>("CampoDescricaoNoDialogo").MaxLength);
+            Assert.False(janela.Existe<TextBox>("CampoDescricaoNoDialogo"));
+            Assert.DoesNotContain(janela.GetVisualDescendants().OfType<TextBox>(), caixa => caixa.Name is not null && caixa.Name.Contains("Descricao", StringComparison.Ordinal));
+            Assert.DoesNotContain(janela.GetVisualDescendants().OfType<TextBlock>(), texto => texto.Text == "Descrição do item");
             Assert.Equal("Editar item", janela.Title);
             Assert.True(janela.Achar<Button>("BotaoConfirmarItem").IsEffectivelyVisible);
             Assert.True(janela.Achar<Button>("BotaoCancelarItem").IsEffectivelyVisible);
@@ -90,20 +92,20 @@ public sealed class JanelaDoItemTestes
     }
 
     [Fact]
-    public async Task O_Tab_vai_da_quantidade_ao_valor_ao_percentual_a_descricao_e_aos_botoes_sem_passar_pelo_sub_total()
+    public async Task O_Tab_vai_da_quantidade_ao_valor_ao_percentual_e_aos_botoes_sem_passar_pelo_sub_total()
     {
         await SessaoDeInterface.Rodar(() =>
         {
             var janela = Abrir(Dialogo());
             var ordem = new List<string?> { (Focado(janela) as Control)?.Name };
 
-            for (var passo = 0; passo < 5; passo++)
+            for (var passo = 0; passo < 4; passo++)
             {
                 Tecla(janela, PhysicalKey.Tab);
                 ordem.Add((Focado(janela) as Control)?.Name);
             }
 
-            Assert.Equal(["CampoQuantidadeNoDialogo", "CampoPrecoNoDialogo", "CampoPercentualNoDialogo", "CampoDescricaoNoDialogo", "BotaoCancelarItem", "BotaoConfirmarItem"], ordem);
+            Assert.Equal(["CampoQuantidadeNoDialogo", "CampoPrecoNoDialogo", "CampoPercentualNoDialogo", "BotaoCancelarItem", "BotaoConfirmarItem"], ordem);
             Assert.False(janela.Achar<TextBlock>("SubtotalDoItemNoDialogo").Focusable);
 
             janela.Close();
@@ -200,7 +202,7 @@ public sealed class JanelaDoItemTestes
             var modelo = Dialogo(ModoDoDialogoDoItem.Ver, desconto: 5m);
             var janela = Abrir(modelo);
 
-            Assert.All(new[] { "CampoDescricaoNoDialogo", "CampoQuantidadeNoDialogo", "CampoPrecoNoDialogo", "CampoPercentualNoDialogo" }, nome => Assert.True(janela.Achar<TextBox>(nome).IsReadOnly, nome));
+            Assert.All(new[] { "CampoQuantidadeNoDialogo", "CampoPrecoNoDialogo", "CampoPercentualNoDialogo" }, nome => Assert.True(janela.Achar<TextBox>(nome).IsReadOnly, nome));
             Assert.False(janela.Achar<Button>("BotaoConfirmarItem").IsEffectivelyVisible);
             Assert.False(janela.Achar<Button>("BotaoCancelarItem").IsEffectivelyVisible);
             Assert.True(janela.Achar<Button>("BotaoFecharItem").IsEffectivelyVisible);
@@ -237,12 +239,11 @@ public sealed class JanelaDoItemTestes
 
     private static DialogoDoItemViewModel TodosOsErros()
     {
-        // Quantidade com 5 casas, valor abaixo do mínimo, percentual ilegível, desconto do item acima do valor e descrição vazia, todos juntos.
+        // Quantidade com 5 casas, valor abaixo do mínimo, percentual ilegível, e desconto do item acima do valor, todos juntos.
         var modelo = Dialogo(desconto: 150m, quantidade: "1");
         modelo.QuantidadeTexto = "1,23456";
         modelo.PrecoTexto = "5";
         modelo.PercentualTexto = "12x";
-        modelo.DescricaoTexto = string.Empty;
 
         return modelo;
     }

@@ -7,7 +7,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
 
   <!--
-    O dialogo do item (A14.1): o produto, a descricao, quantidade, valor unitario, desconto em % e o sub-total (somente leitura). Cabe em 800 x 480 sem rolagem:
+    O dialogo do item (A14.1): o produto (a descricao e a do cadastro, nao se edita), quantidade, valor unitario, desconto em % e o sub-total (somente leitura). Cabe em 800 x 480 sem rolagem:
     largura fixa de 520 e altura pelo conteudo. Enter confirma (se valido) e Esc cancela; a quantidade abre com o foco e o texto selecionado.
   -->
   <StackPanel Margin="20,16" Spacing="10">
@@ -25,12 +25,6 @@
                    IsVisible="{Binding CodigosTexto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       </StackPanel>
     </Border>
-
-    <StackPanel>
-      <TextBlock Classes="rotulo" Text="Descrição do item" />
-      <TextBox Name="CampoDescricaoNoDialogo" KeyboardNavigation.TabIndex="3" MaxLength="120" Text="{Binding DescricaoTexto}" IsReadOnly="{Binding SomenteLeitura}"
-               Classes.invalido="{Binding DescricaoComErro}" />
-    </StackPanel>
 
     <Grid ColumnDefinitions="*,*,*">
       <StackPanel Grid.Column="0" Margin="0,0,12,0">
@@ -63,9 +57,9 @@
     </Grid>
 
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-      <Button Name="BotaoCancelarItem" KeyboardNavigation.TabIndex="4" Content="Cancelar" Command="{Binding CancelarCommand}" IsVisible="{Binding Editavel}" />
-      <Button Name="BotaoConfirmarItem" KeyboardNavigation.TabIndex="5" Classes="principal" Content="Confirmar" Command="{Binding ConfirmarCommand}" IsVisible="{Binding Editavel}" />
-      <Button Name="BotaoFecharItem" KeyboardNavigation.TabIndex="6" Classes="principal" Content="Fechar" Command="{Binding CancelarCommand}" IsVisible="{Binding SomenteLeitura}" />
+      <Button Name="BotaoCancelarItem" KeyboardNavigation.TabIndex="3" Content="Cancelar" Command="{Binding CancelarCommand}" IsVisible="{Binding Editavel}" />
+      <Button Name="BotaoConfirmarItem" KeyboardNavigation.TabIndex="4" Classes="principal" Content="Confirmar" Command="{Binding ConfirmarCommand}" IsVisible="{Binding Editavel}" />
+      <Button Name="BotaoFecharItem" KeyboardNavigation.TabIndex="5" Classes="principal" Content="Fechar" Command="{Binding CancelarCommand}" IsVisible="{Binding SomenteLeitura}" />
     </StackPanel>
 
   </StackPanel>
