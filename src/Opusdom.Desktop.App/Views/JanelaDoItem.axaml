@@ -1,29 +1,38 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+        xmlns:vw="using:Opusdom.Desktop.App.Views"
         x:Class="Opusdom.Desktop.App.Views.JanelaDoItem"
         x:DataType="vm:DialogoDoItemViewModel"
-        Title="{Binding Titulo}" Width="520" SizeToContent="Height" CanResize="False"
+        Title="{Binding Titulo}" Width="640" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
 
   <!--
     O dialogo do item (A14.1): o produto (a descricao e a do cadastro, nao se edita), quantidade, valor unitario, desconto em % e o sub-total (somente leitura). Cabe em 800 x 480 sem rolagem:
-    largura fixa de 520 e altura pelo conteudo. Enter confirma (se valido) e Esc cancela; a quantidade abre com o foco e o texto selecionado.
+    largura fixa de 640 (520 antes da foto da A17) e altura pelo conteudo. Enter confirma (se valido) e Esc cancela; a quantidade abre com o foco e o texto selecionado.
   -->
   <StackPanel Margin="20,16" Spacing="10">
 
     <!-- O produto: nome, ID e unidade, preco de tabela, minimo, SKU e codigo de barras. -->
     <Border Classes="cartao" Padding="12,8">
-      <StackPanel Spacing="2">
-        <TextBlock Name="NomeDoProdutoNoDialogo" Classes="subtitulo" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding Nome}" ToolTip.Tip="{Binding Nome}" />
-        <WrapPanel Orientation="Horizontal">
-          <TextBlock Name="IdEUnidadeNoDialogo" Classes="secundario" FontSize="12" Margin="0,0,16,0" Text="{Binding IdEUnidadeTexto}" />
-          <TextBlock Name="TabelaNoDialogo" Classes="secundario" FontSize="12" Margin="0,0,16,0" Text="{Binding TabelaTexto}" />
-          <TextBlock Name="MinimoNoDialogo" Classes="secundario" FontSize="12" Text="{Binding MinimoTexto}" />
-        </WrapPanel>
-        <TextBlock Name="CodigosNoDialogo" Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding CodigosTexto}"
-                   IsVisible="{Binding CodigosTexto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <!-- A foto de 64 px (A17): o vendedor confere o produto com o cliente sem sair do item. -->
+        <vw:FotoDoProdutoView Name="FotoDoItemNoDialogo" Grid.Column="0" Classes="foto-dialogo" DataContext="{Binding Foto}" Margin="0,0,12,0" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Name="NomeDoProdutoNoDialogo" Classes="subtitulo" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding Nome}" ToolTip.Tip="{Binding Nome}" />
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Name="IdEUnidadeNoDialogo" Classes="secundario" FontSize="12" Margin="0,0,16,0" Text="{Binding IdEUnidadeTexto}" />
+            <TextBlock Name="TabelaNoDialogo" Classes="secundario" FontSize="12" Margin="0,0,16,0" Text="{Binding TabelaTexto}" />
+            <TextBlock Name="MinimoNoDialogo" Classes="secundario" FontSize="12" Text="{Binding MinimoTexto}" />
+          </WrapPanel>
+          <TextBlock Name="CodigosNoDialogo" Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding CodigosTexto}"
+                     IsVisible="{Binding CodigosTexto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Button Name="BotaoInformacoesDoItemNoDialogo" Grid.Column="2" Classes="link" Padding="4,2" VerticalAlignment="Top" KeyboardNavigation.TabIndex="6" Command="{Binding MostrarInformacoesCommand}"
+                IsVisible="{Binding TemInformacoes}" ToolTip.Tip="Informações do produto (F3)" AutomationProperties.Name="Informações do produto">
+          <Path Classes="icone" Data="{StaticResource Icone.Informacoes}" />
+        </Button>
+      </Grid>
     </Border>
 
     <Grid ColumnDefinitions="*,*,*">

@@ -115,7 +115,10 @@ public sealed record ClienteLocal(
 /// <param name="Ean">O código de barras.</param>
 /// <param name="UnidadeDeMedida">A unidade de medida (UN, KG...).</param>
 /// <param name="Ativo">Se o produto está ativo.</param>
-public sealed record ProdutoLocal(long Id, string? Sku, string Nome, string? Ean, string? UnidadeDeMedida, bool Ativo);
+/// <param name="Descricao">A descrição completa do cadastro, ou <c>null</c> (servidor antigo ou produto sem descrição).</param>
+/// <param name="ImagemUrl">O endereço <c>https</c> da foto, ou <c>null</c> (sem foto ou servidor antigo).</param>
+/// <param name="SecaoNome">O nome da seção do produto, ou <c>null</c>.</param>
+public sealed record ProdutoLocal(long Id, string? Sku, string Nome, string? Ean, string? UnidadeDeMedida, bool Ativo, string? Descricao = null, string? ImagemUrl = null, string? SecaoNome = null);
 
 /// <summary>O preço de um produto para uma empresa e uma região, já com o ajuste da região (fórmula do servidor).</summary>
 /// <param name="Final">O preço de venda ajustado, com 4 casas.</param>

@@ -263,5 +263,15 @@ public static class Migracoes
 
             CREATE INDEX IF NOT EXISTS ix_clientes_pendentes_situacao ON clientes_pendentes (situacao, criado_em);
             """),
+        new(
+            8,
+            "foto e informacoes do produto (A17): descricao, endereco da imagem e secao; a carga completa de produtos volta a rodar uma vez",
+            """
+            ALTER TABLE produtos ADD COLUMN descricao TEXT NULL;
+            ALTER TABLE produtos ADD COLUMN imagem_url TEXT NULL;
+            ALTER TABLE produtos ADD COLUMN secao_nome TEXT NULL;
+
+            UPDATE sincronizacao_entidade SET marca_local = NULL, situacao = 'nunca' WHERE entidade = 'produtos';
+            """),
     ];
 }

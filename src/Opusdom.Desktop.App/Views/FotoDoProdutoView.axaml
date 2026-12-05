@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             x:Class="Opusdom.Desktop.App.Views.FotoDoProdutoView"
+             x:DataType="vm:FotoDoProdutoViewModel" AutomationProperties.Name="{Binding NomeAcessivel}">
+
+  <!--
+    A foto do produto (A17): quadrado com borda fina e cantos pequenos. Sem foto, a inicial do produto em cima do fundo da superficie; com foto, a imagem
+    preenche o quadrado (cortando o que sobra). O tamanho vem da classe do controle (foto-item, foto-lista, foto-dialogo, foto-janela em Estilos.axaml).
+    Sem gradiente e sem sombra.
+  -->
+  <Border Name="QuadroDaFoto" Classes="quadro-da-foto" ClipToBounds="True">
+    <Grid>
+      <TextBlock Name="InicialDaFoto" Classes="inicial-da-foto" HorizontalAlignment="Center" VerticalAlignment="Center" Text="{Binding Inicial}" IsVisible="{Binding SemImagem}" />
+      <Image Name="ImagemDaFoto" Classes="imagem-da-foto" Stretch="UniformToFill" Source="{Binding Imagem}" IsVisible="{Binding TemImagem}" />
+    </Grid>
+  </Border>
+
+</UserControl>

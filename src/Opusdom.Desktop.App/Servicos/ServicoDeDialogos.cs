@@ -116,12 +116,45 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
             return null;
         }
 
-        await new JanelaDoItem(modelo).ShowDialog(dona);
+        var janela = new JanelaDoItem(modelo);
+        _janelasDePesquisa.Push(janela);
+        try
+        {
+            await janela.ShowDialog(dona);
+        }
+        finally
+        {
+            _janelasDePesquisa.Pop();
+        }
 
         return modelo.Resultado;
     }
 
-    /// <summary>A janela que será a dona do próximo diálogo: a pesquisa aberta (o formulário "Cadastrar cliente" abre sobre ela) ou a principal.</summary>
+    /// <inheritdoc />
+    public async Task MostrarInformacoesDoProdutoAsync(InformacoesDoProdutoViewModel modelo)
+    {
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        if (DonaAtual() is not { } dona)
+        {
+            modelo.Dispose();
+
+            return;
+        }
+
+        var janela = new JanelaDeInformacoesDoProduto(modelo);
+        _janelasDePesquisa.Push(janela);
+        try
+        {
+            await janela.ShowDialog(dona);
+        }
+        finally
+        {
+            _janelasDePesquisa.Pop();
+        }
+    }
+
+    /// <summary>A janela que será a dona do próximo diálogo: a pesquisa ou o diálogo do item aberto (o formulário "Cadastrar cliente" e as informações do produto abrem sobre ele) ou a principal.</summary>
     private Window? DonaAtual() => _janelasDePesquisa.Count > 0 ? _janelasDePesquisa.Peek() : _dona();
 
     private async Task PesquisarAsync(PesquisaEmDialogoViewModel modelo)

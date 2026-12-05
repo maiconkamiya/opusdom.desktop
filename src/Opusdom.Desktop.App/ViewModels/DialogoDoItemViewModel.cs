@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -67,16 +68,21 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
     private readonly long _produtoId;
     private readonly string _nome;
     private readonly string? _unidade;
+    private readonly Func<Task>? _mostrarInformacoes;
     private bool _atualizando;
 
     /// <summary>Cria o diálogo.</summary>
     /// <param name="modo">Como o diálogo abre.</param>
     /// <param name="dados">O produto e o item.</param>
-    public DialogoDoItemViewModel(ModoDoDialogoDoItem modo, DadosDoItemNoDialogo dados)
+    /// <param name="foto">A foto do produto (64 px no cabeçalho); <c>null</c> mostra o quadrado com a inicial.</param>
+    /// <param name="mostrarInformacoes">Abre a janela "Informações do produto"; <c>null</c> esconde o botão "Informações".</param>
+    public DialogoDoItemViewModel(ModoDoDialogoDoItem modo, DadosDoItemNoDialogo dados, FotoDoProdutoViewModel? foto = null, Func<Task>? mostrarInformacoes = null)
     {
         ArgumentNullException.ThrowIfNull(dados);
 
         Modo = modo;
+        Foto = foto ?? new FotoDoProdutoViewModel(dados.ProdutoId, dados.Nome, null, FotoDoProdutoViewModel.LarguraDoDialogo);
+        _mostrarInformacoes = mostrarInformacoes;
         _produtoId = dados.ProdutoId;
         _nome = dados.Nome;
         _unidade = dados.UnidadeDeMedida;
@@ -122,6 +128,17 @@ public sealed partial class DialogoDoItemViewModel : ObservableObject
 
     /// <summary>Os campos e o botão "Confirmar" valem (o oposto de <see cref="SomenteLeitura"/>).</summary>
     public bool Editavel => !SomenteLeitura;
+
+    /// <summary>A foto do produto (64 px no cabeçalho do diálogo).</summary>
+    public FotoDoProdutoViewModel Foto { get; }
+
+    /// <summary>O botão "Informações" existe (o diálogo foi aberto por um editor que sabe abrir a janela de informações).</summary>
+    public bool TemInformacoes => _mostrarInformacoes is not null;
+
+    /// <summary>Abre a janela "Informações do produto" por cima do diálogo.</summary>
+    /// <returns>Conclui quando a janela de informações fecha.</returns>
+    [RelayCommand]
+    public Task MostrarInformacoesAsync() => _mostrarInformacoes?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>O ID do produto.</summary>
     public string IdTexto { get; }

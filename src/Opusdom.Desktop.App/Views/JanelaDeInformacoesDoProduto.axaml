@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+        xmlns:vw="using:Opusdom.Desktop.App.Views"
+        x:Class="Opusdom.Desktop.App.Views.JanelaDeInformacoesDoProduto"
+        x:DataType="vm:InformacoesDoProdutoViewModel"
+        Title="{Binding Titulo}" Width="600" Height="460" MinWidth="480" MinHeight="360"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <!--
+    Informacoes do produto (A17): foto grande, nome, ID, SKU, codigo de barras, unidade, secao, preco de tabela, estoque (so online) e a descricao completa, que rola.
+    O corpo rola quando falta altura (minimo 480 x 360); o botao Fechar fica sempre a vista. Esc fecha. Tab: foto, descricao, Fechar. Nao mostra preco minimo.
+  -->
+  <Grid RowDefinitions="*,Auto" Margin="20,16">
+
+    <ScrollViewer Name="CorpoDasInformacoesDoProduto" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
+      <Grid ColumnDefinitions="Auto,*" Margin="0,0,12,0">
+
+        <vw:FotoDoProdutoView Name="FotoDoProdutoNaJanela" Grid.Column="0" Classes="foto-janela" DataContext="{Binding Foto}" Focusable="True" IsTabStop="True" TabIndex="0" Margin="0,0,16,0" />
+
+        <StackPanel Grid.Column="1" Spacing="10">
+          <TextBlock Name="NomeDoProdutoNaJanela" Classes="subtitulo" TextWrapping="Wrap" Text="{Binding Nome}" />
+
+          <Grid ColumnDefinitions="104,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+            <TextBlock Grid.Row="0" Grid.Column="0" Classes="secundario" Text="ID" />
+            <TextBlock Name="IdDoProdutoNaJanela" Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Text="{Binding IdTexto}" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Classes="secundario" Text="SKU" />
+            <TextBlock Name="SkuDoProdutoNaJanela" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="{Binding SkuTexto}" />
+            <TextBlock Grid.Row="2" Grid.Column="0" Classes="secundario" Text="Cód. barras" />
+            <TextBlock Name="EanDoProdutoNaJanela" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Text="{Binding EanTexto}" />
+            <TextBlock Grid.Row="3" Grid.Column="0" Classes="secundario" Text="Unidade" />
+            <TextBlock Name="UnidadeDoProdutoNaJanela" Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" Text="{Binding UnidadeTexto}" />
+            <TextBlock Grid.Row="4" Grid.Column="0" Classes="secundario" Text="Seção" />
+            <TextBlock Name="SecaoDoProdutoNaJanela" Grid.Row="4" Grid.Column="1" TextWrapping="Wrap" Text="{Binding SecaoTexto}" />
+            <TextBlock Grid.Row="5" Grid.Column="0" Classes="secundario" Text="Preço de tabela" />
+            <TextBlock Name="TabelaDoProdutoNaJanela" Grid.Row="5" Grid.Column="1" TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding TabelaTexto}" />
+            <TextBlock Grid.Row="6" Grid.Column="0" Classes="secundario" Text="Estoque" />
+            <TextBlock Name="EstoqueDoProdutoNaJanela" Grid.Row="6" Grid.Column="1" TextWrapping="Wrap" Text="{Binding EstoqueTexto}" />
+          </Grid>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="rotulo" Text="Descrição" />
+            <TextBox Name="DescricaoDoProdutoNaJanela" TabIndex="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="200"
+                     VerticalContentAlignment="Top" Text="{Binding DescricaoTexto, Mode=OneWay}" AutomationProperties.Name="Descrição do produto" />
+          </StackPanel>
+        </StackPanel>
+
+      </Grid>
+    </ScrollViewer>
+
+    <Button Name="BotaoFecharInformacoes" Grid.Row="1" TabIndex="2" Classes="principal" HorizontalAlignment="Right" Content="Fechar" Command="{Binding FecharCommand}" />
+
+  </Grid>
+
+</Window>

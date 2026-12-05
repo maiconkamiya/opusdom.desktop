@@ -1150,4 +1150,90 @@ public sealed class CapturaDaJanelaTestes
         ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromDays(1));
         PedidosTestes.GravarPedidoValido(ambiente, pedido => pedido with { ClienteId = 2, ClienteEnderecoId = 103, RegiaoId = 1, TipoCobrancaId = 1, PlanoPagamentoId = 1, Itens = [new ItemDoPedidoLocal(4, "Feijão Carioca 1 kg", "UN", 30m, 9.5m, 0m)] });
     }
+
+    /// <summary>O CDN fictício das capturas da A17: cada produto devolve uma foto de uma cor da paleta (sem gradiente), o açúcar fica sem foto cadastrada.</summary>
+    private static void PrepararAsFotosDaA17(AmbienteDeApp ambiente)
+    {
+        var cafe = FotoEInformacoesDoProdutoTestes.Png(Color.Parse("#142D4E"), 240);
+        var arroz = FotoEInformacoesDoProdutoTestes.Png(Color.Parse("#536174"), 240);
+        ambiente.RespostaDasImagens = (requisicao, _) => Task.FromResult(FotoEInformacoesDoProdutoTestes.RespostaDeImagem(requisicao.RequestUri!.AbsolutePath.Contains("arroz", StringComparison.Ordinal) ? arroz : cafe));
+        FotoEInformacoesDoProdutoTestes.CadastrarFotoEDescricao(ambiente, 1, "https://cdn.demonstracao.test/fotos/cafe-500.png", "Café torrado e moído na hora.\nEmbalagem a vácuo de 500 g.\nConservar em local seco e arejado.", "Mercearia");
+        FotoEInformacoesDoProdutoTestes.CadastrarFotoEDescricao(ambiente, 3, "https://cdn.demonstracao.test/fotos/arroz-5kg.png", "Arroz agulhinha tipo 1, grãos selecionados.", "Grãos");
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tabela_de_itens_com_foto()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(
+                ambiente,
+                itens:
+                [
+                    new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                    new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+                    new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 8m, 29.9m, 0m),
+                ]);
+            PrepararAsFotosDaA17(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            foreach (var linha in editor.Itens)
+            {
+                await linha.Foto.CarregarAsync();
+            }
+
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a17-itens-com-foto.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_lista_da_aba_Produto_com_foto()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PrepararAsFotosDaA17(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaProduto);
+            await editor.AguardarAsync();
+            await editor.AguardarBuscaDaAbaProdutoAsync();
+            foreach (var produto in editor.ProdutosDaAba)
+            {
+                await produto.Foto.CarregarAsync();
+            }
+
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a17-produto-lista.png");
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_janela_de_informacoes_do_produto()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Estoque.Quantidade = 148m;
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PrepararAsFotosDaA17(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            ambiente.Dialogos.AoMostrarInformacoes = async modelo =>
+            {
+                var informacoes = new JanelaDeInformacoesDoProduto(modelo);
+                informacoes.Show();
+                await modelo.CarregarEstoqueAsync();
+                await modelo.Foto.CarregarAsync();
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                SalvarCapturaComDialogo(janela, informacoes, "a17-informacoes-do-produto.png");
+                informacoes.Close();
+            };
+            await editor.MostrarInformacoesDoItemCommand.ExecuteAsync(editor.Itens[0]);
+            await editor.AguardarAsync();
+            janela.Close();
+        });
+    }
 }

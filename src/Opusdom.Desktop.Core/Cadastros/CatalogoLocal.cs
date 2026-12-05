@@ -239,7 +239,7 @@ public sealed class CatalogoLocal
         using var comando = conexao.CreateCommand();
         comando.CommandText =
             $"""
-            SELECT p.id, p.sku, p.nome, p.ean, p.unidade_medida, p.ativo
+            SELECT p.id, p.sku, p.nome, p.ean, p.unidade_medida, p.ativo, p.descricao, p.imagem_url, p.secao_nome
             FROM produtos p
             {condicao}
             ORDER BY p.busca, p.id
@@ -277,7 +277,7 @@ public sealed class CatalogoLocal
     {
         using var conexao = _banco.CriarConexao();
         using var comando = conexao.CreateCommand();
-        comando.CommandText = "SELECT id, sku, nome, ean, unidade_medida, ativo FROM produtos WHERE id = $id;";
+        comando.CommandText = "SELECT id, sku, nome, ean, unidade_medida, ativo, descricao, imagem_url, secao_nome FROM produtos WHERE id = $id;";
         comando.Parameters.AddWithValue("$id", id);
         using var leitor = comando.ExecuteReader();
 
@@ -395,7 +395,16 @@ public sealed class CatalogoLocal
     }
 
     private static ProdutoLocal LerProduto(SqliteDataReader leitor) =>
-        new(leitor.GetInt64(0), TextoOuNulo(leitor, 1), leitor.GetString(2), TextoOuNulo(leitor, 3), TextoOuNulo(leitor, 4), leitor.GetInt64(5) != 0);
+        new(
+            leitor.GetInt64(0),
+            TextoOuNulo(leitor, 1),
+            leitor.GetString(2),
+            TextoOuNulo(leitor, 3),
+            TextoOuNulo(leitor, 4),
+            leitor.GetInt64(5) != 0,
+            TextoOuNulo(leitor, 6),
+            TextoOuNulo(leitor, 7),
+            TextoOuNulo(leitor, 8));
 
     private static string? TextoOuNulo(SqliteDataReader leitor, int coluna) => leitor.IsDBNull(coluna) ? null : leitor.GetString(coluna);
 

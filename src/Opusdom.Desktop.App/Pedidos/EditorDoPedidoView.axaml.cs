@@ -157,6 +157,15 @@ public partial class EditorDoPedidoView : UserControl
         }
     }
 
+    /// <summary>Botão "Informações" de uma linha da lista da aba Produto: abre a janela de informações desse produto.</summary>
+    private void AoClicarEmInformacoesDoProdutoDaAba(object? remetente, RoutedEventArgs argumentos)
+    {
+        if (DataContext is EditorDoPedidoViewModel editor && remetente is Button { DataContext: LinhaDoProdutoDaAba produto })
+        {
+            _ = editor.MostrarInformacoesDoProdutoDaAbaCommand.ExecuteAsync(produto);
+        }
+    }
+
     private static bool EstaEmUmBotao(object? origem) => origem is Visual visual && (visual is Button || visual.GetVisualAncestors().OfType<Button>().Any());
 
     /// <summary>
@@ -180,6 +189,16 @@ public partial class EditorDoPedidoView : UserControl
         {
             argumentos.Handled = true;
             _ = editor.EditarItemCommand.ExecuteAsync(linha);
+        }
+        else if (argumentos.Key == Key.F3 && argumentos.KeyModifiers == KeyModifiers.None && lista is { Name: "ListaDeProdutosDaAba", SelectedItem: LinhaDoProdutoDaAba doProduto })
+        {
+            argumentos.Handled = true;
+            _ = editor.MostrarInformacoesDoProdutoDaAbaCommand.ExecuteAsync(doProduto);
+        }
+        else if (argumentos.Key == Key.F3 && argumentos.KeyModifiers == KeyModifiers.None && lista is { Name: "TabelaDeItensDoPedido", SelectedItem: LinhaDoItemViewModel doItem })
+        {
+            argumentos.Handled = true;
+            _ = editor.MostrarInformacoesDoItemCommand.ExecuteAsync(doItem);
         }
         else if (argumentos.Key == Key.Up && argumentos.KeyModifiers == KeyModifiers.None && lista is { Name: "ListaDeProdutosDaAba", SelectedIndex: <= 0 })
         {

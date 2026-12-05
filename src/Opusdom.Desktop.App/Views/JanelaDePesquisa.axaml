@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
         xmlns:pd="using:Opusdom.Desktop.App.Pedidos"
+        xmlns:vw="using:Opusdom.Desktop.App.Views"
         x:Class="Opusdom.Desktop.App.Views.JanelaDePesquisa"
         x:DataType="vm:PesquisaEmDialogoViewModel"
         Title="{Binding Titulo}" Width="760" Height="600" MinWidth="560" MinHeight="420"
@@ -33,14 +34,15 @@
               <TextBlock Classes="secundario" Classes.erro="{Binding Recusado}" FontSize="12" FontWeight="SemiBold" Text="{Binding TextoDaSituacao}" IsVisible="{Binding TemSituacao}" />
             </StackPanel>
           </DataTemplate>
-          <!-- Produto: id, nome, SKU, unidade e preco de tabela. -->
+          <!-- Produto: foto, id, nome, SKU, unidade e preco de tabela. -->
           <DataTemplate DataType="pd:LinhaDoProdutoDaAba">
-            <Grid ColumnDefinitions="64,*,140,48,110" Margin="4,4">
-              <TextBlock Grid.Column="0" Classes="secundario" Text="{Binding Id}" />
-              <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-              <TextBlock Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" />
-              <TextBlock Grid.Column="3" Classes="secundario" Text="{Binding Unidade}" />
-              <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding PrecoTexto}" />
+            <Grid ColumnDefinitions="56,64,*,140,48,110" Margin="4,4">
+              <vw:FotoDoProdutoView Name="FotoDoProdutoNaPesquisa" Grid.Column="0" Classes="foto-lista" DataContext="{Binding Foto}" Margin="0,0,8,0" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Classes="secundario" VerticalAlignment="Center" Text="{Binding Id}" />
+              <TextBlock Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+              <TextBlock Grid.Column="3" Classes="secundario" VerticalAlignment="Center" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="4" Classes="secundario" VerticalAlignment="Center" Text="{Binding Unidade}" />
+              <TextBlock Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding PrecoTexto}" />
             </Grid>
           </DataTemplate>
         </ListBox.DataTemplates>

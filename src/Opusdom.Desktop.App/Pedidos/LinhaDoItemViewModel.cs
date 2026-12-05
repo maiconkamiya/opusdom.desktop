@@ -5,6 +5,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
+using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Pedidos;
 
@@ -19,6 +20,7 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
 {
     private readonly Action _aoAlterar;
     private readonly Action<LinhaDoItemViewModel> _aoRemover;
+    private readonly Action<LinhaDoItemViewModel>? _aoMostrarInformacoes;
     private bool _iniciando;
     private string? _leituraDaQuantidade;
     private string? _leituraDoPreco;
@@ -29,7 +31,9 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
     /// <param name="item">O item.</param>
     /// <param name="aoAlterar">Avisado a cada mudança de texto (o editor recalcula e salva).</param>
     /// <param name="aoRemover">Avisado quando o usuário remove a linha.</param>
-    public LinhaDoItemViewModel(ItemDoPedidoLocal item, Action aoAlterar, Action<LinhaDoItemViewModel> aoRemover)
+    /// <param name="aoMostrarInformacoes">Avisado quando o usuário aciona "Informações" na linha; <c>null</c> deixa o botão sem efeito.</param>
+    /// <param name="servicosDoProduto">O cache das fotos e o cadastro; <c>null</c> deixa só o quadrado com a inicial.</param>
+    public LinhaDoItemViewModel(ItemDoPedidoLocal item, Action aoAlterar, Action<LinhaDoItemViewModel> aoRemover, Action<LinhaDoItemViewModel>? aoMostrarInformacoes = null, ServicosDoProduto? servicosDoProduto = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(aoAlterar);
@@ -37,9 +41,11 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
 
         _aoAlterar = aoAlterar;
         _aoRemover = aoRemover;
+        _aoMostrarInformacoes = aoMostrarInformacoes;
         _iniciando = true;
         ProdutoId = item.ProdutoId;
         Descricao = item.Descricao;
+        Foto = new FotoDoProdutoViewModel(item.ProdutoId, item.Descricao, servicosDoProduto);
         UnidadeDeMedida = item.UnidadeDeMedida;
         QuantidadeTexto = LeitorDeNumero.Quantidade(item.Quantidade);
         PrecoTexto = Formatacao.Moeda(item.PrecoUnitario);
@@ -50,6 +56,9 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
 
     /// <summary>O id do produto no servidor.</summary>
     public long ProdutoId { get; }
+
+    /// <summary>A foto do produto da linha (40 px na tabela; o quadrado com a inicial enquanto não há foto).</summary>
+    public FotoDoProdutoViewModel Foto { get; }
 
     /// <summary>O ID do produto para mostrar na tabela.</summary>
     public string IdDoProdutoTexto => ProdutoId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -213,6 +222,10 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
     /// <summary>Remove a linha do pedido.</summary>
     [RelayCommand]
     public void Remover() => _aoRemover(this);
+
+    /// <summary>Abre a janela "Informações do produto" desta linha (botão "Informações" da tabela de itens).</summary>
+    [RelayCommand]
+    public void MostrarInformacoes() => _aoMostrarInformacoes?.Invoke(this);
 
     partial void OnQuantidadeTextoChanged(string value) => AoDigitar();
 

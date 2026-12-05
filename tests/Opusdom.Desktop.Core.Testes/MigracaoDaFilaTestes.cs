@@ -78,7 +78,7 @@ public sealed partial class MigracaoDaFilaTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(7, atual.VersaoDoEsquema());
+        Assert.Equal(8, atual.VersaoDoEsquema());
         var colunas = Colunas(atual);
         Assert.All(ColunasNovas, coluna => Assert.Contains(coluna, colunas));
         Assert.Equal(3L, Valor(atual, "SELECT COUNT(*) FROM pedidos_locais;"));
@@ -96,7 +96,7 @@ public sealed partial class MigracaoDaFilaTestes
         Assert.Matches(UuidV4(), chaveDois);
         Assert.NotEqual(chaveUm, chaveDois);
         Assert.Equal(1L, Valor(atual, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'ix_pedidos_locais_situacao_fechado';"));
-        Assert.Equal(7L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(8L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
     }
 
@@ -120,9 +120,9 @@ public sealed partial class MigracaoDaFilaTestes
         var segunda = new BancoLocal(pasta.Caminho);
         segunda.Abrir();
 
-        Assert.Equal(7, segunda.VersaoDoEsquema());
+        Assert.Equal(8, segunda.VersaoDoEsquema());
         Assert.Equal(chave, Valor(segunda, $"SELECT chave_idempotencia FROM pedidos_locais WHERE id = '{fechado}';"));
-        Assert.Equal(7L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(8L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
     }
 
     [Fact]

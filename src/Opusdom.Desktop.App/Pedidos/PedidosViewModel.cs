@@ -128,6 +128,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     private readonly AcompanhamentoViewModel? _acompanhamento;
     private readonly Func<string>? _nomeDoVendedor;
     private readonly AcessoAoCadastroDeCliente? _cadastroDeCliente;
+    private readonly ServicosDoProduto? _servicosDoProduto;
     private readonly SincronizacaoViewModel _sincronizacao;
     private readonly IServicoDeDialogos _dialogos;
     private readonly TimeSpan? _atrasoDoSalvamento;
@@ -143,6 +144,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     /// <param name="atrasoDaBusca">O atraso entre a última tecla e a busca; <c>null</c> usa 250 ms.</param>
     /// <param name="atrasoDoSalvamento">O atraso do salvamento automático do editor; <c>null</c> usa 500 ms.</param>
     /// <param name="acompanhamento">O acompanhamento dos pedidos enviados (status mais recente, mudança não vista e "Atualizar status"); <c>null</c> mostra só o que está gravado.</param>
+    /// <param name="servicosDoProduto">A foto do produto e o estoque online da janela de informações; <c>null</c> deixa só o quadrado com a inicial.</param>
     public PedidosViewModel(
         PedidosLocais modulo,
         EnvioViewModel envio,
@@ -152,7 +154,8 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         TimeSpan? atrasoDoSalvamento = null,
         AcompanhamentoViewModel? acompanhamento = null,
         Func<string>? nomeDoVendedor = null,
-        AcessoAoCadastroDeCliente? cadastroDeCliente = null)
+        AcessoAoCadastroDeCliente? cadastroDeCliente = null,
+        ServicosDoProduto? servicosDoProduto = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(envio);
@@ -164,6 +167,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
         _acompanhamento = acompanhamento;
         _nomeDoVendedor = nomeDoVendedor;
         _cadastroDeCliente = cadastroDeCliente;
+        _servicosDoProduto = servicosDoProduto;
         _sincronizacao = sincronizacao;
         _dialogos = dialogos;
         _atrasoDoSalvamento = atrasoDoSalvamento;
@@ -422,7 +426,7 @@ public sealed partial class PedidosViewModel : ObservableObject, IDisposable
     partial void OnTotalEncontradoChanged(int value) => MostrarMaisCommand.NotifyCanExecuteChanged();
 
     private void AbrirEditor(PedidoLocal pedido) =>
-        Editor = new EditorDoPedidoViewModel(_modulo, pedido, _dialogos, FecharEditor, _atrasoDoSalvamento, AtrasoDaBusca, _acompanhamento, _nomeDoVendedor?.Invoke(), _cadastroDeCliente);
+        Editor = new EditorDoPedidoViewModel(_modulo, pedido, _dialogos, FecharEditor, _atrasoDoSalvamento, AtrasoDaBusca, _acompanhamento, _nomeDoVendedor?.Invoke(), _cadastroDeCliente, _servicosDoProduto);
 
     private void FecharEditor()
     {

@@ -59,8 +59,8 @@ public sealed class MigracaoDosClientesPendentesTestes
         var atual = new BancoLocal(pasta.Caminho);
         atual.Abrir();
 
-        Assert.Equal(7, atual.VersaoDoEsquema());
-        Assert.Equal(7L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(8, atual.VersaoDoEsquema());
+        Assert.Equal(8L, Valor(atual, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(atual));
         Assert.Equal(0L, Valor(atual, "SELECT COUNT(*) FROM clientes_pendentes;"));
         Assert.Equal(0L, Valor(atual, "SELECT COUNT(*) FROM padroes_cliente_novo;"));
@@ -91,8 +91,8 @@ public sealed class MigracaoDosClientesPendentesTestes
         segunda.Abrir();
         Executar(segunda, Migracoes.Todas[6].Sql);
 
-        Assert.Equal(7, segunda.VersaoDoEsquema());
-        Assert.Equal(7L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
+        Assert.Equal(8, segunda.VersaoDoEsquema());
+        Assert.Equal(8L, Valor(segunda, "SELECT COUNT(*) FROM esquema_versao;"));
         Assert.Equal(1L, Valor(segunda, "SELECT COUNT(*) FROM clientes_pendentes;"));
         Assert.Equal(1L, Valor(segunda, "SELECT COUNT(*) FROM padroes_cliente_novo;"));
         Assert.Equal(BancoLocalTestes.TabelasDoApp, BancoLocalTestesAcesso.Tabelas(segunda));

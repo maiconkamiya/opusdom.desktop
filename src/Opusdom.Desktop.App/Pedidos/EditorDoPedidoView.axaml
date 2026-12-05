@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pd="using:Opusdom.Desktop.App.Pedidos"
              xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+             xmlns:vw="using:Opusdom.Desktop.App.Views"
              x:Class="Opusdom.Desktop.App.Pedidos.EditorDoPedidoView"
              x:DataType="pd:EditorDoPedidoViewModel">
 
@@ -492,14 +493,16 @@
                          Text="Nenhum item ainda. Digite o ID do produto acima (ou tecle F2 para pesquisar) e clique em Adicionar." IsVisible="{Binding SemItens}" />
 
               <!-- Cabecalho da tabela (so aparece com itens). -->
-              <Grid Grid.Row="2" ColumnDefinitions="28,60,*,88,104,80,108,32" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
+              <!-- Colunas: #, foto (largura da foto, 40 px; 28 px na compacta, mais 8 de folga), ID, produto (nome e descricao), quantidade, preco, desconto, total, "Informacoes" e remover. -->
+              <Grid Grid.Row="2" ColumnDefinitions="24,Auto,52,*,88,104,80,108,28,28" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
                 <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
-                <TextBlock Grid.Column="1" Classes="rotulo" Text="ID" />
-                <TextBlock Grid.Column="2" Classes="rotulo" Text="Produto e descrição" />
-                <TextBlock Grid.Column="3" Classes="rotulo" HorizontalAlignment="Right" Text="Quantidade" />
-                <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Preço unit. (R$)" />
-                <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Desc. (R$)" />
-                <TextBlock Grid.Column="6" Classes="rotulo" HorizontalAlignment="Right" Text="Total do item" />
+                <Border Grid.Column="1" Classes="espaco-da-foto-item" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="2" Classes="rotulo" Text="ID" />
+                <TextBlock Grid.Column="3" Classes="rotulo" Text="Produto" />
+                <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Quantidade" />
+                <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Preço unit. (R$)" />
+                <TextBlock Grid.Column="6" Classes="rotulo" HorizontalAlignment="Right" Text="Desc. (R$)" />
+                <TextBlock Grid.Column="7" Classes="rotulo" HorizontalAlignment="Right" Text="Total do item" />
               </Grid>
 
               <!--
@@ -513,26 +516,31 @@
                     <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
                       <Border Classes="linha-de-tabela" Padding="0,4">
                         <StackPanel Spacing="4">
-                          <Grid ColumnDefinitions="28,60,*,88,104,80,108,32">
+                          <Grid ColumnDefinitions="24,Auto,52,*,88,104,80,108,28,28">
                             <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Text="{Binding Numero}" />
-                            <TextBlock Name="TextoDoIdDoProdutoDoItem" Grid.Column="1" Classes="secundario" VerticalAlignment="Top" Text="{Binding IdDoProdutoTexto}" />
-                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Top" Margin="0,0,12,0">
+                            <vw:FotoDoProdutoView Name="FotoDoItem" Grid.Column="1" Classes="foto-item" DataContext="{Binding Foto}" Margin="0,0,8,0" />
+                            <TextBlock Name="TextoDoIdDoProdutoDoItem" Grid.Column="2" Classes="secundario" VerticalAlignment="Top" Text="{Binding IdDoProdutoTexto}" />
+                            <StackPanel Grid.Column="3" Spacing="2" VerticalAlignment="Top" Margin="0,0,12,0">
                               <TextBlock Name="TextoDaDescricaoDoItem" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding DescricaoTexto}" ToolTip.Tip="{Binding DescricaoTexto}" />
                               <TextBlock Classes="secundario" FontSize="12" Text="{Binding UnidadeTexto}" />
                             </StackPanel>
-                            <TextBlock Name="TextoDaQuantidadeDoItem" Grid.Column="3" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding QuantidadeComErro}" Text="{Binding QuantidadeTexto}" />
-                            <StackPanel Grid.Column="4" Spacing="2">
+                            <TextBlock Name="TextoDaQuantidadeDoItem" Grid.Column="4" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding QuantidadeComErro}" Text="{Binding QuantidadeTexto}" />
+                            <StackPanel Grid.Column="5" Spacing="2">
                               <TextBlock Name="TextoDoPrecoDoItem" HorizontalAlignment="Right" Classes.com-erro="{Binding PrecoComErro}" Text="{Binding PrecoTexto}" />
                               <TextBlock Name="TextoDoMinimo" Classes="secundario" FontSize="12" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" Text="{Binding MinimoTexto}" />
                             </StackPanel>
-                            <TextBlock Name="TextoDoDescontoDoItem" Grid.Column="5" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding DescontoComErro}" Text="{Binding DescontoNaTabelaTexto}" />
-                            <TextBlock Name="TextoDoTotalDoItem" Grid.Column="6" VerticalAlignment="Top" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
-                            <Button Name="BotaoRemoverItem" Grid.Column="7" Classes="link remover-item" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}"
+                            <TextBlock Name="TextoDoDescontoDoItem" Grid.Column="6" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding DescontoComErro}" Text="{Binding DescontoNaTabelaTexto}" />
+                            <TextBlock Name="TextoDoTotalDoItem" Grid.Column="7" VerticalAlignment="Top" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
+                            <Button Name="BotaoInformacoesDoItem" Grid.Column="8" Classes="link" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding MostrarInformacoesCommand}"
+                                    ToolTip.Tip="Informações do produto (F3)" AutomationProperties.Name="Informações do produto">
+                              <Path Classes="icone" Data="{StaticResource Icone.Informacoes}" />
+                            </Button>
+                            <Button Name="BotaoRemoverItem" Grid.Column="9" Classes="link remover-item" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}"
                                     ToolTip.Tip="Remover item" AutomationProperties.Name="Remover item">
                               <Path Classes="icone" Data="{StaticResource Icone.Excluir}" />
                             </Button>
                           </Grid>
-                          <TextBlock Name="TextoDoErroDoItem" Classes="erro" FontSize="12" Margin="28,0,0,0" Text="{Binding TextoDoErro}" IsVisible="{Binding TemErro}" />
+                          <TextBlock Name="TextoDoErroDoItem" Classes="erro" FontSize="12" Margin="24,0,0,0" Text="{Binding TextoDoErro}" IsVisible="{Binding TemErro}" />
                         </StackPanel>
                       </Border>
                     </DataTemplate>
@@ -575,23 +583,28 @@
               <TextBlock Name="TextoDeApoioDaAbaProduto" Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding TextoDeApoioDaAbaProduto}" />
               <TextBlock Name="MensagemDosItensDaAbaProduto" Classes="erro" Text="{Binding MensagemDosItens}" IsVisible="{Binding TemMensagemDosItens}" />
             </StackPanel>
-            <Grid Grid.Row="2" ColumnDefinitions="56,3*,2*,44,100" Margin="12,8,12,0">
-              <TextBlock Grid.Column="0" Classes="rotulo" Text="ID" />
-              <TextBlock Grid.Column="1" Classes="rotulo" Text="Nome" />
-              <TextBlock Grid.Column="2" Classes="rotulo" Text="SKU" />
-              <TextBlock Grid.Column="3" Classes="rotulo" Text="UN" />
-              <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Preço (R$)" />
+            <Grid Grid.Row="2" ColumnDefinitions="56,56,3*,2*,44,100,32" Margin="12,8,12,0">
+              <TextBlock Grid.Column="1" Classes="rotulo" Text="ID" />
+              <TextBlock Grid.Column="2" Classes="rotulo" Text="Nome" />
+              <TextBlock Grid.Column="3" Classes="rotulo" Text="SKU" />
+              <TextBlock Grid.Column="4" Classes="rotulo" Text="UN" />
+              <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Preço (R$)" />
             </Grid>
             <ListBox Name="ListaDeProdutosDaAba" Grid.Row="3" ItemsSource="{Binding ProdutosDaAba}" SelectedItem="{Binding ProdutoDaAbaSelecionado}"
                      DoubleTapped="AoDarDuploCliqueNoProduto">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="pd:LinhaDoProdutoDaAba">
-                  <Grid ColumnDefinitions="56,3*,2*,44,100">
-                    <TextBlock Grid.Column="0" Classes="secundario" Text="{Binding Id}" />
-                    <TextBlock Name="NomeDoProdutoNaLista" Grid.Column="1" FontWeight="SemiBold" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Nome}" />
-                    <TextBlock Name="SkuDoProdutoNaLista" Grid.Column="2" Classes="secundario" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Sku}" />
-                    <TextBlock Grid.Column="3" Classes="secundario" Text="{Binding Unidade}" />
-                    <TextBlock Grid.Column="4" HorizontalAlignment="Right" Text="{Binding PrecoTexto}" />
+                  <Grid ColumnDefinitions="56,56,3*,2*,44,100,32">
+                    <vw:FotoDoProdutoView Name="FotoDoProdutoNaLista" Grid.Column="0" Classes="foto-lista" DataContext="{Binding Foto}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Classes="secundario" VerticalAlignment="Center" Text="{Binding Id}" />
+                    <TextBlock Name="NomeDoProdutoNaLista" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Nome}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Nome}" />
+                    <TextBlock Name="SkuDoProdutoNaLista" Grid.Column="3" Classes="secundario" VerticalAlignment="Center" Text="{Binding Sku}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" ToolTip.Tip="{Binding Sku}" />
+                    <TextBlock Grid.Column="4" Classes="secundario" VerticalAlignment="Center" Text="{Binding Unidade}" />
+                    <TextBlock Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding PrecoTexto}" />
+                    <Button Name="BotaoInformacoesDoProdutoNaLista" Grid.Column="6" Classes="link" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Center" Click="AoClicarEmInformacoesDoProdutoDaAba"
+                            ToolTip.Tip="Informações do produto (F3)" AutomationProperties.Name="Informações do produto">
+                      <Path Classes="icone" Data="{StaticResource Icone.Informacoes}" />
+                    </Button>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
