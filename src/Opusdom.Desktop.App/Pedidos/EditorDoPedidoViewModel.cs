@@ -2490,7 +2490,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             produto.Ean,
             preco,
             TabelaConferida: true,
-            produto.Nome,
             "1",
             preco is null ? string.Empty : Formatacao.Moeda(preco.Final),
             0m);
@@ -2502,7 +2501,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
         if (resultado is not null && Editavel && PodeIncluirItens(out _, out _))
         {
-            AcrescentarLinha(produto, preco, resultado.Quantidade, resultado.PrecoUnitario, 0m, resultado.Descricao);
+            AcrescentarLinha(produto, preco, resultado.Quantidade, resultado.PrecoUnitario, 0m);
             MostrarAvisoDeAdicionado();
         }
 
@@ -2534,7 +2533,6 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             produto?.Ean,
             conferido ? preco : null,
             conferido,
-            linha.DescricaoTexto,
             linha.QuantidadeTexto,
             linha.PrecoTexto,
             linha.Desconto);
@@ -2546,7 +2544,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
         if (resultado is not null && Editavel)
         {
-            linha.Aplicar(resultado.Quantidade, resultado.PrecoUnitario, resultado.Descricao);
+            linha.Aplicar(resultado.Quantidade, resultado.PrecoUnitario);
         }
 
         SolicitarFoco(CampoDaLinhaDoItem(linha.Indice));
@@ -2597,10 +2595,9 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
     }
 
-    private void AcrescentarLinha(ProdutoLocal produto, PrecoDoItem? preco, decimal quantidade, decimal precoUnitario, decimal desconto, string? descricao = null)
+    private void AcrescentarLinha(ProdutoLocal produto, PrecoDoItem? preco, decimal quantidade, decimal precoUnitario, decimal desconto)
     {
-        var descricaoEditada = descricao is not null && !string.Equals(descricao, produto.Nome, StringComparison.Ordinal) ? descricao : null;
-        var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, quantidade, precoUnitario, desconto, descricaoEditada));
+        var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, quantidade, precoUnitario, desconto));
         Itens.Add(linha);
         Reindexar();
         linha.MostrarReferencia(preco, conferido: true);

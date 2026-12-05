@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.Core.Cadastros;
@@ -20,15 +21,14 @@ public sealed class DialogoDoItemTestes
         ModoDoDialogoDoItem modo = ModoDoDialogoDoItem.Editar,
         string quantidade = "1",
         string? preco = null,
-        decimal descontoDoItem = 0m,
-        string descricao = "Café Torrado 500 g")
+        decimal descontoDoItem = 0m)
     {
         var precoDeTabela = tabela is { } valor ? new PrecoDoItem(valor, minimo, null) : null;
         var unitario = preco ?? (precoDeTabela is null ? string.Empty : Formatacao.Moeda(precoDeTabela.Final));
 
         return new DialogoDoItemViewModel(
             modo,
-            new DadosDoItemNoDialogo(1, "Café Torrado 500 g", "UN", "CAF-500", "7891000100103", precoDeTabela, conferido, descricao, quantidade, unitario, descontoDoItem));
+            new DadosDoItemNoDialogo(1, "Café Torrado 500 g", "UN", "CAF-500", "7891000100103", precoDeTabela, conferido, quantidade, unitario, descontoDoItem));
     }
 
     // ---- desconto em %: unitário -> % ----
@@ -177,7 +177,7 @@ public sealed class DialogoDoItemTestes
 
         com.QuantidadeTexto = "2";
         com.ConfirmarCommand.Execute(null);
-        Assert.Equal(new ResultadoDoDialogoDoItem(2m, 100m, "Café Torrado 500 g"), com.Resultado);
+        Assert.Equal(new ResultadoDoDialogoDoItem(2m, 100m), com.Resultado);
 
         // Se a quantidade cai e o desconto passa do valor do item, o erro da regra do pedido trava o "Confirmar".
         var excedido = Abrir(descontoDoItem: 150m, minimo: null);
@@ -241,23 +241,13 @@ public sealed class DialogoDoItemTestes
     }
 
     [Fact]
-    public void A_descricao_vazia_ou_longa_demais_trava_o_Confirmar()
+    public void O_dialogo_nao_tem_descricao_para_editar_e_o_resultado_so_leva_quantidade_e_valor()
     {
         var dialogo = Abrir();
 
-        dialogo.DescricaoTexto = "   ";
-        Assert.False(dialogo.PodeConfirmar);
-        Assert.True(dialogo.DescricaoComErro);
-        Assert.Equal("A descrição do item não pode ficar vazia.", dialogo.MensagemDeErro);
-
-        dialogo.DescricaoTexto = new string('a', 121);
-        Assert.False(dialogo.PodeConfirmar);
-        Assert.Equal("A descrição do item passa de 120 caracteres.", dialogo.MensagemDeErro);
-
-        dialogo.DescricaoTexto = "  Café (lote 7)  ";
-        Assert.True(dialogo.PodeConfirmar);
-        dialogo.ConfirmarCommand.Execute(null);
-        Assert.Equal("Café (lote 7)", dialogo.Resultado!.Descricao);
+        Assert.Null(typeof(DialogoDoItemViewModel).GetProperty("DescricaoTexto"));
+        Assert.Equal("Café Torrado 500 g", dialogo.Nome);
+        Assert.Equal(["Quantidade", "PrecoUnitario"], typeof(ResultadoDoDialogoDoItem).GetProperties().Where(propriedade => propriedade.Name != "EqualityContract").Select(propriedade => propriedade.Name));
     }
 
     // ---- preço mínimo ----
@@ -314,13 +304,13 @@ public sealed class DialogoDoItemTestes
         Assert.Equal("Incluir item", Abrir(modo: ModoDoDialogoDoItem.Incluir).Titulo);
         Assert.Equal("Item do pedido", Abrir(modo: ModoDoDialogoDoItem.Ver).Titulo);
 
-        var semCodigos = new DialogoDoItemViewModel(ModoDoDialogoDoItem.Editar, new DadosDoItemNoDialogo(7, "Produto sem códigos", null, null, " ", null, true, "Produto sem códigos", "1", "5,00", 0m));
+        var semCodigos = new DialogoDoItemViewModel(ModoDoDialogoDoItem.Editar, new DadosDoItemNoDialogo(7, "Produto sem códigos", null, null, " ", null, true, "1", "5,00", 0m));
         Assert.Equal(string.Empty, semCodigos.CodigosTexto);
         Assert.Equal("ID 7", semCodigos.IdEUnidadeTexto);
     }
 
     [Fact]
-    public void Confirmar_devolve_quantidade_valor_e_descricao_lidos_e_pede_para_fechar()
+    public void Confirmar_devolve_quantidade_e_valor_lidos_e_pede_para_fechar()
     {
         var dialogo = Abrir();
         var fechou = 0;
@@ -330,7 +320,7 @@ public sealed class DialogoDoItemTestes
         dialogo.PercentualTexto = "10";
         dialogo.ConfirmarCommand.Execute(null);
 
-        Assert.Equal(new ResultadoDoDialogoDoItem(1250.5m, 90m, "Café Torrado 500 g"), dialogo.Resultado);
+        Assert.Equal(new ResultadoDoDialogoDoItem(1250.5m, 90m), dialogo.Resultado);
         Assert.Equal(1, fechou);
     }
 
