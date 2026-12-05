@@ -103,6 +103,10 @@ public sealed class PedidosTestes
         AuxiliarDeInterface.Assentar();
     }
 
+    /// <summary>A linha da tabela de itens que tem o foco do teclado (a linha é o item da lista), ou <c>null</c> se o foco está em outro lugar.</summary>
+    internal static LinhaDoItemViewModel? LinhaFocada(JanelaPrincipal janela) =>
+        (TopLevel.GetTopLevel(janela)!.FocusManager!.GetFocusedElement() as ListBoxItem)?.DataContext as LinhaDoItemViewModel;
+
     /// <summary>Abre uma aba do editor (só a aba aberta tem os campos na árvore visual) e espera a tela assentar.</summary>
     internal static void IrParaAba(EditorDoPedidoViewModel editor, int aba)
     {
@@ -231,8 +235,9 @@ public sealed class PedidosTestes
             Assert.Equal("Mínimo R$ 80,00", janela.Achar<TextBlock>("TextoDoMinimo").Text);
             Assert.Equal("1 item", janela.Achar<TextBlock>("QuantidadeDeItensDoPedido").Text);
 
-            // Digitar na tabela e nos totais atualiza tudo na hora.
-            janela.Achar<TextBox>("CampoQuantidade").Text = "3";
+            // Mudar a quantidade no diálogo do item e o frete e o desconto nos campos atualiza tudo na hora.
+            ambiente.Dialogos.ConfirmarItem(quantidade: "3");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             AuxiliarDeInterface.Assentar();
             Assert.Equal("300,00", janela.Achar<TextBlock>("TextoDoTotalDoItem").Text);
             Assert.Equal("R$ 300,00", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
@@ -256,7 +261,8 @@ public sealed class PedidosTestes
             Assert.Equal("Na fila de envio. O pedido sai sozinho quando houver conexão.", janela.Achar<TextBlock>("TextoDoPedidoFechado").Text);
             Assert.True(janela.Achar<Button>("BotaoReabrirPedido").IsEffectivelyVisible);
             Assert.False(janela.Achar<Button>("BotaoFecharPedido").IsEffectivelyVisible);
-            Assert.False(janela.Achar<TextBox>("CampoQuantidade").IsEffectivelyEnabled);
+            Assert.Empty(janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBox>());
+            Assert.False(janela.Achar<Button>("BotaoRemoverItem").IsEffectivelyVisible);
             IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaCliente);
             Assert.False(janela.Achar<ComboBox>("SeletorDeRegiaoDoPedido").IsEffectivelyEnabled);
 
@@ -301,13 +307,15 @@ public sealed class PedidosTestes
             Assert.Empty(editor.Problemas);
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
 
-            janela.Achar<TextBox>("CampoPreco").Text = "79,99";
+            // O diálogo do item não deixa confirmar abaixo do mínimo; o erro da linha existe para o preço que ficou abaixo depois (tabela nova sincronizada).
+            editor.Itens[0].PrecoTexto = "79,99";
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
 
             Assert.Equal("Preço abaixo do mínimo de R$ 80,00.", editor.Itens[0].TextoDoErro);
             Assert.True(janela.Achar<TextBlock>("TextoDoErroDoItem").IsEffectivelyVisible);
             Assert.True(editor.Itens[0].PrecoComErro);
+            Assert.Equal("79,99", janela.Achar<TextBlock>("TextoDoPrecoDoItem").Text);
             Assert.Equal("Item 1: Preço abaixo do mínimo de R$ 80,00.", Assert.Single(editor.Problemas).Texto);
             Assert.True(janela.Achar<Border>("PainelDeProblemasDoPedido").IsEffectivelyVisible);
 
@@ -320,8 +328,9 @@ public sealed class PedidosTestes
             Assert.Equal("O pedido não pode ser fechado ainda. Corrija o ponto da lista.", janela.Achar<TextBlock>("MensagemDoFechamentoDoPedido").Text);
             Assert.Equal(["Itens[0].PrecoUnitario"], focos);
 
-            // Voltar o preço ao mínimo libera o fechamento.
-            janela.Achar<TextBox>("CampoPreco").Text = "80";
+            // Voltar o preço ao mínimo, pelo diálogo do item, libera o fechamento.
+            ambiente.Dialogos.ConfirmarItem(preco: "80");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             await editor.AguardarAsync();
             Assert.Empty(editor.Problemas);
             await editor.FecharPedidoCommand.ExecuteAsync(null);
@@ -341,21 +350,19 @@ public sealed class PedidosTestes
             var pedido = GravarPedidoValido(ambiente);
             var editor = await AbrirEditorAsync(inicial, pedido.Id);
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<TextBox>("CampoPreco").Text = "50";
+            editor.Itens[0].PrecoTexto = "50";
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
 
-            // O painel de problemas fica abaixo das abas: de outra aba, clicar no problema abre a aba do campo e põe o foco nele.
+            // O painel de problemas fica abaixo das abas: de outra aba, clicar no problema abre a aba do item e põe o foco na linha dele (a tabela é somente leitura).
             IrParaAba(editor, EditorDoPedidoViewModel.AbaObservacoes);
-            Assert.Null(janela.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(caixa => caixa.Name == "CampoPreco"));
+            Assert.False(janela.Existe<ListBox>("TabelaDeItensDoPedido"));
             var botao = janela.Achar<ItemsControl>("ListaDeProblemasDoPedido").GetVisualDescendants().OfType<Button>().First();
             botao.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             AuxiliarDeInterface.Assentar();
 
             Assert.Equal(EditorDoPedidoViewModel.AbaItens, editor.AbaSelecionada);
-            var focado = TopLevel.GetTopLevel(janela)!.FocusManager!.GetFocusedElement();
-            var caixa = Assert.IsType<TextBox>(focado);
-            Assert.Equal("CampoPreco", caixa.Name);
+            Assert.Equal(0, LinhaFocada(janela)!.Indice);
 
             janela.Close();
         });
@@ -372,7 +379,7 @@ public sealed class PedidosTestes
             var editor = await AbrirEditorAsync(inicial, pedido.Id);
 
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<TextBox>("CampoQuantidade").Text = "abc";
+            editor.Itens[0].QuantidadeTexto = "abc";
             IrParaSubAba(editor, EditorDoPedidoViewModel.SubAbaFreteEDesconto);
             janela.Achar<TextBox>("CampoFrete").Text = "12x";
             await editor.AguardarAsync();
@@ -392,7 +399,8 @@ public sealed class PedidosTestes
 
             // Corrigir os textos libera o pedido (o fechamento que falhou levou o foco ao primeiro problema, na aba Itens).
             Assert.Equal(EditorDoPedidoViewModel.AbaItens, editor.AbaSelecionada);
-            janela.Achar<TextBox>("CampoQuantidade").Text = "1.250,5";
+            ambiente.Dialogos.ConfirmarItem(quantidade: "1.250,5");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             IrParaAba(editor, EditorDoPedidoViewModel.AbaCabecalho);
             janela.Achar<TextBox>("CampoFrete").Text = string.Empty;
             await editor.AguardarAsync();
@@ -529,7 +537,8 @@ public sealed class PedidosTestes
 
             // Editar de novo e fechar: o UUID é o mesmo e a data de fechamento é a nova.
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<TextBox>("CampoQuantidade").Text = "5";
+            ambiente.Dialogos.ConfirmarItem(quantidade: "5");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             await editor.AguardarAsync();
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             var fechadoDeNovo = ambiente.Pedidos.Repositorio.Obter(pedido.Id)!;
@@ -847,16 +856,19 @@ public sealed class PedidosTestes
             var editor = await AbrirEditorAsync(inicial, pedido.Id);
             IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
             Assert.Equal("R$ 200,00", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
+            Assert.Equal(string.Empty, janela.Achar<TextBlock>("TextoDoDescontoDoItem").Text);
 
-            janela.Achar<TextBox>("CampoDescontoDoItem").Text = "30,50";
+            // O desconto em R$ do item vem da linha de entrada de item (a tabela não o edita): a coluna passa a mostrá-lo e o total do item cai.
+            editor.Itens[0].DescontoTexto = "30,50";
             AuxiliarDeInterface.Assentar();
 
+            Assert.Equal("30,50", janela.Achar<TextBlock>("TextoDoDescontoDoItem").Text);
             Assert.Equal("169,50", janela.Achar<TextBlock>("TextoDoTotalDoItem").Text);
             Assert.Equal("R$ 169,50", janela.Achar<TextBlock>("SubtotalDoPedido").Text);
             Assert.Equal("R$ 169,50", janela.Achar<TextBlock>("TotalEstimadoDoPedido").Text);
 
             // Um desconto maior que o valor do item zera o total dele (nunca fica negativo) e é apontado como problema.
-            janela.Achar<TextBox>("CampoDescontoDoItem").Text = "250";
+            editor.Itens[0].DescontoTexto = "250";
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
             Assert.Equal("0,00", janela.Achar<TextBlock>("TextoDoTotalDoItem").Text);

@@ -78,7 +78,7 @@ public sealed class EditorResponsivoTestes
         rolagem.Name is "RolagemDaTabelaDeItens" or "RolagemDosProblemasDoPedido" or "RolagemDasParcelas" or "RolagemDasLinhasDaRecusa";
 
     private static bool DentroDeListagemOuCaixa(Visual visual) =>
-        visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" } || (ancestral is ScrollViewer rolagem && EhRolagemDeListagem(rolagem)));
+        visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" or "TabelaDeItensDoPedido" } || (ancestral is ScrollViewer rolagem && EhRolagemDeListagem(rolagem)));
 
     private static ScrollViewer? RolagemDeUltimoRecursoDe(Visual visual) =>
         visual.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault(EhRolagemDeUltimoRecurso);

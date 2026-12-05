@@ -25,8 +25,8 @@ public sealed class TextoCortadoNoEditorTestes
     /// <summary>1 px de arredondamento do layout; o título de aba cortado em 2 px (o ")" de "Itens (3)") já conta.</summary>
     private const double Tolerancia = 1.0;
 
-    /// <summary>Os textos que a tela corta de propósito (nome de produto longo na linha de entrada, a mensagem da entrada), sempre com o texto inteiro na dica.</summary>
-    private static readonly string[] CortesDePropósito = ["TextoDoProdutoDaEntrada", "MensagemDaEntradaDeItem"];
+    /// <summary>Os textos que a tela corta de propósito (nome de produto longo na linha de entrada e na lista de itens, a mensagem da entrada), sempre com o texto inteiro na dica.</summary>
+    private static readonly string[] CortesDePropósito = ["TextoDoProdutoDaEntrada", "MensagemDaEntradaDeItem", "TextoDaDescricaoDoItem"];
 
     private static readonly (int Largura, int Altura)[] Tamanhos = [(1100, 720), (1093, 614), (1093, 535), (911, 512), (900, 680), (800, 480)];
 
@@ -82,6 +82,32 @@ public sealed class TextoCortadoNoEditorTestes
         return problemas;
     }
 
+    /// <summary>
+    /// As dicas de preenchimento (placeholder) das caixas de texto vazias e visíveis de <paramref name="raiz"/> que não cabem na largura útil da caixa (largura menos o
+    /// recuo e a borda), medidas com a mesma fonte da caixa. A dica some quando a pessoa digita, mas enquanto está lá não pode sair truncada.
+    /// </summary>
+    internal static List<string> DicasCortadas(Visual raiz, string rotulo)
+    {
+        var problemas = new List<string>();
+        foreach (var caixa in raiz.GetVisualDescendants().OfType<TextBox>())
+        {
+            if (!caixa.IsEffectivelyVisible || caixa.Bounds.Width <= 0 || !string.IsNullOrEmpty(caixa.Text) || string.IsNullOrEmpty(caixa.PlaceholderText))
+            {
+                continue;
+            }
+
+            var util = caixa.Bounds.Width - caixa.Padding.Left - caixa.Padding.Right - caixa.BorderThickness.Left - caixa.BorderThickness.Right;
+            var tipografia = new Typeface(caixa.FontFamily, caixa.FontStyle, caixa.FontWeight);
+            var dica = new TextLayout(caixa.PlaceholderText, tipografia, caixa.FontSize, Brushes.Black);
+            if (dica.Width > util + Tolerancia)
+            {
+                problemas.Add($"{rotulo}: a dica \"{caixa.PlaceholderText}\" da caixa '{caixa.Name ?? "sem nome"}' mede {dica.Width:0.#} px e a caixa só dá {util:0.#}.");
+            }
+        }
+
+        return problemas;
+    }
+
     private static string Resumo(string texto) => texto.Length <= 40 ? texto : texto[..40] + "...";
 
     [Theory]
@@ -111,6 +137,52 @@ public sealed class TextoCortadoNoEditorTestes
                 problemas.UnionWith(Cortados(EditorResponsivoTestes.EditorDa(janela), $"{estado} {largura}x{altura} / Itens"));
                 PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaObservacoes);
                 problemas.UnionWith(Cortados(EditorResponsivoTestes.EditorDa(janela), $"{estado} {largura}x{altura} / Observações"));
+            }
+
+            janela.Close();
+            Assert.True(problemas.Count == 0, string.Join(Environment.NewLine, problemas));
+        });
+    }
+
+    [Theory]
+    [InlineData(1093, 535)]
+    [InlineData(911, 512)]
+    [InlineData(800, 480)]
+    public async Task Nenhuma_dica_de_campo_vazio_do_editor_sai_truncada_na_densidade_compacta(int largura, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor) = await EditorResponsivoTestes.AbrirAsync(ambiente, EditorResponsivoTestes.Estado.Rascunho);
+            var problemas = new HashSet<string>();
+            janela.Width = largura;
+            janela.Height = altura;
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+
+            foreach (var (posicao, nome) in EditorResponsivoTestes.SubAbas)
+            {
+                PedidosTestes.IrParaSubAba(editor, posicao);
+                problemas.UnionWith(DicasCortadas(EditorResponsivoTestes.EditorDa(janela), $"{largura}x{altura} / {nome}"));
+            }
+
+            foreach (var (aba, nome) in new[] { (EditorDoPedidoViewModel.AbaItens, "Itens"), (EditorDoPedidoViewModel.AbaProduto, "Produto"), (EditorDoPedidoViewModel.AbaObservacoes, "Observações") })
+            {
+                PedidosTestes.IrParaAba(editor, aba);
+                problemas.UnionWith(DicasCortadas(EditorResponsivoTestes.EditorDa(janela), $"{largura}x{altura} / {nome}"));
+            }
+
+            // Os campos da linha de entrada ficam alinhados ao próprio rótulo (um campo de largura fixa num painel mais largo ficava centralizado, à direita do rótulo).
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
+            foreach (var campo in new[] { "CampoQuantidadeDaEntrada", "CampoPrecoDaEntrada", "CampoDescontoDaEntrada" })
+            {
+                var caixa = janela.Achar<TextBox>(campo);
+                var rotulo = ((Panel)caixa.Parent!).Children.OfType<TextBlock>().First();
+                var desvio = caixa.TranslatePoint(default, janela)!.Value.X - rotulo.TranslatePoint(default, janela)!.Value.X;
+                if (Math.Abs(desvio) > Tolerancia)
+                {
+                    problemas.Add($"{largura}x{altura} / Itens: '{campo}' começa {desvio:0.#} px à direita do rótulo \"{rotulo.Text}\".");
+                }
             }
 
             janela.Close();

@@ -1,6 +1,9 @@
 using System;
+using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -33,6 +36,7 @@ public partial class EditorDoPedidoView : UserControl
         SizeChanged += (_, argumentos) => AplicarDensidade(argumentos.NewSize.Width, argumentos.NewSize.Height);
         DataContextChanged += (_, _) => Observar(DataContext as EditorDoPedidoViewModel);
         DetachedFromVisualTree += (_, _) => Observar(null);
+        AddHandler(KeyDownEvent, AoApertarTeclaNasListas, RoutingStrategies.Tunnel);
     }
 
     /// <summary>A densidade aplicada agora (a classe <c>compacta</c> ou <c>ampla</c> no controle; nenhuma é a padrão).</summary>
@@ -75,18 +79,10 @@ public partial class EditorDoPedidoView : UserControl
         "Cabecalho.Frete" => "CampoFrete",
         "Cabecalho.Desconto" => "CampoDescontoDoPedido",
         "Itens" or EditorDoPedidoViewModel.CampoDoIdDaEntrada => "CampoIdDoProduto",
+        EditorDoPedidoViewModel.CampoDaBuscaDaAbaProduto => "CampoDeBuscaDaAbaProduto",
         EditorDoPedidoViewModel.CampoDaQuantidadeDaEntrada => "CampoQuantidadeDaEntrada",
         EditorDoPedidoViewModel.CampoDoPrecoDaEntrada => "CampoPrecoDaEntrada",
         EditorDoPedidoViewModel.CampoDoDescontoDaEntrada => "CampoDescontoDaEntrada",
-        _ => null,
-    };
-
-    private static string? NomeDoControleDoItem(string propriedade) => propriedade switch
-    {
-        "Quantidade" or "Produto" => "CampoQuantidade",
-        "Descricao" => "CampoDescricaoDoItem",
-        "PrecoUnitario" => "CampoPreco",
-        "Desconto" => "CampoDescontoDoItem",
         _ => null,
     };
 
@@ -119,6 +115,15 @@ public partial class EditorDoPedidoView : UserControl
 
     private void AoPedirFoco(string campo)
     {
+        // Depois de fechar o diálogo do item o Avalonia devolve o foco ao que o tinha antes dele: o pedido vai de novo, depois que ele assentar.
+        if (campo.StartsWith(EditorDoPedidoViewModel.PrefixoDaLinhaDoItem, StringComparison.Ordinal) || campo == EditorDoPedidoViewModel.CampoDaBuscaDaAbaProduto)
+        {
+            TentarFocar(campo);
+            Dispatcher.UIThread.Post(() => TentarFocar(campo), DispatcherPriority.Background);
+
+            return;
+        }
+
         // A aba e a sub-aba do campo acabaram de ser abertas: o conteúdo delas entra na árvore visual, então o foco vai logo depois (em até duas tentativas).
         if (!TentarFocar(campo))
         {
@@ -134,22 +139,115 @@ public partial class EditorDoPedidoView : UserControl
         }
     }
 
+    /// <summary>Duplo clique numa linha da lista da aba Produto abre o diálogo do item (modo incluir) para o produto escolhido.</summary>
     private void AoDarDuploCliqueNoProduto(object? remetente, TappedEventArgs argumentos)
     {
-        if (DataContext is EditorDoPedidoViewModel editor && editor.ProdutoDaAbaSelecionado is { } produto)
+        if (DataContext is EditorDoPedidoViewModel editor && editor.ProdutoDaAbaSelecionado is { } produto && !EstaEmUmBotao(argumentos.Source))
         {
             _ = editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(produto);
         }
     }
 
-    private void AoApertarTeclaNaListaDeProdutos(object? remetente, KeyEventArgs argumentos)
+    /// <summary>Duplo clique numa linha da tabela de itens abre o diálogo do item (editar, ou só ver quando o pedido não é mais editável).</summary>
+    private void AoDarDuploCliqueNoItem(object? remetente, TappedEventArgs argumentos)
     {
-        if (argumentos.Key == Key.Enter && DataContext is EditorDoPedidoViewModel editor && editor.ProdutoDaAbaSelecionado is { } produto)
+        if (DataContext is EditorDoPedidoViewModel editor && remetente is ListBox { SelectedItem: LinhaDoItemViewModel linha } && !EstaEmUmBotao(argumentos.Source))
+        {
+            _ = editor.EditarItemCommand.ExecuteAsync(linha);
+        }
+    }
+
+    private static bool EstaEmUmBotao(object? origem) => origem is Visual visual && (visual is Button || visual.GetVisualAncestors().OfType<Button>().Any());
+
+    /// <summary>
+    /// Teclas nas duas listas do editor, com o foco numa linha: Enter abre o diálogo do item (editar na tabela de itens, incluir na lista da aba Produto) e a seta
+    /// para cima na primeira linha da lista da aba Produto volta à caixa de busca. Chega antes da lista (túnel), que moveria a seleção.
+    /// </summary>
+    private void AoApertarTeclaNasListas(object? remetente, KeyEventArgs argumentos)
+    {
+        if (DataContext is not EditorDoPedidoViewModel editor || argumentos.Source is not Control origem || origem is not (ListBoxItem or ListBox))
+        {
+            return;
+        }
+
+        var lista = origem as ListBox ?? origem.GetVisualAncestors().OfType<ListBox>().FirstOrDefault();
+        if (argumentos.Key == Key.Enter && lista is { Name: "ListaDeProdutosDaAba", SelectedItem: LinhaDoProdutoDaAba produto })
         {
             argumentos.Handled = true;
             _ = editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(produto);
         }
+        else if (argumentos.Key == Key.Enter && lista is { Name: "TabelaDeItensDoPedido", SelectedItem: LinhaDoItemViewModel linha })
+        {
+            argumentos.Handled = true;
+            _ = editor.EditarItemCommand.ExecuteAsync(linha);
+        }
+        else if (argumentos.Key == Key.Up && argumentos.KeyModifiers == KeyModifiers.None && lista is { Name: "ListaDeProdutosDaAba", SelectedIndex: <= 0 })
+        {
+            argumentos.Handled = true;
+            FocarABuscaDoProduto(selecionarTudo: false);
+        }
     }
+
+    /// <summary>
+    /// Enter ou seta para baixo na caixa de busca da aba Produto leva o foco ao primeiro item da lista (a busca nunca toma o foco sozinha enquanto a pessoa
+    /// digita). Com a lista vazia, não faz nada. Espera a busca em curso, para o item ser o do texto que está na caixa.
+    /// </summary>
+    private void AoApertarTeclaNaBuscaDoProduto(object? remetente, KeyEventArgs argumentos)
+    {
+        if (argumentos.Key is not (Key.Enter or Key.Down) || argumentos.KeyModifiers != KeyModifiers.None || DataContext is not EditorDoPedidoViewModel editor)
+        {
+            return;
+        }
+
+        argumentos.Handled = true;
+        _ = IrParaAListaDeProdutosAsync(editor);
+    }
+
+    private async Task IrParaAListaDeProdutosAsync(EditorDoPedidoViewModel editor)
+    {
+        await editor.AguardarBuscaDaAbaProdutoAsync();
+        if (editor.ProdutosDaAba.Count == 0)
+        {
+            return;
+        }
+
+        editor.ProdutoDaAbaSelecionado ??= editor.ProdutosDaAba[0];
+        Dispatcher.UIThread.Post(FocarAListaDeProdutos, DispatcherPriority.Input);
+    }
+
+    private void FocarAListaDeProdutos()
+    {
+        if (Achar<ListBox>("ListaDeProdutosDaAba") is not { } lista)
+        {
+            return;
+        }
+
+        var linha = lista.SelectedItem is { } marcada ? lista.ContainerFromItem(marcada) : null;
+        if (linha is null || !linha.Focus())
+        {
+            lista.Focus();
+        }
+    }
+
+    private void FocarABuscaDoProduto(bool selecionarTudo)
+    {
+        if (Achar<TextBox>("CampoDeBuscaDaAbaProduto") is { } caixa)
+        {
+            caixa.Focus();
+            if (selecionarTudo)
+            {
+                caixa.SelectAll();
+            }
+            else
+            {
+                caixa.CaretIndex = caixa.Text?.Length ?? 0;
+            }
+        }
+    }
+
+    private T? Achar<T>(string nome)
+        where T : Control =>
+        this.GetVisualDescendants().OfType<T>().FirstOrDefault(controle => controle.Name == nome);
 
     /// <summary>F2 em qualquer campo da linha de entrada de item abre a pesquisa de produto.</summary>
     private void AoApertarTeclaNaEntrada(object? remetente, KeyEventArgs argumentos)
@@ -242,14 +340,9 @@ public partial class EditorDoPedidoView : UserControl
     private bool TentarFocar(string campo)
     {
         Control? alvo = null;
-        if (campo.StartsWith("Itens[", StringComparison.Ordinal))
+        if (IndiceDaLinhaDoCampo(campo) is { } indice)
         {
-            var problema = new Opusdom.Desktop.Core.Pedidos.ProblemaDoPedido(campo, string.Empty);
-            if (problema.IndiceDoItem is { } indice && NomeDoControleDoItem(problema.Propriedade) is { } nome)
-            {
-                alvo = this.GetVisualDescendants().OfType<TextBox>()
-                    .FirstOrDefault(caixa => caixa.Name == nome && caixa.DataContext is LinhaDoItemViewModel { } linha && linha.Indice == indice);
-            }
+            alvo = FocarALinhaDoItem(indice);
         }
         else if (NomeDoControleDoCabecalho(campo) is { } nome)
         {
@@ -263,7 +356,42 @@ public partial class EditorDoPedidoView : UserControl
 
         alvo.BringIntoView();
         alvo.Focus();
+        if (campo == EditorDoPedidoViewModel.CampoDaBuscaDaAbaProduto && alvo is TextBox busca)
+        {
+            busca.SelectAll();
+        }
 
         return true;
+    }
+
+    /// <summary>A linha da tabela de itens que o campo aponta: a do problema do validador (<c>Itens[2].Preco</c>) ou a que fechou o diálogo do item (<c>Itens.Linha[2]</c>).</summary>
+    private static int? IndiceDaLinhaDoCampo(string campo)
+    {
+        if (campo.StartsWith("Itens[", StringComparison.Ordinal))
+        {
+            return new Opusdom.Desktop.Core.Pedidos.ProblemaDoPedido(campo, string.Empty).IndiceDoItem;
+        }
+
+        var prefixo = EditorDoPedidoViewModel.PrefixoDaLinhaDoItem + "[";
+        if (campo.StartsWith(prefixo, StringComparison.Ordinal) && campo.EndsWith(']')
+            && int.TryParse(campo.AsSpan(prefixo.Length, campo.Length - prefixo.Length - 1), NumberStyles.None, CultureInfo.InvariantCulture, out var indice))
+        {
+            return indice;
+        }
+
+        return null;
+    }
+
+    /// <summary>Marca a linha da tabela de itens e devolve o contêiner dela (a linha recebe o foco); <c>null</c> se a tabela ainda não foi desenhada.</summary>
+    private Control? FocarALinhaDoItem(int indice)
+    {
+        if (DataContext is not EditorDoPedidoViewModel editor || Achar<ListBox>("TabelaDeItensDoPedido") is not { } lista || editor.Itens.FirstOrDefault(linha => linha.Indice == indice) is not { } item)
+        {
+            return null;
+        }
+
+        lista.SelectedItem = item;
+
+        return lista.ContainerFromItem(item);
     }
 }

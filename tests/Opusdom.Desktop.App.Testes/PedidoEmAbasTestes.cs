@@ -165,11 +165,11 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("CampoVolumeDoPedido", NomeDoFoco(janela));
             Assert.Equal("Cabeçalho •", editor.TituloDaAbaCabecalho);
 
-            // Um problema de item abre a aba Itens, e a descrição vazia leva o foco ao campo da descrição.
+            // Um problema de item abre a aba Itens, e a descrição vazia leva o foco à linha do item (a tabela é somente leitura).
             editor.VolumeTexto = string.Empty;
             editor.InfoAdicionaisTexto = string.Empty;
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<TextBox>("CampoDescricaoDoItem").Text = "   ";
+            editor.Itens[0].DescricaoTexto = "   ";
             await editor.AguardarAsync();
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaObservacoes);
             var daDescricao = editor.Problemas.First(item => item.Campo == "Itens[0].Descricao");
@@ -177,7 +177,7 @@ public sealed class PedidoEmAbasTestes
             editor.IrParaProblemaCommand.Execute(daDescricao);
             AuxiliarDeInterface.Assentar();
             Assert.Equal(EditorDoPedidoViewModel.AbaItens, editor.AbaSelecionada);
-            Assert.Equal("CampoDescricaoDoItem", NomeDoFoco(janela));
+            Assert.Equal(0, PedidosTestes.LinhaFocada(janela)!.Indice);
 
             janela.Close();
         });
@@ -381,13 +381,16 @@ public sealed class PedidoEmAbasTestes
             await editor.AguardarAsync();
             Assert.Equal(["Açúcar Cristal 1 kg"], editor.ProdutosDaAba.Select(produto => produto.Nome).ToArray());
 
-            // Enter na linha selecionada inclui 1 unidade pelo preço da tabela e mostra "Adicionado".
+            // Enter na linha selecionada abre o diálogo do item; confirmado como veio (1 unidade pelo preço da tabela), o item entra e mostra "Adicionado".
+            ambiente.Dialogos.ConfirmarItem();
             var lista = janela.Achar<ListBox>("ListaDeProdutosDaAba");
             lista.SelectedIndex = 0;
             AuxiliarDeInterface.Assentar();
             lista.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
             await editor.AguardarAsync();
             AuxiliarDeInterface.Assentar();
+            var dialogo = Assert.Single(ambiente.Dialogos.DialogosDeItem);
+            Assert.Equal((ModoDoDialogoDoItem.Incluir, "1", "7,90"), (dialogo.Modo, dialogo.QuantidadeTexto, dialogo.PrecoTexto));
             Assert.Equal(2, editor.Itens.Count);
             var acucar = editor.Itens[1];
             Assert.Equal(("1", "7,90", "7,90"), (acucar.QuantidadeTexto, acucar.PrecoTexto, acucar.TotalTexto));
@@ -427,11 +430,23 @@ public sealed class PedidoEmAbasTestes
             Assert.Equal("Sem preço", acucar.PrecoTexto);
             Assert.Equal("110,00", editor.ProdutosDaAba.Single(produto => produto.Nome.StartsWith("Café", StringComparison.Ordinal)).PrecoTexto);
 
+            // Sem preço de tabela o diálogo abre com o valor unitário vazio e o "Confirmar" travado: o item só entra com um preço válido.
             await editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(acucar);
             AuxiliarDeInterface.Assentar();
             Assert.Empty(editor.Itens);
-            Assert.Equal("Sem preço cadastrado para esta empresa e região.", janela.Achar<TextBlock>("MensagemDosItensDaAbaProduto").Text);
+            var semPreco = Assert.Single(ambiente.Dialogos.DialogosDeItem);
+            Assert.Equal((ModoDoDialogoDoItem.Incluir, "1", string.Empty), (semPreco.Modo, semPreco.QuantidadeTexto, semPreco.PrecoTexto));
+            Assert.False(semPreco.PodeConfirmar);
+            Assert.False(semPreco.PercentualHabilitado);
+            Assert.Equal("Sem preço", semPreco.TabelaTexto);
             Assert.False(editor.MostrarAdicionado);
+
+            // Com um preço digitado o item entra (o validador do pedido ainda aponta "Sem preço cadastrado" até a região mudar).
+            ambiente.Dialogos.ConfirmarItem(preco: "7,00");
+            await editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(acucar);
+            await editor.AguardarAsync();
+            Assert.Equal(7m, Assert.Single(editor.Itens).PrecoUnitario);
+            Assert.Contains(editor.Problemas, problema => problema.Campo == "Itens[0].Produto");
 
             // Trocar a região refaz a lista com os preços da região nova.
             editor.RegiaoSelecionada = editor.Regioes.First(opcao => opcao.Nome == "Capital");
@@ -456,8 +471,7 @@ public sealed class PedidoEmAbasTestes
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
 
             // A descrição nasce com o nome do produto e, sem mudar, não vai ao corpo.
-            Assert.Equal("Café Torrado 500 g", janela.Achar<TextBox>("CampoDescricaoDoItem").Text);
-            Assert.Equal(120, janela.Achar<TextBox>("CampoDescricaoDoItem").MaxLength);
+            Assert.Equal("Café Torrado 500 g", janela.Achar<TextBlock>("TextoDaDescricaoDoItem").Text);
             await editor.AguardarAsync();
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             var semMudar = MontadorDoCorpoDoPedido.Montar(ambiente.Pedidos.Repositorio.Obter(pedido.Id)!);
@@ -466,7 +480,9 @@ public sealed class PedidoEmAbasTestes
             // Editada, vai em itens[].descricao; o nome do produto guardado no item continua o do cadastro.
             await editor.ReabrirCommand.ExecuteAsync(null);
             AuxiliarDeInterface.Assentar();
-            janela.Achar<TextBox>("CampoDescricaoDoItem").Text = "Café Torrado 500 g (lote 7)";
+            ambiente.Dialogos.ConfirmarItem(descricao: "Café Torrado 500 g (lote 7)");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
+            Assert.Equal("Café Torrado 500 g (lote 7)", janela.Achar<TextBlock>("TextoDaDescricaoDoItem").Text);
             await editor.AguardarAsync();
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             var gravado = ambiente.Pedidos.Repositorio.Obter(pedido.Id)!;
@@ -477,7 +493,8 @@ public sealed class PedidoEmAbasTestes
             // Voltar ao texto original tira a descrição do corpo.
             await editor.ReabrirCommand.ExecuteAsync(null);
             AuxiliarDeInterface.Assentar();
-            janela.Achar<TextBox>("CampoDescricaoDoItem").Text = "Café Torrado 500 g";
+            ambiente.Dialogos.ConfirmarItem(descricao: "Café Torrado 500 g");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             await editor.AguardarAsync();
             await editor.FecharPedidoCommand.ExecuteAsync(null);
             Assert.False(MontadorDoCorpoDoPedido.Montar(ambiente.Pedidos.Repositorio.Obter(pedido.Id)!)["itens"]![0]!.AsObject().ContainsKey("descricao"));
@@ -612,10 +629,10 @@ public sealed class PedidoEmAbasTestes
 
                 PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
                 Assert.False(janela.Achar<Button>("BotaoAdicionarItem").IsEffectivelyEnabled);
-                foreach (var nome in new[] { "CampoDescricaoDoItem", "CampoQuantidade", "CampoPreco", "CampoDescontoDoItem" })
-                {
-                    Assert.False(janela.Achar<TextBox>(nome).IsEffectivelyEnabled, nome);
-                }
+
+                // A tabela de itens não tem caixa de texto e, sem edição, nem o botão de remover.
+                Assert.Empty(janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBox>());
+                Assert.False(janela.Achar<Button>("BotaoRemoverItem").IsEffectivelyVisible);
 
                 PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaObservacoes);
                 Assert.False(janela.Achar<TextBox>("CampoObservacao").IsEffectivelyEnabled);
@@ -742,10 +759,9 @@ public sealed class PedidoEmAbasTestes
             // Produto: um café pela aba Produto, com a descrição editada na aba Itens.
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaProduto);
             await editor.AguardarAsync();
+            ambiente.Dialogos.ConfirmarItem(quantidade: "3", descricao: "Café Torrado 500 g (lote 7)");
             await editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(editor.ProdutosDaAba.Single(produto => produto.Nome.StartsWith("Café", StringComparison.Ordinal)));
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<TextBox>("CampoQuantidade").Text = "3";
-            janela.Achar<TextBox>("CampoDescricaoDoItem").Text = "Café Torrado 500 g (lote 7)";
             await editor.AguardarAsync();
             Assert.Empty(editor.Problemas);
 

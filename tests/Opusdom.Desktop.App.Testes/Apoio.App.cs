@@ -140,6 +140,56 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
         return modelo.Escolhido;
     }
 
+    /// <summary>Os diálogos do item (editar, incluir e ver) que a interface abriu, na ordem.</summary>
+    public List<DialogoDoItemViewModel> DialogosDeItem { get; } = [];
+
+    /// <summary>O que o "usuário" faz no diálogo do item: digita nos campos e confirma ou cancela. Sem ação, o diálogo é cancelado.</summary>
+    public Func<DialogoDoItemViewModel, Task>? AoEditarItem { get; set; }
+
+    public async Task<ResultadoDoDialogoDoItem?> EditarItemAsync(DialogoDoItemViewModel modelo)
+    {
+        DialogosDeItem.Add(modelo);
+        if (AoEditarItem is { } acao)
+        {
+            await acao(modelo);
+        }
+
+        return modelo.Resultado;
+    }
+
+    /// <summary>O "usuário" digita nos campos do diálogo do item (só os que vierem) e confirma.</summary>
+    /// <param name="quantidade">O texto da quantidade; <c>null</c> deixa o que veio.</param>
+    /// <param name="preco">O texto do valor unitário; <c>null</c> deixa o que veio.</param>
+    /// <param name="percentual">O texto do desconto em %; <c>null</c> deixa o que veio.</param>
+    /// <param name="descricao">O texto da descrição; <c>null</c> deixa o que veio.</param>
+    public void ConfirmarItem(string? quantidade = null, string? preco = null, string? percentual = null, string? descricao = null) =>
+        AoEditarItem = modelo =>
+        {
+            if (quantidade is not null)
+            {
+                modelo.QuantidadeTexto = quantidade;
+            }
+
+            if (preco is not null)
+            {
+                modelo.PrecoTexto = preco;
+            }
+
+            if (percentual is not null)
+            {
+                modelo.PercentualTexto = percentual;
+            }
+
+            if (descricao is not null)
+            {
+                modelo.DescricaoTexto = descricao;
+            }
+
+            modelo.ConfirmarCommand.Execute(null);
+
+            return Task.CompletedTask;
+        };
+
     /// <summary>O "usuário" digita o texto no diálogo de pessoa, marca a primeira linha e seleciona.</summary>
     /// <param name="texto">O que digitar na caixa de busca.</param>
     public void EscolherPessoaDigitando(string texto) =>

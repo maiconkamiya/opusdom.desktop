@@ -109,6 +109,17 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <summary>O campo do desconto da linha de entrada de item.</summary>
     public const string CampoDoDescontoDaEntrada = "Itens.Entrada.Desconto";
 
+    /// <summary>O campo (no formato do foco) da caixa de busca da aba Produto.</summary>
+    public const string CampoDaBuscaDaAbaProduto = "Produto.Busca";
+
+    /// <summary>O campo (no formato do foco) da linha da tabela de itens com o índice dado (a linha inteira, que abre o diálogo do item com Enter).</summary>
+    /// <param name="indice">A posição da linha, a partir de 0.</param>
+    /// <returns>O campo.</returns>
+    public static string CampoDaLinhaDoItem(int indice) => $"{PrefixoDaLinhaDoItem}[{indice.ToString(CultureInfo.InvariantCulture)}]";
+
+    /// <summary>O começo do campo de uma linha da tabela de itens (<see cref="CampoDaLinhaDoItem"/>).</summary>
+    public const string PrefixoDaLinhaDoItem = "Itens.Linha";
+
     /// <summary>O campo (no formato do foco) do ID do cliente do cabeçalho.</summary>
     public const string CampoDoIdDoCliente = "Cabecalho.IdDoCliente";
 
@@ -218,7 +229,11 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             TimeSpan.Zero);
         _buscaDaAbaProduto = new BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>>(
             entrada => BuscaDeProdutosComPreco.Buscar(modulo, entrada.Texto, entrada.EmpresaId, entrada.RegiaoId, LimiteDasBuscas),
-            (resultado, _) => ProdutosDaAba = resultado,
+            (resultado, _) =>
+            {
+                ProdutosDaAba = resultado;
+                ProdutoDaAbaSelecionado = resultado.Count > 0 ? resultado[0] : null;
+            },
             atrasoDasBuscas,
             () => MensagemDeErro = "Não foi possível ler os cadastros deste computador.");
 
@@ -1370,31 +1385,48 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     }
 
     /// <summary>
-    /// Inclui um produto da aba Produto no pedido (1 unidade, pelo preço da tabela), como o duplo clique e o Enter na lista. Um produto que já está nos
-    /// itens entra em outra linha, como em "Adicionar item".
+    /// Abre o diálogo do item para um produto da aba Produto (modo "incluir": quantidade 1 e valor unitário igual ao preço de tabela), como o duplo clique e o
+    /// Enter na lista. Ninguém inclui um produto sem passar por ele. Confirmado, o item entra no pedido (o mesmo produto de novo entra em outra linha, como em
+    /// "Adicionar item"); cancelado, nada entra.
     /// </summary>
     /// <param name="produto">A linha da lista; <c>null</c> usa a selecionada.</param>
-    /// <returns>Conclui quando o item entrou (ou quando o motivo de não entrar foi mostrado).</returns>
+    /// <returns>Conclui quando o diálogo fechou e o item entrou (ou não).</returns>
     [RelayCommand]
-    public async Task AdicionarProdutoDaAbaAsync(LinhaDoProdutoDaAba? produto = null)
+    public Task AdicionarProdutoDaAbaAsync(LinhaDoProdutoDaAba? produto = null)
     {
         var alvo = produto ?? ProdutoDaAbaSelecionado;
         if (alvo is null || !ProdutoHabilitada)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var tarefa = IncluirProdutoAsync(alvo.Id);
-        _ultimaOperacao = tarefa;
-        if (await tarefa)
-        {
-            MostrarAvisoDeAdicionado();
-        }
+        _ultimaOperacao = IncluirProdutoDaAbaAsync(alvo.Id);
+
+        return _ultimaOperacao;
     }
+
+    /// <summary>
+    /// Abre o diálogo do item de uma linha da tabela (duplo clique ou Enter na linha): "editar" num pedido em rascunho, "ver" nos demais. Confirmado, a
+    /// quantidade, o valor unitário e a descrição passam para a linha pela rota normal de alteração (recalcula, valida e salva).
+    /// </summary>
+    /// <param name="linha">A linha da tabela de itens.</param>
+    /// <returns>Conclui quando o diálogo fechou e a linha foi atualizada (ou não).</returns>
+    [RelayCommand]
+    public Task EditarItemAsync(LinhaDoItemViewModel? linha)
+    {
+        _ultimaOperacao = AbrirDialogoDoItemAsync(linha);
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>Espera a busca da aba Produto em curso (a que o último texto digitado disparou) terminar; os testes e o Enter na caixa de busca usam.</summary>
+    /// <returns>Conclui quando o resultado chegou (ou a busca foi substituída).</returns>
+    public Task AguardarBuscaDaAbaProdutoAsync() => _buscaDaAbaProduto.Ultima;
 
     private static int AbaDoCampoSemTrava(string campo) => campo switch
     {
         "Cabecalho.Observacao" or "Cabecalho.InfoAdicionais" => AbaObservacoes,
+        CampoDaBuscaDaAbaProduto => AbaProduto,
         _ when campo.StartsWith("Itens", StringComparison.Ordinal) => AbaItens,
         _ => AbaCabecalho,
     };
@@ -2432,30 +2464,92 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         Falhou,
     }
 
-    /// <summary>Inclui 1 unidade do produto pelo preço da tabela (a aba Produto).</summary>
-    private async Task<bool> IncluirProdutoAsync(long produtoId)
+    /// <summary>
+    /// Abre o diálogo do item em modo "incluir" para o produto da aba Produto e, confirmado, lança o item no pedido. Produto sem preço de tabela abre com o
+    /// valor unitário vazio: o item só entra com um preço válido.
+    /// </summary>
+    private async Task IncluirProdutoDaAbaAsync(long produtoId)
     {
         if (!PodeIncluirItens(out var empresaId, out var regiaoId))
         {
-            return false;
+            return;
         }
 
         var (produto, preco) = await CarregarProdutoEPrecoAsync(produtoId, empresaId, regiaoId);
         if (produto is null || _encerrado || !Editavel)
         {
-            return false;
+            return;
         }
 
-        if (preco is null)
+        MensagemDosItens = string.Empty;
+        var dados = new DadosDoItemNoDialogo(
+            produto.Id,
+            produto.Nome,
+            produto.UnidadeDeMedida,
+            produto.Sku,
+            produto.Ean,
+            preco,
+            TabelaConferida: true,
+            produto.Nome,
+            "1",
+            preco is null ? string.Empty : Formatacao.Moeda(preco.Final),
+            0m);
+        var resultado = await _dialogos.EditarItemAsync(new DialogoDoItemViewModel(ModoDoDialogoDoItem.Incluir, dados));
+        if (_encerrado)
         {
-            MensagemDosItens = "Sem preço cadastrado para esta empresa e região.";
-
-            return false;
+            return;
         }
 
-        AcrescentarLinha(produto, preco, 1m, preco.Final, 0m);
+        if (resultado is not null && Editavel && PodeIncluirItens(out _, out _))
+        {
+            AcrescentarLinha(produto, preco, resultado.Quantidade, resultado.PrecoUnitario, 0m, resultado.Descricao);
+            MostrarAvisoDeAdicionado();
+        }
 
-        return true;
+        SolicitarFoco(CampoDaBuscaDaAbaProduto);
+    }
+
+    /// <summary>Abre o diálogo do item de uma linha da tabela e aplica o que foi confirmado.</summary>
+    private async Task AbrirDialogoDoItemAsync(LinhaDoItemViewModel? linha)
+    {
+        if (linha is null || _encerrado || !Itens.Contains(linha))
+        {
+            return;
+        }
+
+        var empresaId = EmpresaSelecionada?.Id;
+        var regiaoId = RegiaoSelecionada?.Id;
+        var conferido = empresaId is not null && regiaoId is not null;
+        var (produto, preco) = await CarregarProdutoEPrecoAsync(linha.ProdutoId, empresaId, regiaoId);
+        if (_encerrado || !Itens.Contains(linha))
+        {
+            return;
+        }
+
+        var dados = new DadosDoItemNoDialogo(
+            linha.ProdutoId,
+            produto?.Nome ?? linha.Descricao,
+            linha.UnidadeDeMedida,
+            produto?.Sku,
+            produto?.Ean,
+            conferido ? preco : null,
+            conferido,
+            linha.DescricaoTexto,
+            linha.QuantidadeTexto,
+            linha.PrecoTexto,
+            linha.Desconto);
+        var resultado = await _dialogos.EditarItemAsync(new DialogoDoItemViewModel(Editavel ? ModoDoDialogoDoItem.Editar : ModoDoDialogoDoItem.Ver, dados));
+        if (_encerrado || !Itens.Contains(linha))
+        {
+            return;
+        }
+
+        if (resultado is not null && Editavel)
+        {
+            linha.Aplicar(resultado.Quantidade, resultado.PrecoUnitario, resultado.Descricao);
+        }
+
+        SolicitarFoco(CampoDaLinhaDoItem(linha.Indice));
     }
 
     /// <summary>Confere se dá para incluir mais um item (pedido editável, abaixo do limite, com empresa e região); senão deixa o motivo em <see cref="MensagemDosItens"/>.</summary>
@@ -2503,9 +2597,10 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
     }
 
-    private void AcrescentarLinha(ProdutoLocal produto, PrecoDoItem? preco, decimal quantidade, decimal precoUnitario, decimal desconto)
+    private void AcrescentarLinha(ProdutoLocal produto, PrecoDoItem? preco, decimal quantidade, decimal precoUnitario, decimal desconto, string? descricao = null)
     {
-        var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, quantidade, precoUnitario, desconto));
+        var descricaoEditada = descricao is not null && !string.Equals(descricao, produto.Nome, StringComparison.Ordinal) ? descricao : null;
+        var linha = NovaLinha(new ItemDoPedidoLocal(produto.Id, produto.Nome, produto.UnidadeDeMedida, quantidade, precoUnitario, desconto, descricaoEditada));
         Itens.Add(linha);
         Reindexar();
         linha.MostrarReferencia(preco, conferido: true);

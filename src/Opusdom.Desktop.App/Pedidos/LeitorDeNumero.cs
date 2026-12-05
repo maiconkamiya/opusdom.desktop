@@ -66,6 +66,12 @@ public static partial class LeitorDeNumero
     public static string Quantidade(decimal quantidade) =>
         quantidade.ToString("#,##0.####", CultureInfo.InvariantCulture).Replace(',', '\u0001').Replace('.', ',').Replace('\u0001', '.');
 
+    /// <summary>Escreve um percentual com até 2 casas, sem zeros à direita e sem o símbolo: <c>12,5</c>, <c>33,33</c>, <c>0</c>, <c>100</c>.</summary>
+    /// <param name="percentual">O percentual.</param>
+    /// <returns>O texto.</returns>
+    public static string Percentual(decimal percentual) =>
+        percentual.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+
     [GeneratedRegex(@"^-?\d{1,3}(\.\d{3})+$")]
     private static partial Regex MilharesSemDecimais();
 }

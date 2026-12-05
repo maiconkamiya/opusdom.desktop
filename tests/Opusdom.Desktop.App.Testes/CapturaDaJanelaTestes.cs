@@ -3,9 +3,12 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 
 using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.App.Views;
@@ -1002,6 +1005,130 @@ public sealed class CapturaDaJanelaTestes
             Assert.True(sobre.Achar<Button>("BotaoAtualizarNoSobre").IsEffectivelyVisible);
             SalvarCaptura(sobre, "a8-sobre.png");
             sobre.Close();
+            janela.Close();
+        });
+    }
+
+    // ---- A14.1: o diálogo do item, a lista de itens com a coluna ID e a aba Produto ----
+
+    private static void Redimensionar(Window janela, double largura, double altura)
+    {
+        janela.Width = largura;
+        janela.Height = altura;
+        AuxiliarDeInterface.Assentar();
+        AuxiliarDeInterface.Assentar();
+    }
+
+    /// <summary>A janela principal do tamanho pedido com o diálogo aberto no centro, como o Windows mostra (o diálogo é uma janela à parte; aqui os dois quadros se juntam).</summary>
+    private static void SalvarCapturaComDialogo(Window janela, Window dialogo, string nome)
+    {
+        var fundo = janela.CaptureRenderedFrame()!;
+        var frente = dialogo.CaptureRenderedFrame()!;
+        var pixels = new PixelSize(fundo.PixelSize.Width, fundo.PixelSize.Height);
+        using var composta = new RenderTargetBitmap(pixels, new Vector(96, 96));
+        using (var contexto = composta.CreateDrawingContext(true))
+        {
+            contexto.DrawImage(fundo, new Rect(0, 0, pixels.Width, pixels.Height));
+            contexto.DrawRectangle(new SolidColorBrush(Color.FromArgb(70, 20, 45, 78)), null, new Rect(0, 0, pixels.Width, pixels.Height));
+            var x = Math.Max(0, (pixels.Width - frente.PixelSize.Width) / 2d);
+            var y = Math.Max(0, (pixels.Height - frente.PixelSize.Height) / 2d);
+            var destino = new Rect(x, y, frente.PixelSize.Width, frente.PixelSize.Height);
+            contexto.DrawRectangle(null, new Pen(new SolidColorBrush(Color.Parse("#D8E0EA")), 1), destino.Inflate(1));
+            contexto.DrawImage(frente, destino);
+        }
+
+        var pasta = PastaDeSaida!;
+        Directory.CreateDirectory(pasta);
+        composta.Save(Path.Combine(pasta, nome), PngBitmapEncoderOptions.Default);
+    }
+
+    private static async Task CapturarDialogoAsync(bool incluir, int largura, int altura, string arquivo)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            Window? dialogo = null;
+            ambiente.Dialogos.AoEditarItem = async modelo =>
+            {
+                dialogo = new JanelaDoItem(modelo);
+                dialogo.Show();
+                AuxiliarDeInterface.Assentar();
+                if (!incluir)
+                {
+                    modelo.PrecoTexto = "90";
+                }
+
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                SalvarCapturaComDialogo(janela, dialogo, arquivo);
+                dialogo.Close();
+                await Task.CompletedTask;
+            };
+
+            if (incluir)
+            {
+                PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaProduto);
+                await editor.AguardarAsync();
+                await editor.AguardarBuscaDaAbaProdutoAsync();
+                Redimensionar(janela, largura, altura);
+                await editor.AdicionarProdutoDaAbaCommand.ExecuteAsync(null);
+            }
+            else
+            {
+                PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+                Redimensionar(janela, largura, altura);
+                await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
+            }
+
+            Assert.NotNull(dialogo);
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_do_dialogo_do_item_editar_em_1100x720() => CapturarDialogoAsync(false, 1100, 720, "a14-dialogo-editar-1100x720.png");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_do_dialogo_do_item_editar_em_800x480() => CapturarDialogoAsync(false, 800, 480, "a14-dialogo-editar-800x480.png");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_do_dialogo_do_item_incluir_em_1100x720() => CapturarDialogoAsync(true, 1100, 720, "a14-dialogo-incluir-1100x720.png");
+
+    [FatoComCaptura]
+    public Task Gera_a_captura_do_dialogo_do_item_incluir_em_800x480() => CapturarDialogoAsync(true, 800, 480, "a14-dialogo-incluir-800x480.png");
+
+    [FatoComCaptura]
+    public async Task Gera_as_capturas_da_tabela_de_itens_com_a_coluna_ID_do_produto()
+    {
+        foreach (var (largura, altura) in new[] { (1100, 720), (800, 480) })
+        {
+            await SessaoDeInterface.Rodar(async () =>
+            {
+                using var ambiente = new AmbienteDeApp();
+                var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+                PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+                Redimensionar(janela, largura, altura);
+                Assert.Equal("1", janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "TextoDoIdDoProdutoDoItem").Text);
+                SalvarCaptura(janela, $"a14-itens-{largura}x{altura}.png");
+                janela.Close();
+            });
+        }
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_aba_Produto_com_o_primeiro_item_selecionado()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaProduto);
+            await editor.AguardarAsync();
+            await editor.AguardarBuscaDaAbaProdutoAsync();
+            AuxiliarDeInterface.Assentar();
+            Assert.NotNull(editor.ProdutoDaAbaSelecionado);
+            SalvarCaptura(janela, "a14-produto-primeiro-item.png");
             janela.Close();
         });
     }

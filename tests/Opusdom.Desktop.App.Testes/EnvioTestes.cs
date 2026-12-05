@@ -5,6 +5,7 @@ using System.Net;
 using System.Threading.Tasks;
 
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 using Opusdom.Desktop.App.Pedidos;
 using Opusdom.Desktop.App.ViewModels;
@@ -326,7 +327,10 @@ public sealed class EnvioTestes
                 Assert.False(janela.Achar<Button>("BotaoCorrigirPedido").IsEffectivelyVisible);
                 Assert.False(janela.Achar<Button>("BotaoFecharPedido").IsEffectivelyVisible);
                 PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-                Assert.False(janela.Achar<TextBox>("CampoQuantidade").IsEffectivelyEnabled);
+
+                // A tabela é somente leitura (A14.1): sem caixa de texto nas linhas e sem o botão de remover num pedido que já saiu.
+                Assert.Empty(janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBox>());
+                Assert.False(janela.Achar<Button>("BotaoRemoverItem").IsEffectivelyVisible);
 
                 await editor.ExcluirCommand.ExecuteAsync(null);
                 await editor.ReabrirCommand.ExecuteAsync(null);
@@ -395,7 +399,8 @@ public sealed class EnvioTestes
 
             // O vendedor ajusta o preço para cima do mínimo do servidor e fecha de novo: o mesmo pedido (mesmo UUID) é enviado com chave nova.
             PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
-            janela.Achar<TextBox>("CampoPreco").Text = "130";
+            ambiente.Dialogos.ConfirmarItem(preco: "130");
+            await editor.EditarItemCommand.ExecuteAsync(editor.Itens[0]);
             await editor.AguardarAsync();
             ambiente.Nucleo.Relogio.Avancar(TimeSpan.FromMinutes(1));
             await editor.FecharPedidoCommand.ExecuteAsync(null);

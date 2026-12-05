@@ -11,14 +11,15 @@ using Opusdom.Desktop.Core.Pedidos;
 namespace Opusdom.Desktop.App.Pedidos;
 
 /// <summary>
-/// Uma linha da tabela de itens do editor: produto, quantidade, preço unitário e desconto digitados como texto (no jeito brasileiro), o total do item,
-/// o preço mínimo de tabela e os erros em linha. O texto que não é número vira erro da linha e <b>nunca</b> é descartado em silêncio: ele impede fechar o pedido.
+/// Uma linha da tabela de itens do editor: produto, quantidade, preço unitário e desconto como texto (no jeito brasileiro), o total do item,
+/// o preço mínimo de tabela e os erros em linha. A tabela só mostra a linha; quem altera quantidade, preço e descrição é o diálogo do item (via
+/// <see cref="Aplicar"/>). O texto que não é número vira erro da linha e <b>nunca</b> é descartado em silêncio: ele impede fechar o pedido.
 /// </summary>
 public sealed partial class LinhaDoItemViewModel : ObservableObject
 {
     private readonly Action _aoAlterar;
     private readonly Action<LinhaDoItemViewModel> _aoRemover;
-    private readonly bool _iniciando;
+    private bool _iniciando;
     private string? _leituraDaQuantidade;
     private string? _leituraDoPreco;
     private string? _leituraDoDesconto;
@@ -50,6 +51,9 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
 
     /// <summary>O id do produto no servidor.</summary>
     public long ProdutoId { get; }
+
+    /// <summary>O ID do produto para mostrar na tabela.</summary>
+    public string IdDoProdutoTexto => ProdutoId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>O nome do produto quando o item foi incluído (o texto editável da linha é <see cref="DescricaoTexto"/>).</summary>
     public string Descricao { get; }
@@ -93,6 +97,9 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
     /// <summary>O texto do desconto do item.</summary>
     [ObservableProperty]
     public partial string DescontoTexto { get; set; } = string.Empty;
+
+    /// <summary>O desconto do item em R$ para a coluna da tabela: vazio quando o item não tem desconto.</summary>
+    public string DescontoNaTabelaTexto => Desconto > 0m ? Formatacao.Moeda(Desconto) : string.Empty;
 
     /// <summary>O total do item (quantidade × preço menos o desconto), com 2 casas.</summary>
     [ObservableProperty]
@@ -153,13 +160,44 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
     /// <summary>Mostra o preço mínimo de tabela ao lado do preço.</summary>
     /// <param name="preco">O preço de tabela do produto para a empresa e a região, ou <c>null</c> se não há.</param>
     /// <param name="conferido"><c>false</c> quando ainda faltam empresa ou região (nada a mostrar).</param>
-    public void MostrarReferencia(PrecoDoItem? preco, bool conferido)
-    {
-        MinimoTexto = !conferido
+    public void MostrarReferencia(PrecoDoItem? preco, bool conferido) => MinimoTexto = TextoDoMinimo(preco, conferido);
+
+    /// <summary>O texto do preço mínimo de tabela, o mesmo da tabela e do diálogo do item.</summary>
+    /// <param name="preco">O preço de tabela do produto para a empresa e a região, ou <c>null</c> se não há.</param>
+    /// <param name="conferido"><c>false</c> quando ainda faltam empresa ou região (nada a mostrar).</param>
+    /// <returns>"Mínimo R$ 80,00", "Sem mínimo", "Sem preço cadastrado" ou vazio.</returns>
+    public static string TextoDoMinimo(PrecoDoItem? preco, bool conferido) =>
+        !conferido
             ? string.Empty
             : preco is null
                 ? "Sem preço cadastrado"
                 : preco.Minimo is { } minimo ? $"Mínimo R$ {Formatacao.Moeda(minimo)}" : "Sem mínimo";
+
+    /// <summary>
+    /// Aplica o que o diálogo do item confirmou (quantidade, preço unitário e descrição) pela rota de alteração normal: recalcula o total, valida e salva
+    /// uma vez só. O desconto em R$ do item não muda.
+    /// </summary>
+    /// <param name="quantidade">A quantidade.</param>
+    /// <param name="precoUnitario">O preço unitário.</param>
+    /// <param name="descricao">A descrição do item.</param>
+    public void Aplicar(decimal quantidade, decimal precoUnitario, string descricao)
+    {
+        ArgumentNullException.ThrowIfNull(descricao);
+
+        _iniciando = true;
+        try
+        {
+            QuantidadeTexto = LeitorDeNumero.Quantidade(quantidade);
+            PrecoTexto = Formatacao.Moeda(precoUnitario);
+            DescricaoTexto = descricao;
+        }
+        finally
+        {
+            _iniciando = false;
+        }
+
+        Reler();
+        _aoAlterar();
     }
 
     /// <summary>Mostra os erros que a validação do pedido achou nesta linha.</summary>
@@ -240,6 +278,7 @@ public sealed partial class LinhaDoItemViewModel : ObservableObject
         PrecoUnitario = preco;
         Desconto = desconto;
         TotalTexto = Formatacao.Moeda(CalculoDoPedido.TotalDoItem(Quantidade, PrecoUnitario, Desconto));
+        OnPropertyChanged(nameof(DescontoNaTabelaTexto));
         AtualizarErros();
     }
 
