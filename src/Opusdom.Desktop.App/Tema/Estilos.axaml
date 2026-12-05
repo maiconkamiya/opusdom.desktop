@@ -662,6 +662,26 @@
   <Style Selector="pd|EditorDoPedidoView.compacta Border.espaco-da-foto-item">
     <Setter Property="Width" Value="28" />
   </Style>
+  <!-- A lista da aba Produto no editor: foto de 40 px e linha de 48 px (em 1366 x 768 cabem 5 linhas inteiras com folga). Na compacta, foto de 32 px e linha de uns 38 px: em 800 x 480 cabem 3 inteiras; a de 64 px mostrava so 1. -->
+  <Style Selector="pd|EditorDoPedidoView vw|FotoDoProdutoView.foto-lista">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="40" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView ListBox.lista-de-produtos ListBoxItem">
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-lista">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-lista TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ListBox.lista-de-produtos ListBoxItem">
+    <Setter Property="Padding" Value="12,3" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-item TextBlock.inicial-da-foto">
     <Setter Property="FontSize" Value="12" />
   </Style>

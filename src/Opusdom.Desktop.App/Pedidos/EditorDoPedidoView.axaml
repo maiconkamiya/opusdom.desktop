@@ -590,7 +590,7 @@
               <TextBlock Grid.Column="4" Classes="rotulo" Text="UN" />
               <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Preço (R$)" />
             </Grid>
-            <ListBox Name="ListaDeProdutosDaAba" Grid.Row="3" ItemsSource="{Binding ProdutosDaAba}" SelectedItem="{Binding ProdutoDaAbaSelecionado}"
+            <ListBox Name="ListaDeProdutosDaAba" Classes="lista-de-produtos" Grid.Row="3" ItemsSource="{Binding ProdutosDaAba}" SelectedItem="{Binding ProdutoDaAbaSelecionado}"
                      DoubleTapped="AoDarDuploCliqueNoProduto">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="pd:LinhaDoProdutoDaAba">

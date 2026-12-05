@@ -421,6 +421,69 @@ public sealed class FotoEInformacoesDoProdutoTestes
         });
     }
 
+    // ---- a lista da aba Produto mostra várias linhas inteiras ----
+
+    /// <summary>Quantas linhas da lista da aba Produto aparecem INTEIRAS, dentro da área rolável da lista e da área visível da aba.</summary>
+    private static int LinhasInteirasDaLista(Window janela, ListBox lista)
+    {
+        var rolagemDaAba = janela.Achar<ScrollViewer>("RolagemDaAbaProduto");
+        var rolagemDaLista = lista.GetVisualDescendants().OfType<ScrollViewer>().First();
+        var inteiras = 0;
+        for (var indice = 0; indice < lista.ItemCount; indice++)
+        {
+            if (lista.ContainerFromIndex(indice) is not ListBoxItem linha)
+            {
+                continue;
+            }
+
+            var naLista = linha.TranslatePoint(default, rolagemDaLista)!.Value.Y;
+            var naAba = linha.TranslatePoint(default, rolagemDaAba)!.Value.Y;
+            var altura = linha.Bounds.Height;
+            if (naLista >= -0.75 && naLista + altura <= rolagemDaLista.Viewport.Height + 0.75 && naAba >= -0.75 && naAba + altura <= rolagemDaAba.Viewport.Height + 0.75)
+            {
+                inteiras++;
+            }
+        }
+
+        return inteiras;
+    }
+
+    [Theory]
+    [InlineData(800, 480, 3)]
+    [InlineData(911, 512, 3)]
+    [InlineData(1093, 614, 3)]
+    [InlineData(1100, 720, 4)]
+    [InlineData(1366, 768, 5)]
+    [InlineData(1440, 900, 5)]
+    public async Task A_lista_da_aba_Produto_mostra_ao_menos_3_linhas_inteiras_em_800x480_e_5_em_1366x768(int largura, int altura, int minimo)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            foreach (var numero in Enumerable.Range(11, 12))
+            {
+                ambiente.Servidor.Adicionar(
+                    Opusdom.Desktop.Core.Cadastros.Entidades.Produtos,
+                    numero,
+                    Opusdom.Desktop.Core.Testes.Cenario.Base.AddMinutes(100 + numero),
+                    new { sku = $"PRD-{numero}", nome = $"Produto de teste {numero} 500 g", ean = $"78910004{numero:00000}", unidade_medida = "UN" });
+            }
+
+            var (janela, editor, lista) = await AbrirProdutoAsync(ambiente);
+            janela.Width = largura;
+            janela.Height = altura;
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+            await editor.AguardarBuscaDaAbaProdutoAsync();
+            AuxiliarDeInterface.Assentar();
+
+            Assert.True(lista.ItemCount >= 6, $"a lista de teste devia ter ao menos 6 produtos, tem {lista.ItemCount}");
+            var inteiras = LinhasInteirasDaLista(janela, lista);
+            Assert.True(inteiras >= minimo, $"{largura}x{altura}: só {inteiras} linha(s) inteira(s) na lista da aba Produto (mínimo {minimo}); linha de {Linha(lista, 0).Bounds.Height:0.#} px.");
+            janela.Close();
+        });
+    }
+
     // ---- a janela de informações ----
 
     /// <summary>
