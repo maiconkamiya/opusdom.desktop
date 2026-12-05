@@ -11,6 +11,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 
 using Opusdom.Desktop.App.Pedidos;
+using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Pedidos;
 
 using Xunit;
@@ -26,8 +27,11 @@ public sealed class TabelaDeItensNaJanelaTestes
 {
     private const double Tolerancia = 0.75;
 
-    /// <summary>A altura de uma linha de item: menos que isto e a tabela está lá, mas nenhum item se lê.</summary>
+    /// <summary>A altura de uma linha de item na densidade padrão e na ampla: menos que isto e a tabela está lá, mas nenhum item se lê. Na compacta a linha tem uns 46 px e a área mínima é essa.</summary>
     private const double UmaLinha = 56;
+
+    /// <summary>A altura que a área das linhas da tabela garante na densidade compacta: a de uma linha daquela densidade (46 px) mais 2 de folga.</summary>
+    private const double UmaLinhaCompacta = 46;
 
     public static TheoryData<EditorResponsivoTestes.Estado, bool, int> Casos
     {
@@ -160,15 +164,157 @@ public sealed class TabelaDeItensNaJanelaTestes
         });
     }
 
+    /// <summary>
+    /// O orçamento de largura da tabela em 800 x 480 (A17, 2ª rodada no AMD). Com a barra de rolagem de 17 px do corpo do editor presente (simulada com a janela 17 px mais
+    /// estreita quando a barra não aparece; mais 2 px de arredondamento da escala de 125 e 150 %): o nome tem 125 px ou mais, o ID de 7 algarismos cabe, "Mínimo R$ 9.999,99"
+    /// fica em UMA linha (a 2ª linha atravessa as colunas da quantidade e do preço) e nenhum outro texto da tabela corta.
+    /// </summary>
+    [Theory]
+    [InlineData(EditorResponsivoTestes.Estado.Rascunho, 800)]
+    [InlineData(EditorResponsivoTestes.Estado.Rascunho, 783)]
+    [InlineData(EditorResponsivoTestes.Estado.Rascunho, 781)]
+    [InlineData(EditorResponsivoTestes.Estado.NaFila, 800)]
+    [InlineData(EditorResponsivoTestes.Estado.NaFila, 798)]
+    [InlineData(EditorResponsivoTestes.Estado.Enviado, 800)]
+    [InlineData(EditorResponsivoTestes.Estado.Enviado, 798)]
+    [InlineData(EditorResponsivoTestes.Estado.Recusado, 800)]
+    [InlineData(EditorResponsivoTestes.Estado.Recusado, 798)]
+    public async Task Em_800x480_com_a_barra_de_rolagem_o_nome_tem_125_px_o_ID_de_7_algarismos_e_o_minimo_de_4_digitos_cabem(EditorResponsivoTestes.Estado estado, int largura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, _, editor) = await EditorResponsivoTestes.AbrirAsync(
+                ambiente,
+                estado,
+                ajustar: pedido => pedido with
+                {
+                    Itens =
+                    [
+                        new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                        new ItemDoPedidoLocal(1, "Café Torrado e Moído Especial Gourmet 500 g em Embalagem a Vácuo com Válvula", "UN", 1250m, 159.9m, 0m),
+                        new ItemDoPedidoLocal(1, "Brinde Promocional sem Foto", "UN", 1m, estado == EditorResponsivoTestes.Estado.Rascunho ? 10m : 100m, 0m),
+                        new ItemDoPedidoLocal(1, "Arroz Agulhinha 5 kg", "PC", 10m, 100m, 0m),
+                    ],
+                });
+            janela.MinWidth = 0;
+            janela.MinHeight = 0;
+            janela.Width = largura;
+            janela.Height = 480;
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
+            AuxiliarDeInterface.Assentar();
+
+            // O pior texto da coluna do preço: o mínimo de 4 dígitos (e o de 3, que quebrava em 2 linhas na 0.17.0 antes da correção).
+            editor.Itens[0].MostrarReferencia(new PrecoDoItem(10000m, 9999.99m, null), true);
+            editor.Itens[1].MostrarReferencia(new PrecoDoItem(159.9m, 123.45m, null), true);
+            editor.Itens[2].MostrarReferencia(null, true);
+            AuxiliarDeInterface.Assentar();
+            var rotulo = $"{estado} {largura}x480";
+            var problemas = new List<string>();
+
+            var tabela = janela.Achar<ListBox>("TabelaDeItensDoPedido");
+            var algum = false;
+            for (var indice = 0; indice < tabela.ItemCount; indice++)
+            {
+                if (tabela.ContainerFromIndex(indice) is not ListBoxItem linha)
+                {
+                    continue;
+                }
+
+                algum = true;
+                TextBlock Texto(string nome) => linha.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == nome);
+                var descricao = Texto("TextoDaDescricaoDoItem");
+                var minimo = Texto("TextoDoMinimo");
+                if (descricao.Bounds.Width < NomeMinimo - Tolerancia)
+                {
+                    problemas.Add($"{rotulo} linha {indice + 1}: o nome tem {descricao.Bounds.Width:0.#} px (mínimo {NomeMinimo}).");
+                }
+
+                var nomeInteiro = new TextLayout(descricao.Text!, new Typeface(descricao.FontFamily, descricao.FontStyle, descricao.FontWeight), descricao.FontSize, Brushes.Black).Width;
+                if (nomeInteiro <= NomeMinimo && nomeInteiro > descricao.Bounds.Width + Tolerancia)
+                {
+                    problemas.Add($"{rotulo} linha {indice + 1}: \"{descricao.Text}\" ({nomeInteiro:0.#} px) tem menos de 125 px e ainda assim não cabe ({descricao.Bounds.Width:0.#}).");
+                }
+
+                if (minimo.Bounds.Height > (minimo.FontSize * 1.6) + Tolerancia)
+                {
+                    problemas.Add($"{rotulo} linha {indice + 1}: \"{minimo.Text}\" quebra em mais de uma linha (altura {minimo.Bounds.Height:0.#} px).");
+                }
+            }
+
+            Assert.True(algum, "nenhuma linha da tabela foi desenhada");
+
+            // O ID de 7 algarismos cabe na coluna do ID: mede-se o texto de verdade, com a fonte da coluna.
+            var idDaLinha = tabela.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "TextoDoIdDoProdutoDoItem");
+            var idLargo = new TextLayout("1234567", new Typeface(idDaLinha.FontFamily, idDaLinha.FontStyle, idDaLinha.FontWeight), idDaLinha.FontSize, Brushes.Black).Width;
+            if (idLargo > idDaLinha.Bounds.Width)
+            {
+                problemas.Add($"{rotulo}: um ID de 7 algarismos mede {idLargo:0.#} px e a coluna do ID tem {idDaLinha.Bounds.Width:0.#}.");
+            }
+
+            // Nenhum texto da aba (números, cabeçalhos, "Mínimo ...") fica cortado.
+            problemas.AddRange(TextoCortadoNoEditorTestes.Cortados(EditorResponsivoTestes.EditorDa(janela), rotulo));
+            janela.Close();
+            Assert.True(problemas.Count == 0, string.Join(Environment.NewLine, problemas));
+        });
+    }
+
+    /// <summary>
+    /// A fonte do Windows (100 e 150 %) soma até 7 px à altura da aba Itens, e a tabela de itens passava do corpo do editor em 2 a 7 px, abrindo a barra de rolagem de
+    /// 17 px que tirava largura do nome. O headless não soma esses pixels, então se simula com a janela mais baixa: com 8 px a menos de altura o corpo do editor
+    /// continua sem nada para rolar (antes bastavam 0 px a menos para estourar 2 px). Só o rascunho: nos demais estados (fila, enviado, recusado) o corpo tem os painéis
+    /// próprios do estado e rola de verdade, com a barra sempre presente; a coluna do nome cobre isso no teste do orçamento de largura.
+    /// </summary>
+    [Theory]
+    [InlineData(EditorResponsivoTestes.Estado.Rascunho, 480)]
+    [InlineData(EditorResponsivoTestes.Estado.Rascunho, 472)]
+    public async Task Em_800x480_o_corpo_do_editor_nao_estoura_nem_com_8_px_a_menos_de_altura_e_a_barra_nao_toma_largura(EditorResponsivoTestes.Estado estado, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+
+            // O pedido do AMD: um item com preço abaixo do mínimo, que acende o painel "Falta 1 ponto para fechar o pedido" abaixo das abas.
+            var (janela, _, editor) = await EditorResponsivoTestes.AbrirAsync(
+                ambiente,
+                estado,
+                ajustar: pedido => pedido with
+                {
+                    Itens =
+                    [
+                        new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                        new ItemDoPedidoLocal(1, "Brinde Promocional sem Foto", "UN", 1m, estado == EditorResponsivoTestes.Estado.Rascunho ? 10m : 100m, 0m),
+                    ],
+                });
+            janela.MinWidth = 0;
+            janela.MinHeight = 0;
+            janela.Width = 800;
+            janela.Height = altura;
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+            PedidosTestes.IrParaAba(editor, EditorDoPedidoViewModel.AbaItens);
+            AuxiliarDeInterface.Assentar();
+
+            var corpo = janela.Achar<ScrollViewer>("RolagemDoEditor");
+            Assert.True(corpo.Extent.Height <= corpo.Viewport.Height + 0.5, $"{estado} 800x{altura}: o corpo do editor passa {corpo.Extent.Height - corpo.Viewport.Height:0.#} px da área visível e abre a barra de rolagem");
+            var descricao = janela.Achar<ListBox>("TabelaDeItensDoPedido").GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "TextoDaDescricaoDoItem");
+            Assert.True(descricao.Bounds.Width >= NomeMinimo - Tolerancia, $"{estado} 800x{altura}: o nome tem {descricao.Bounds.Width:0.#} px");
+            janela.Close();
+        });
+    }
+
     private static List<string> Conferir(Window janela, string rotulo)
     {
         var problemas = new List<string>();
         var corpo = janela.Achar<ScrollViewer>("RolagemDoEditor");
         var tabela = janela.Achar<ScrollViewer>("RolagemDaTabelaDeItens");
 
-        if (!tabela.IsEffectivelyVisible || tabela.Bounds.Height < UmaLinha - Tolerancia)
+        var minimoDaArea = EditorResponsivoTestes.EditorDa(janela).Densidade == DensidadeDoEditor.Compacta ? UmaLinhaCompacta : UmaLinha;
+        if (!tabela.IsEffectivelyVisible || tabela.Bounds.Height < minimoDaArea - Tolerancia)
         {
-            problemas.Add($"{rotulo}: a área das linhas da tabela tem {tabela.Bounds.Height:0.#} px (mínimo {UmaLinha}).");
+            problemas.Add($"{rotulo}: a área das linhas da tabela tem {tabela.Bounds.Height:0.#} px (mínimo {minimoDaArea}).");
 
             return problemas;
         }
@@ -183,7 +329,7 @@ public sealed class TabelaDeItensNaJanelaTestes
 
         var topo = primeira.TranslatePoint(default, tabela)!.Value.Y;
         var visivel = Math.Min(topo + primeira.Bounds.Height, tabela.Viewport.Height) - Math.Max(topo, 0);
-        if (visivel < Math.Min(primeira.Bounds.Height, UmaLinha) - Tolerancia)
+        if (visivel < Math.Min(primeira.Bounds.Height, minimoDaArea) - Tolerancia)
         {
             problemas.Add($"{rotulo}: da primeira linha só {visivel:0.#} px aparecem na tabela (linha de {primeira.Bounds.Height:0.#}, área de {tabela.Viewport.Height:0.#}).");
         }

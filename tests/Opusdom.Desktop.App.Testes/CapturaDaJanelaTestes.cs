@@ -1236,4 +1236,78 @@ public sealed class CapturaDaJanelaTestes
             janela.Close();
         });
     }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_janela_de_informacoes_do_produto_em_480x360_com_nome_longo()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            ambiente.Estoque.Quantidade = 148m;
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(ambiente);
+            PrepararAsFotosDaA17(ambiente);
+            using (var conexao = ambiente.Nucleo.Banco.CriarConexao())
+            using (var comando = conexao.CreateCommand())
+            {
+                comando.CommandText = "UPDATE produtos SET nome = $nome, sku = $sku, secao_nome = $secao WHERE id = 1;";
+                comando.Parameters.AddWithValue("$nome", "Café Torrado e Moído Especial Gourmet 500 g em Embalagem a Vácuo com Válvula (Safra 2026, Lote 0417)");
+                comando.Parameters.AddWithValue("$sku", "CAFE-TORRADO-MOIDO-ESPECIAL-500G-VACUO");
+                comando.Parameters.AddWithValue("$secao", "Mercearia e Bebidas Quentes Selecionadas");
+                Assert.Equal(1, comando.ExecuteNonQuery());
+            }
+
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            ambiente.Dialogos.AoMostrarInformacoes = async modelo =>
+            {
+                var informacoes = new JanelaDeInformacoesDoProduto(modelo)
+                {
+                    Width = 480,
+                    Height = 360,
+                };
+                informacoes.Show();
+                await modelo.CarregarEstoqueAsync();
+                await modelo.Foto.CarregarAsync();
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                SalvarCaptura(informacoes, "a17-informacoes-do-produto-480x360-nome-longo.png");
+                informacoes.Close();
+            };
+            await editor.MostrarInformacoesDoItemCommand.ExecuteAsync(editor.Itens[0]);
+            await editor.AguardarAsync();
+            janela.Close();
+        });
+    }
+
+    [FatoComCaptura]
+    public async Task Gera_a_captura_da_tabela_de_itens_em_800x480_com_o_minimo_de_quatro_digitos()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var (janela, editor) = await AbrirPedidoEmAbasAsync(
+                ambiente,
+                altura: 480,
+                largura: 800,
+                itens:
+                [
+                    new ItemDoPedidoLocal(1, "Café Torrado 500 g", "UN", 12m, 100m, 0m),
+                    new ItemDoPedidoLocal(1, "Café Torrado e Moído Especial Gourmet 500 g em Embalagem a Vácuo com Válvula", "UN", 1250m, 159.9m, 0m),
+                    new ItemDoPedidoLocal(2, "Açúcar Cristal 1 kg", "UN", 20m, 7.9m, 0m),
+                    new ItemDoPedidoLocal(3, "Arroz Agulhinha 5 kg", "PC", 10m, 29.9m, 15m),
+                ]);
+            PrepararAsFotosDaA17(ambiente);
+            PedidosTestes.IrParaAba(editor, Opusdom.Desktop.App.Pedidos.EditorDoPedidoViewModel.AbaItens);
+            editor.Itens[0].MostrarReferencia(new PrecoDoItem(10000m, 9999.99m, null), true);
+            editor.Itens[1].MostrarReferencia(new PrecoDoItem(159.9m, 123.45m, null), true);
+            foreach (var linha in editor.Itens)
+            {
+                await linha.Foto.CarregarAsync();
+            }
+
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+            SalvarCaptura(janela, "a17-itens-800x480-minimo-em-uma-linha.png");
+            janela.Close();
+        });
+    }
 }

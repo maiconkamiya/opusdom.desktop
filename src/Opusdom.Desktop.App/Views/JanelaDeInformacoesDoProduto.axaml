@@ -12,6 +12,8 @@
     No maximo UMA rolagem: so a caixa da descricao rola. O cabecalho (foto e campos) e o botao Fechar ficam fixos, e a descricao ocupa o espaco que sobra (no
     minimo 80 px); a foto encolhe de 200 para 120 px quando a altura da janela e pequena (JanelaDeInformacoesDoProduto.axaml.cs). Esc fecha. Tab: foto,
     descricao, Fechar. Nao mostra preco minimo.
+    Janela baixa (menos de 500 px): o nome fica em ate 2 linhas (reticencias e dica com o nome inteiro), os campos curtos vao dois por linha e cada valor ocupa uma
+    linha so; assim o cabecalho tem altura limitada, qualquer que seja o produto. A altura inicial nunca passa de 90 % da area util do monitor (AlturasPara).
   -->
   <Grid RowDefinitions="Auto,*,Auto" Margin="20,16">
 
@@ -20,30 +22,45 @@
       <vw:FotoDoProdutoView Name="FotoDoProdutoNaJanela" Grid.Column="0" Classes="foto-janela" DataContext="{Binding Foto}" Focusable="True" IsTabStop="True" TabIndex="0" Margin="0,0,16,0" />
 
       <StackPanel Grid.Column="1" Spacing="6">
-        <TextBlock Name="NomeDoProdutoNaJanela" Classes="subtitulo" TextWrapping="Wrap" Text="{Binding Nome}" />
+        <TextBlock Name="NomeDoProdutoNaJanela" Classes="subtitulo" TextWrapping="Wrap" Text="{Binding Nome}" ToolTip.Tip="{Binding Nome}" />
 
-        <Grid ColumnDefinitions="104,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-          <TextBlock Grid.Row="0" Grid.Column="0" Classes="secundario" Text="ID" />
-          <TextBlock Name="IdDoProdutoNaJanela" Grid.Row="0" Grid.Column="1" TextWrapping="Wrap" Text="{Binding IdTexto}" />
-          <TextBlock Grid.Row="1" Grid.Column="0" Classes="secundario" Text="SKU" />
-          <TextBlock Name="SkuDoProdutoNaJanela" Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Text="{Binding SkuTexto}" />
-          <TextBlock Grid.Row="2" Grid.Column="0" Classes="secundario" Text="Cód. barras" />
-          <TextBlock Name="EanDoProdutoNaJanela" Grid.Row="2" Grid.Column="1" TextWrapping="Wrap" Text="{Binding EanTexto}" />
-          <TextBlock Grid.Row="3" Grid.Column="0" Classes="secundario" Text="Unidade" />
-          <TextBlock Name="UnidadeDoProdutoNaJanela" Grid.Row="3" Grid.Column="1" TextWrapping="Wrap" Text="{Binding UnidadeTexto}" />
-          <TextBlock Grid.Row="4" Grid.Column="0" Classes="secundario" Text="Seção" />
-          <TextBlock Name="SecaoDoProdutoNaJanela" Grid.Row="4" Grid.Column="1" TextWrapping="Wrap" Text="{Binding SecaoTexto}" />
-          <TextBlock Grid.Row="5" Grid.Column="0" Classes="secundario" Text="Preço de tabela" />
-          <TextBlock Name="TabelaDoProdutoNaJanela" Grid.Row="5" Grid.Column="1" TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding TabelaTexto}" />
-          <TextBlock Grid.Row="6" Grid.Column="0" Classes="secundario" Text="Estoque" />
-          <TextBlock Name="EstoqueDoProdutoNaJanela" Grid.Row="6" Grid.Column="1" TextWrapping="Wrap" Text="{Binding EstoqueTexto}" />
+        <!-- Os campos: uma coluna de rotulo e valor (janela alta) ou, em janela baixa, ID e SKU, EAN e unidade dois por linha, com cada valor em uma linha so (posicoes em AjustarACabecalho). -->
+        <Grid Name="CamposDasInformacoesDoProduto" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+          <DockPanel Name="CelulaDoId" Grid.Row="0" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDoId" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="ID" />
+            <TextBlock Name="IdDoProdutoNaJanela" TextWrapping="Wrap" Text="{Binding IdTexto}" ToolTip.Tip="{Binding IdTexto}" />
+          </DockPanel>
+          <DockPanel Name="CelulaDoSku" Grid.Row="1" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDoSku" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="SKU" />
+            <TextBlock Name="SkuDoProdutoNaJanela" TextWrapping="Wrap" Text="{Binding SkuTexto}" ToolTip.Tip="{Binding SkuTexto}" />
+          </DockPanel>
+          <DockPanel Name="CelulaDoEan" Grid.Row="2" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDoEan" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="Cód. barras" />
+            <TextBlock Name="EanDoProdutoNaJanela" TextWrapping="Wrap" Text="{Binding EanTexto}" ToolTip.Tip="{Binding EanTexto}" />
+          </DockPanel>
+          <DockPanel Name="CelulaDaUnidade" Grid.Row="3" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDaUnidade" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="Unidade" />
+            <TextBlock Name="UnidadeDoProdutoNaJanela" TextWrapping="Wrap" Text="{Binding UnidadeTexto}" ToolTip.Tip="{Binding UnidadeTexto}" />
+          </DockPanel>
+          <DockPanel Name="CelulaDaSecao" Grid.Row="4" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDaSecao" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="Seção" />
+            <TextBlock Name="SecaoDoProdutoNaJanela" TextWrapping="Wrap" Text="{Binding SecaoTexto}" ToolTip.Tip="{Binding SecaoTexto}" />
+          </DockPanel>
+          <DockPanel Name="CelulaDaTabela" Grid.Row="5" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDaTabela" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="Preço de tabela" />
+            <TextBlock Name="TabelaDoProdutoNaJanela" TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding TabelaTexto}" ToolTip.Tip="{Binding TabelaTexto}" />
+          </DockPanel>
+          <DockPanel Name="CelulaDoEstoque" Grid.Row="6" Grid.ColumnSpan="2">
+            <TextBlock Name="RotuloDoEstoque" DockPanel.Dock="Left" Width="104" Classes="secundario" Text="Estoque" />
+            <TextBlock Name="EstoqueDoProdutoNaJanela" TextWrapping="Wrap" Text="{Binding EstoqueTexto}" ToolTip.Tip="{Binding EstoqueTexto}" />
+          </DockPanel>
         </Grid>
       </StackPanel>
 
     </Grid>
 
-    <Grid Grid.Row="1" RowDefinitions="Auto,*">
-      <TextBlock Grid.Row="0" Classes="rotulo" Text="Descrição" />
+    <Grid Name="AreaDaDescricao" Grid.Row="1" RowDefinitions="Auto,*" ClipToBounds="True">
+      <TextBlock Name="RotuloDaDescricao" Grid.Row="0" Classes="rotulo" Text="Descrição" />
       <TextBox Name="DescricaoDoProdutoNaJanela" Grid.Row="1" TabIndex="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80"
                VerticalAlignment="Stretch" VerticalContentAlignment="Top" Text="{Binding DescricaoTexto, Mode=OneWay}" AutomationProperties.Name="Descrição do produto" />
     </Grid>

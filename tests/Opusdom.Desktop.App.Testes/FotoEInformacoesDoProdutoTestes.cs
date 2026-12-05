@@ -490,11 +490,11 @@ public sealed class FotoEInformacoesDoProdutoTestes
     /// Abre as informações do produto do primeiro item como o app faz e, com a janela de verdade aberta e o modelo ainda vivo (o dono o descarta quando o diálogo volta),
     /// roda a conferência do teste.
     /// </summary>
-    private static async Task ComAJanelaAbertaAsync(AmbienteDeApp ambiente, EditorDoPedidoViewModel editor, Func<JanelaDeInformacoesDoProduto, InformacoesDoProdutoViewModel, Task> conferir)
+    private static async Task ComAJanelaAbertaAsync(AmbienteDeApp ambiente, EditorDoPedidoViewModel editor, Func<JanelaDeInformacoesDoProduto, InformacoesDoProdutoViewModel, Task> conferir, double? alturaUtilDoMonitor = null)
     {
         ambiente.Dialogos.AoMostrarInformacoes = async modelo =>
         {
-            var janela = new JanelaDeInformacoesDoProduto(modelo);
+            var janela = new JanelaDeInformacoesDoProduto(modelo, alturaUtilDoMonitor);
             janela.Show();
             try
             {
@@ -732,8 +732,17 @@ public sealed class FotoEInformacoesDoProdutoTestes
                 Assert.True(rolagemDaDescricao.Viewport.Height >= 40, $"{rotulo}: a área de leitura da descrição tem só {rolagemDaDescricao.Viewport.Height:0.#} px");
                 Assert.True(descricao.TranslatePoint(new Point(0, descricao.Bounds.Height), janela)!.Value.Y <= baseDoFechar + 0.75);
 
-                // Nenhum texto do cabeçalho fica cortado (nome de 3 linhas, SKU e seção que quebram).
-                Assert.Empty(TextoCortadoNoEditorTestes.Cortados(cabecalho, rotulo));
+                // Nenhum texto do cabeçalho fica cortado sem querer. Em janela baixa o nome e os valores cortam de propósito (reticências e dica com o texto inteiro, conferidos
+                // em Em_janela_baixa_o_cabecalho_cabe...); em janela alta nada corta.
+                var cortados = TextoCortadoNoEditorTestes.Cortados(cabecalho, rotulo);
+                if (altura >= JanelaDeInformacoesDoProduto.AlturaDaFotoReduzida)
+                {
+                    Assert.Empty(cortados);
+                }
+                else
+                {
+                    Assert.All(cortados, corte => Assert.Contains("ProdutoNaJanela'", corte, StringComparison.Ordinal));
+                }
 
                 // A foto encolhe (200 para 120 px) quando a janela é baixa.
                 var foto = janela.Achar<FotoDoProdutoView>("FotoDoProdutoNaJanela");
@@ -741,6 +750,186 @@ public sealed class FotoEInformacoesDoProdutoTestes
                 Assert.Equal(esperada, foto.Bounds.Width);
                 Assert.Equal(esperada, foto.Bounds.Height);
             });
+
+            principal.Close();
+        });
+    }
+
+    // ---- janela baixa: o cabeçalho cabe sempre (A17, 2ª rodada de verificação no AMD) ----
+
+    /// <summary>O pior produto possível: nome de muitas linhas, SKU e seção enormes. O SKU é um bloco de hifens, o que quebra é a própria palavra.</summary>
+    private static void UsarOProdutoExtremo(AmbienteDeApp ambiente)
+    {
+        CadastrarFotoEDescricao(ambiente, 1, UrlDoCafe, DescricaoEnorme, string.Join(' ', Enumerable.Repeat(SecaoLonga, 5)));
+        using var conexao = ambiente.Nucleo.Banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText = "UPDATE produtos SET nome = $nome, sku = $sku WHERE id = 1;";
+        comando.Parameters.AddWithValue("$nome", string.Join(' ', Enumerable.Repeat(NomeLongo, 5)));
+        comando.Parameters.AddWithValue("$sku", string.Join('-', Enumerable.Repeat(SkuLongo, 4)));
+        Assert.Equal(1, comando.ExecuteNonQuery());
+    }
+
+    private static double Topo(Control controle, Visual referencia) => controle.TranslatePoint(default, referencia)!.Value.Y;
+
+    private static double Base(Control controle, Visual referencia) => controle.TranslatePoint(new Point(0, controle.Bounds.Height), referencia)!.Value.Y;
+
+    public static TheoryData<int, int> TamanhosBaixosDaJanelaDeInformacoes => new()
+    {
+        { 480, 360 },
+        { 480, 400 },
+        { 480, 499 },
+        { 520, 380 },
+        { 600, 420 },
+    };
+
+    /// <summary>
+    /// No AMD (480 x 360, nome de 3 linhas, SKU e seção longos) o cabeçalho ocupava 234 px, a caixa da descrição cobria o rótulo "Descrição" e passava por baixo do botão
+    /// Fechar. Em janela baixa o nome fica em 2 linhas (dica com o inteiro), os campos curtos vão dois por linha e cada valor em uma linha: a descrição sobra 80 px ou mais
+    /// e nunca cobre o rótulo nem o Fechar, qualquer que seja o produto.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TamanhosBaixosDaJanelaDeInformacoes))]
+    public async Task Em_janela_baixa_o_cabecalho_cabe_e_a_descricao_nao_cobre_o_rotulo_nem_o_botao_Fechar_com_o_pior_produto(int largura, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            LigarOCdn(ambiente);
+            var (principal, editor, _) = await AbrirItensAsync(ambiente, comFoto: true);
+            UsarOProdutoExtremo(ambiente);
+
+            await ComAJanelaAbertaAsync(ambiente, editor, async (janela, modelo) =>
+            {
+                await modelo.Foto.CarregarAsync();
+                await modelo.CarregarEstoqueAsync();
+                janela.Width = largura;
+                janela.Height = altura;
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                var rotulo = $"{largura}x{altura}";
+
+                var nome = janela.Achar<TextBlock>("NomeDoProdutoNaJanela");
+                Assert.Equal(2, nome.MaxLines);
+                Assert.Equal(TextTrimming.CharacterEllipsis, nome.TextTrimming);
+                Assert.Equal(modelo.Nome, ToolTip.GetTip(nome));
+                Assert.True(nome.Bounds.Height <= (2 * nome.FontSize * 1.6) + 0.75, $"{rotulo}: o nome ocupa {nome.Bounds.Height:0.#} px (mais de 2 linhas)");
+
+                // Cada valor numa linha só, com a dica trazendo o texto inteiro.
+                foreach (var campo in new[] { "IdDoProdutoNaJanela", "SkuDoProdutoNaJanela", "EanDoProdutoNaJanela", "UnidadeDoProdutoNaJanela", "SecaoDoProdutoNaJanela", "TabelaDoProdutoNaJanela", "EstoqueDoProdutoNaJanela" })
+                {
+                    var valor = janela.Achar<TextBlock>(campo);
+                    Assert.Equal(TextWrapping.NoWrap, valor.TextWrapping);
+                    Assert.Equal(TextTrimming.CharacterEllipsis, valor.TextTrimming);
+                    Assert.Equal(valor.Text, ToolTip.GetTip(valor));
+                    Assert.True(valor.Bounds.Height <= (valor.FontSize * 1.6) + 0.75, $"{rotulo}: '{campo}' ocupa {valor.Bounds.Height:0.#} px (mais de 1 linha)");
+                }
+
+                // ID e SKU na mesma linha, EAN e unidade na mesma linha.
+                Assert.Equal(Topo(janela.Achar<TextBlock>("IdDoProdutoNaJanela"), janela), Topo(janela.Achar<TextBlock>("SkuDoProdutoNaJanela"), janela), 0.75);
+                Assert.Equal(Topo(janela.Achar<TextBlock>("EanDoProdutoNaJanela"), janela), Topo(janela.Achar<TextBlock>("UnidadeDoProdutoNaJanela"), janela), 0.75);
+                Assert.True(Topo(janela.Achar<TextBlock>("EanDoProdutoNaJanela"), janela) > Topo(janela.Achar<TextBlock>("IdDoProdutoNaJanela"), janela) + 8);
+
+                // A descrição: nem cobre o rótulo, nem passa por baixo do botão Fechar, e tem 80 px ou mais.
+                var descricao = janela.Achar<TextBox>("DescricaoDoProdutoNaJanela");
+                var rotuloDaDescricao = janela.Achar<TextBlock>("RotuloDaDescricao");
+                var fechar = janela.Achar<Button>("BotaoFecharInformacoes");
+                var cabecalho = janela.Achar<Grid>("CabecalhoDasInformacoesDoProduto");
+                Assert.True(Topo(descricao, janela) >= Base(rotuloDaDescricao, janela) - 0.75, $"{rotulo}: a descrição ({Topo(descricao, janela):0.#}) cobre o rótulo (que termina em {Base(rotuloDaDescricao, janela):0.#})");
+                Assert.True(Topo(rotuloDaDescricao, janela) >= Base(cabecalho, janela) - 0.75, $"{rotulo}: o rótulo da descrição entra no cabeçalho");
+                Assert.True(Base(descricao, janela) <= Topo(fechar, janela) + 0.75, $"{rotulo}: a descrição ({Base(descricao, janela):0.#}) passa por baixo do botão Fechar (que começa em {Topo(fechar, janela):0.#})");
+                Assert.True(Base(fechar, janela) <= janela.Bounds.Height + 0.75, $"{rotulo}: o botão Fechar passou da borda de baixo");
+                Assert.True(descricao.Bounds.Height >= 80 - 0.75, $"{rotulo}: a descrição tem só {descricao.Bounds.Height:0.#} px");
+                Assert.True(descricao.Bounds.Height >= 100 || altura > 360, $"{rotulo}: a descrição tem {descricao.Bounds.Height:0.#} px; em 480 x 360 a folga para a fonte do Windows pede 100 px ou mais");
+            });
+
+            principal.Close();
+        });
+    }
+
+    [Fact]
+    public async Task Em_janela_alta_os_campos_continuam_um_por_linha_e_o_nome_e_o_SKU_quebram_de_linha()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            LigarOCdn(ambiente);
+            var (principal, editor, _) = await AbrirItensAsync(ambiente, comFoto: true);
+            UsarOProdutoExtremo(ambiente);
+
+            await ComAJanelaAbertaAsync(ambiente, editor, async (janela, modelo) =>
+            {
+                await modelo.Foto.CarregarAsync();
+                janela.Width = 600;
+                janela.Height = 760;
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+
+                var nome = janela.Achar<TextBlock>("NomeDoProdutoNaJanela");
+                Assert.Equal(0, nome.MaxLines);
+                Assert.Equal(TextTrimming.None, nome.TextTrimming);
+                Assert.Equal(TextWrapping.Wrap, nome.TextWrapping);
+                Assert.True(nome.Bounds.Height > 3 * nome.FontSize, "o nome inteiro devia aparecer em várias linhas na janela alta");
+                Assert.Equal(TextWrapping.Wrap, janela.Achar<TextBlock>("SkuDoProdutoNaJanela").TextWrapping);
+                Assert.True(Topo(janela.Achar<TextBlock>("SkuDoProdutoNaJanela"), janela) > Topo(janela.Achar<TextBlock>("IdDoProdutoNaJanela"), janela) + 8, "ID e SKU devem estar em linhas diferentes na janela alta");
+                Assert.Equal("Cód. barras", janela.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "RotuloDoEan").Text);
+            });
+
+            principal.Close();
+        });
+    }
+
+    // ---- a altura inicial da janela nunca passa de 90 % da área útil do monitor ----
+
+    [Theory]
+    [InlineData(512.0, 460.0)]
+    [InlineData(728.0, 520.0)]
+    [InlineData(1000.0, 520.0)]
+    [InlineData(400.0, 360.0)]
+    [InlineData(300.0, 270.0)]
+    public void A_altura_inicial_e_90_por_cento_da_area_util_no_maximo(double util, double esperada)
+    {
+        var (inicial, minima) = JanelaDeInformacoesDoProduto.AlturasPara(util);
+
+        Assert.Equal(esperada, inicial);
+        Assert.True(inicial <= (util * 0.9) + 1e-9, $"a altura inicial {inicial} passa de 90 % de {util}");
+        Assert.True(minima <= inicial, "a altura mínima nunca passa da inicial");
+        Assert.Equal((520.0, 360.0), JanelaDeInformacoesDoProduto.AlturasPara(null));
+    }
+
+    [Fact]
+    public void A_area_util_de_1366_por_768_a_150_por_cento_tem_uns_512_pixels_logicos()
+    {
+        Assert.Equal(512.0, JanelaDeInformacoesDoProduto.AlturaUtilLogica(new PixelRect(0, 0, 1366, 768), 1.5), 3);
+
+        // Com a barra de tarefas (40 px físicos) a área útil são 728 px físicos, uns 485 lógicos.
+        var logica = JanelaDeInformacoesDoProduto.AlturaUtilLogica(new PixelRect(0, 0, 1366, 728), 1.5);
+        Assert.Equal(728 / 1.5, logica, 3);
+        var (inicial, _) = JanelaDeInformacoesDoProduto.AlturasPara(logica);
+        Assert.True(inicial <= (logica * 0.9) + 1e-9);
+    }
+
+    [Fact]
+    public async Task Com_um_monitor_baixo_a_janela_abre_com_o_botao_Fechar_dentro_da_area_util()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            LigarOCdn(ambiente);
+            var (principal, editor, _) = await AbrirItensAsync(ambiente, comFoto: true);
+            UsarOProdutoExtremo(ambiente);
+            const double areaUtil = 512;
+
+            await ComAJanelaAbertaAsync(ambiente, editor, async (janela, modelo) =>
+            {
+                await modelo.Foto.CarregarAsync();
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+
+                Assert.True(janela.Height <= (areaUtil * 0.9) + 1e-9, $"a janela abriu com {janela.Height} px em uma área útil de {areaUtil}");
+                var fechar = janela.Achar<Button>("BotaoFecharInformacoes");
+                Assert.True(Base(fechar, janela) <= janela.Height + 0.75, "o botão Fechar ficou fora da janela");
+                Assert.True(janela.Achar<TextBox>("DescricaoDoProdutoNaJanela").Bounds.Height >= 80 - 0.75);
+            }, areaUtil);
 
             principal.Close();
         });

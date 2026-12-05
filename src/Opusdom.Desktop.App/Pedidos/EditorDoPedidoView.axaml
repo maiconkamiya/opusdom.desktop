@@ -493,10 +493,19 @@
                          Text="Nenhum item ainda. Digite o ID do produto acima (ou tecle F2 para pesquisar) e clique em Adicionar." IsVisible="{Binding SemItens}" />
 
               <!-- Cabecalho da tabela (so aparece com itens). -->
-              <!-- Colunas: #, foto (largura da foto, 40 px; 28 px na compacta, mais 6 de folga), ID, produto (nome e descricao), quantidade, preco, desconto, total, "Informacoes" e remover. Em 800 x 480 a coluna do produto tem ao menos 125 px: os numeros ocupam so o que as maiores cifras pedem. -->
-              <Grid Grid.Row="2" ColumnDefinitions="24,Auto,48,*,84,96,76,100,24,24" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
+              <!--
+                Colunas: # | foto (a largura da foto, 40 px, 28 px na compacta, mais 4 de folga) | ID | produto (nome e unidade) | quantidade | preco | desconto | total | "Informacoes" | remover.
+                Orcamento de largura em 800 x 480 (compacta), com a barra de rolagem do corpo do editor presente: a tabela tem 637 px (695 de area do editor menos o recuo do cartao e
+                os 12 px da margem direita). Fixas: # 24 + foto 28+4 + ID 56 + quantidade 82 + preco 88 + desconto 72 + total 100 + informacoes 24 + remover 24 = 502; sobram 135 para o
+                produto, 6 de margem e 129 de texto: o nome tem 125 px ou mais ("Brinde Promocional sem Foto" e "Arroz Agulhinha 5 kg" so ganham reticencias se passarem disso de
+                verdade). Cada coluna tem folga para a maior cifra na letra da densidade ampla (14 px, a mais larga) e do que ja cabia antes: ID de 7 algarismos (56 px a 14), quantidade
+                12.345,6789 (79), preco 1.234.567,89 (83; o cabecalho "Preco unit. (R$)" mede 84 a 12 px), desconto 999.999,99 (71) e total 121.932.630,99 (100, negrito).
+                O "Minimo R$ ..." fica na 2a linha e atravessa as colunas da quantidade e do preco (170 px), de modo que cabe em uma linha ate "Minimo R$ 9.999,99" (111 px).
+                A mesma lista de colunas esta em cada linha (abaixo): mudou aqui, mude la.
+              -->
+              <Grid Grid.Row="2" ColumnDefinitions="24,Auto,56,*,82,88,72,100,24,24" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
                 <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
-                <Border Grid.Column="1" Classes="espaco-da-foto-item" Margin="0,0,6,0" />
+                <Border Grid.Column="1" Classes="espaco-da-foto-item" Margin="0,0,4,0" />
                 <TextBlock Grid.Column="2" Classes="rotulo" Text="ID" />
                 <TextBlock Grid.Column="3" Classes="rotulo" Text="Produto" />
                 <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Quantidade" />
@@ -509,33 +518,31 @@
                 A tabela e somente leitura (A14.1): ninguem digita nas linhas. A linha e selecionavel; Enter ou duplo clique abrem o dialogo do item (editar, ou so ver
                 quando o pedido nao e mais editavel). Os erros da linha e o "Minimo" continuam como texto. Fica dentro da rolagem da tabela, que e quem rola.
               -->
-              <ScrollViewer Name="RolagemDaTabelaDeItens" Grid.Row="3" MinHeight="56" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <ScrollViewer Name="RolagemDaTabelaDeItens" Grid.Row="3" Classes="rolagem-da-tabela-de-itens" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <ListBox Name="TabelaDeItensDoPedido" Classes="tabela-de-itens-lista" Classes.somente-leitura="{Binding !Editavel}" ItemsSource="{Binding Itens}" SelectionMode="Single" Margin="0,0,12,0"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="AoDarDuploCliqueNoItem">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
                       <Border Classes="linha-de-tabela" Padding="0,4">
                         <StackPanel Spacing="4">
-                          <Grid ColumnDefinitions="24,Auto,48,*,84,96,76,100,24,24">
+                          <Grid ColumnDefinitions="24,Auto,56,*,82,88,72,100,24,24" RowDefinitions="Auto,Auto">
                             <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Text="{Binding Numero}" />
-                            <vw:FotoDoProdutoView Name="FotoDoItem" Grid.Column="1" Classes="foto-item" DataContext="{Binding Foto}" Margin="0,0,6,0" />
+                            <vw:FotoDoProdutoView Name="FotoDoItem" Grid.Column="1" Grid.RowSpan="2" Classes="foto-item" DataContext="{Binding Foto}" Margin="0,0,4,0" />
                             <TextBlock Name="TextoDoIdDoProdutoDoItem" Grid.Column="2" Classes="secundario" VerticalAlignment="Top" Text="{Binding IdDoProdutoTexto}" />
-                            <StackPanel Grid.Column="3" Spacing="2" VerticalAlignment="Top" Margin="0,0,8,0">
+                            <StackPanel Grid.Column="3" Grid.RowSpan="2" Spacing="2" VerticalAlignment="Top" Margin="0,0,6,0">
                               <TextBlock Name="TextoDaDescricaoDoItem" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding DescricaoTexto}" ToolTip.Tip="{Binding DescricaoTexto}" />
                               <TextBlock Classes="secundario" FontSize="12" Text="{Binding UnidadeTexto}" />
                             </StackPanel>
                             <TextBlock Name="TextoDaQuantidadeDoItem" Grid.Column="4" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding QuantidadeComErro}" Text="{Binding QuantidadeTexto}" />
-                            <StackPanel Grid.Column="5" Spacing="2">
-                              <TextBlock Name="TextoDoPrecoDoItem" HorizontalAlignment="Right" Classes.com-erro="{Binding PrecoComErro}" Text="{Binding PrecoTexto}" />
-                              <TextBlock Name="TextoDoMinimo" Classes="secundario" FontSize="12" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" Text="{Binding MinimoTexto}" />
-                            </StackPanel>
+                            <TextBlock Name="TextoDoPrecoDoItem" Grid.Column="5" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding PrecoComErro}" Text="{Binding PrecoTexto}" />
+                            <TextBlock Name="TextoDoMinimo" Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="2" Classes="secundario" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="NoWrap" Text="{Binding MinimoTexto}" />
                             <TextBlock Name="TextoDoDescontoDoItem" Grid.Column="6" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding DescontoComErro}" Text="{Binding DescontoNaTabelaTexto}" />
                             <TextBlock Name="TextoDoTotalDoItem" Grid.Column="7" VerticalAlignment="Top" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
-                            <Button Name="BotaoInformacoesDoItem" Grid.Column="8" Classes="link" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding MostrarInformacoesCommand}"
+                            <Button Name="BotaoInformacoesDoItem" Grid.Column="8" Grid.RowSpan="2" Classes="link" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding MostrarInformacoesCommand}"
                                     ToolTip.Tip="Informações do produto (F3)" AutomationProperties.Name="Informações do produto">
                               <Path Classes="icone" Data="{StaticResource Icone.Informacoes}" />
                             </Button>
-                            <Button Name="BotaoRemoverItem" Grid.Column="9" Classes="link remover-item" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}"
+                            <Button Name="BotaoRemoverItem" Grid.Column="9" Grid.RowSpan="2" Classes="link remover-item" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}"
                                     ToolTip.Tip="Remover item" AutomationProperties.Name="Remover item">
                               <Path Classes="icone" Data="{StaticResource Icone.Excluir}" />
                             </Button>

@@ -142,7 +142,7 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
             return;
         }
 
-        var janela = new JanelaDeInformacoesDoProduto(modelo);
+        var janela = new JanelaDeInformacoesDoProduto(modelo, JanelaDeInformacoesDoProduto.AlturaUtilDoMonitorDe(dona));
         _janelasDePesquisa.Push(janela);
         try
         {
