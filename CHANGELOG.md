@@ -3,6 +3,15 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.16.1] – 2026-12-05
+
+A descrição do item agora vem sempre do **cadastro do produto** e não pode ser alterada no pedido.
+
+### Corrigido
+
+- No diálogo do item, a descrição deixa de ser um campo editável: o nome do produto aparece no topo, como no cadastro, e o item é enviado ao servidor com a descrição do cadastro.
+- Pedidos em rascunho que tinham uma descrição digitada à mão voltam a mostrar a descrição do cadastro.
+
 ## [0.16.0] – 2026-12-05
 
 Os itens do pedido agora são editados num **diálogo do item**, e a lista deixa de ter campos para digitar.
