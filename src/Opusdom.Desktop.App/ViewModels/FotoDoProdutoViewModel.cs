@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Avalonia.Media.Imaging;
@@ -14,17 +15,18 @@ namespace Opusdom.Desktop.App.ViewModels;
 /// <summary>
 /// A foto de um produto para a tela (A17): o quadrado com a inicial do produto (cores da marca) enquanto não há foto, e a foto assim que ela chega. A foto
 /// vem do cache em disco (baixada uma vez, sem o token) e é decodificada em segundo plano já na largura em que aparece; nada disso trava a digitação do
-/// pedido. Sem foto cadastrada, sem internet para baixá-la ou com arquivo que não decodifica, o quadrado com a inicial fica.
+/// pedido. Sem foto cadastrada, sem internet para baixá-la ou com arquivo que não decodifica, o quadrado com a inicial fica. A foto que sai da tela
+/// (<see cref="Cancelar"/>) desiste do pedido que ainda não começou a baixar: rolar a lista depressa não deixa fila de fotos que ninguém mais vê.
 /// </summary>
 public sealed partial class FotoDoProdutoViewModel : ObservableObject
 {
-    /// <summary>A largura de decodificação das listas (tabela de itens, lista da aba Produto e pesquisa).</summary>
+    /// <summary>A medida do maior lado da foto decodificada nas listas (tabela de itens, lista da aba Produto e pesquisa).</summary>
     public const int LarguraDaLista = 96;
 
-    /// <summary>A largura de decodificação do diálogo do item.</summary>
+    /// <summary>A medida do maior lado da foto decodificada no diálogo do item.</summary>
     public const int LarguraDoDialogo = 128;
 
-    /// <summary>A largura de decodificação da janela de informações.</summary>
+    /// <summary>A medida do maior lado da foto decodificada na janela de informações.</summary>
     public const int LarguraDaJanela = 480;
 
     private readonly long _produtoId;
@@ -34,6 +36,7 @@ public sealed partial class FotoDoProdutoViewModel : ObservableObject
     private string? _imagemUrl;
     private bool _urlConhecida;
     private Task? _carga;
+    private CancellationTokenSource? _cancelamento;
 
     /// <summary>Cria a foto de um produto.</summary>
     /// <param name="produtoId">O id do produto.</param>
@@ -84,13 +87,38 @@ public sealed partial class FotoDoProdutoViewModel : ObservableObject
     public string NomeAcessivel => TemImagem ? $"Foto de {_nome}" : "Sem foto";
 
     /// <summary>
-    /// Começa a carga da foto, uma única vez (chamar de novo devolve a mesma tarefa). Roda o banco, o download e a decodificação fora da thread de interface e
-    /// só a atribuição do <see cref="Imagem"/> volta para ela. Nunca lança.
+    /// Começa a carga da foto, uma única vez (chamar de novo devolve a mesma tarefa), a não ser que a anterior tenha sido cancelada por <see cref="Cancelar"/>: aí
+    /// começa outra. Roda o banco, o download e a decodificação fora da thread de interface e só a atribuição do <see cref="Imagem"/> volta para ela. Nunca lança.
     /// </summary>
     /// <returns>Conclui quando a foto apareceu ou ficou claro que não vai aparecer.</returns>
-    public Task CarregarAsync() => _carga ??= CarregarDeVerdadeAsync();
+    public Task CarregarAsync()
+    {
+        if (_carga is not null)
+        {
+            return _carga;
+        }
 
-    private async Task CarregarDeVerdadeAsync()
+        _cancelamento = new CancellationTokenSource();
+
+        return _carga = CarregarDeVerdadeAsync(_cancelamento.Token);
+    }
+
+    /// <summary>
+    /// A foto saiu da tela: desiste da carga que ainda não terminou. O pedido que ainda espera vaga de download sai da fila; o download que já começou termina e
+    /// a foto fica no disco. Voltar à tela (<see cref="CarregarAsync"/>) recomeça a carga.
+    /// </summary>
+    public void Cancelar()
+    {
+        if (_carga is { IsCompleted: false } && _cancelamento is { } cancelamento)
+        {
+            _carga = null;
+            _cancelamento = null;
+            cancelamento.Cancel();
+            cancelamento.Dispose();
+        }
+    }
+
+    private async Task CarregarDeVerdadeAsync(CancellationToken cancelamento)
     {
         if (_servicos is null)
         {
@@ -107,10 +135,11 @@ public sealed partial class FotoDoProdutoViewModel : ObservableObject
                     _urlConhecida = true;
                 }
 
-                var caminho = await _servicos.Imagens.ObterCaminhoOuBaixarAsync(_produtoId, _imagemUrl).ConfigureAwait(false);
+                var caminho = await _servicos.Imagens.ObterCaminhoOuBaixarAsync(_produtoId, _imagemUrl, cancelamento).ConfigureAwait(false);
+                cancelamento.ThrowIfCancellationRequested();
 
                 return caminho is null ? null : CacheDeBitmapsDasFotos.Obter(caminho, _largura);
-            });
+            }, cancelamento);
             if (bitmap is not null)
             {
                 Imagem = bitmap;

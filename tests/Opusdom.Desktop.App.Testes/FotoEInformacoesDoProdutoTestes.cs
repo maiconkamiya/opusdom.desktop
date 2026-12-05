@@ -35,12 +35,15 @@ public sealed class FotoEInformacoesDoProdutoTestes
     private const string Descricao = "Café torrado e moído na hora.\nEmbalagem a vácuo de 500 g.\nConservar em local seco e arejado.";
 
     /// <summary>Um PNG de verdade (200 x 200), gerado pelo próprio Avalonia: a decodificação na largura da lista é a real.</summary>
-    internal static byte[] Png(Color cor, int lado = 200)
+    internal static byte[] Png(Color cor, int lado = 200) => Png(cor, lado, lado);
+
+    /// <summary>Um PNG de verdade, de uma cor só, com a largura e a altura pedidas (a foto larga 4:1 e a alta 1:3 dos testes de proporção).</summary>
+    internal static byte[] Png(Color cor, int largura, int altura)
     {
-        using var bitmap = new WriteableBitmap(new PixelSize(lado, lado), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var bitmap = new WriteableBitmap(new PixelSize(largura, altura), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using (var quadro = bitmap.Lock())
         {
-            var pixels = new int[lado * lado];
+            var pixels = new int[largura * altura];
             Array.Fill(pixels, unchecked((int)cor.ToUInt32()));
             Marshal.Copy(pixels, 0, quadro.Address, pixels.Length);
         }
@@ -615,6 +618,219 @@ public sealed class FotoEInformacoesDoProdutoTestes
                 return Task.CompletedTask;
             });
 
+            principal.Close();
+        });
+    }
+
+    // ---- foto que não é quadrada: inteira no quadro e decodificada pelo maior lado ----
+
+    private static readonly Color CorDaFoto = Color.FromRgb(20, 45, 78);
+    private static readonly Color CorDoFundoDoQuadro = Color.FromRgb(0xF5, 0xF7, 0xFA);
+
+    private static Color Pixel(WriteableBitmap quadro, int x, int y)
+    {
+        using var travado = quadro.Lock();
+        var bytes = new byte[4];
+        Marshal.Copy(travado.Address + (y * travado.RowBytes) + (x * 4), bytes, 0, 4);
+
+        return travado.Format == PixelFormat.Bgra8888 ? Color.FromRgb(bytes[2], bytes[1], bytes[0]) : Color.FromRgb(bytes[0], bytes[1], bytes[2]);
+    }
+
+    private static bool Parecidas(Color a, Color b) => Math.Abs(a.R - b.R) <= 6 && Math.Abs(a.G - b.G) <= 6 && Math.Abs(a.B - b.B) <= 6;
+
+    [Fact]
+    public async Task A_foto_e_decodificada_pelo_maior_lado_e_mantem_a_proporcao()
+    {
+        await SessaoDeInterface.Rodar(() =>
+        {
+            using var pasta = new Opusdom.Desktop.Core.Testes.PastaTemporaria();
+            CacheDeBitmapsDasFotos.Limpar();
+            string Gravar(string nome, int largura, int altura)
+            {
+                var caminho = Path.Combine(pasta.Caminho, nome);
+                File.WriteAllBytes(caminho, Png(CorDaFoto, largura, altura));
+
+                return caminho;
+            }
+
+            var larga = CacheDeBitmapsDasFotos.Obter(Gravar("larga.png", 400, 100), FotoDoProdutoViewModel.LarguraDaLista)!;
+            var alta = CacheDeBitmapsDasFotos.Obter(Gravar("alta.png", 100, 300), FotoDoProdutoViewModel.LarguraDaLista)!;
+            var quadrada = CacheDeBitmapsDasFotos.Obter(Gravar("quadrada.png", 200, 200), FotoDoProdutoViewModel.LarguraDaLista)!;
+
+            Assert.Equal(new PixelSize(96, 24), larga.PixelSize);
+            Assert.Equal(new PixelSize(32, 96), alta.PixelSize);
+            Assert.Equal(new PixelSize(96, 96), quadrada.PixelSize);
+            CacheDeBitmapsDasFotos.Limpar();
+
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(400, 100, "foto-lista")]
+    [InlineData(100, 300, "foto-lista")]
+    [InlineData(400, 100, "foto-janela")]
+    [InlineData(100, 300, "foto-janela")]
+    public async Task A_foto_larga_ou_alta_aparece_inteira_no_quadro_e_o_que_sobra_fica_no_fundo_neutro_da_marca(int largura, int altura, string tamanho)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var principal = ambiente.Abrir();
+            var png = Png(CorDaFoto, largura, altura);
+            ambiente.RespostaDasImagens = (_, _) => Task.FromResult(RespostaDeImagem(png));
+            var servicos = new ServicosDoProduto(ambiente.Cadastros.Catalogo, ambiente.Cadastros.Imagens, ambiente.Cadastros.Estoque);
+            var lado = tamanho == "foto-lista" ? FotoDoProdutoViewModel.LarguraDaLista : FotoDoProdutoViewModel.LarguraDaJanela;
+            var modelo = new FotoDoProdutoViewModel(1, "Café Torrado 500 g", servicos, lado, UrlDoCafe);
+            var foto = new FotoDoProdutoView { DataContext = modelo, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+            foto.Classes.Add(tamanho);
+            var janela = new Window { Width = 400, Height = 300, Content = foto };
+            janela.Show();
+            await modelo.CarregarAsync();
+            AuxiliarDeInterface.Assentar();
+            AuxiliarDeInterface.Assentar();
+
+            var quadro = (double)(tamanho == "foto-lista" ? 48 : 200);
+            Assert.Equal(quadro, foto.Bounds.Width);
+            Assert.Equal(quadro, foto.Bounds.Height);
+            var bitmap = Assert.IsAssignableFrom<Bitmap>(modelo.Imagem);
+            Assert.Equal((double)largura / altura, (double)bitmap.PixelSize.Width / bitmap.PixelSize.Height, 0.05);
+            Assert.Equal(lado, Math.Max(bitmap.PixelSize.Width, bitmap.PixelSize.Height));
+
+            // O tamanho em que a imagem é desenhada: mantém a proporção e nunca passa do quadro.
+            var imagem = foto.Achar<Image>("ImagemDaFoto");
+            Assert.Equal(Stretch.Uniform, imagem.Stretch);
+            var desenhada = Stretch.Uniform.CalculateSize(imagem.Bounds.Size, bitmap.Size);
+            Assert.Equal((double)largura / altura, desenhada.Width / desenhada.Height, 0.05);
+            Assert.True(desenhada.Width <= quadro + 0.75 && desenhada.Height <= quadro + 0.75);
+
+            // Nos pixels: o centro é a foto e a faixa que sobra (em cima da larga, nos lados da alta) é o fundo neutro, não a foto esticada ou cortada.
+            var desenho = janela.CaptureRenderedFrame()!;
+            var centro = (int)(quadro / 2);
+            Assert.True(Parecidas(CorDaFoto, Pixel(desenho, centro, centro)), $"o centro do quadro devia ser a foto, mas é {Pixel(desenho, centro, centro)}");
+            var (x, y) = largura > altura ? (centro, 4) : (4, centro);
+            Assert.True(Parecidas(CorDoFundoDoQuadro, Pixel(desenho, x, y)), $"a sobra do quadro em ({x},{y}) devia ser o fundo da marca, mas é {Pixel(desenho, x, y)}");
+            janela.Close();
+            principal.Close();
+        });
+    }
+
+    // ---- sair da tela cancela o pedido pendente de foto ----
+
+    [Fact]
+    public async Task A_foto_que_sai_da_tela_cancela_o_pedido_pendente_e_a_que_volta_pede_de_novo()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var principal = ambiente.Abrir();
+            var png = Png(CorDaFoto);
+            var portoes = new System.Collections.Concurrent.ConcurrentDictionary<int, TaskCompletionSource>();
+            TaskCompletionSource Portao(int id) => portoes.GetOrAdd(id, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            ambiente.RespostaDasImagens = async (requisicao, cancelamento) =>
+            {
+                await Portao(int.Parse(Path.GetFileNameWithoutExtension(requisicao.RequestUri!.AbsolutePath), System.Globalization.CultureInfo.InvariantCulture)).Task.WaitAsync(cancelamento);
+
+                return RespostaDeImagem(png);
+            };
+            var servicos = new ServicosDoProduto(ambiente.Cadastros.Catalogo, ambiente.Cadastros.Imagens, ambiente.Cadastros.Estoque);
+            var painel = new StackPanel();
+            var modelos = Enumerable.Range(1, 8).Select(id => new FotoDoProdutoViewModel(id, $"Produto {id}", servicos, FotoDoProdutoViewModel.LarguraDaLista, $"https://cdn.demonstracao.test/fotos/{id}.png")).ToList();
+            var fotos = modelos.Select(modelo => new FotoDoProdutoView { DataContext = modelo, Width = 20, Height = 20 }).ToList();
+            foreach (var foto in fotos.Take(4))
+            {
+                painel.Children.Add(foto);
+            }
+
+            var janela = new Window { Width = 300, Height = 400, Content = painel };
+            janela.Show();
+            AuxiliarDeInterface.Assentar();
+            await AuxiliarDeInterface.AguardarAteAsync(() => ambiente.CdnDasFotos.Requisicoes.Count == Opusdom.Desktop.Core.Cadastros.CacheDeImagensDoProduto.MaximoEmParalelo);
+
+            // Os 4 primeiros baixam; as outras 4 entram na tela e esperam vaga. Elas saem da tela (a lista rolou): cancelam o pedido.
+            foreach (var foto in fotos.Skip(4))
+            {
+                painel.Children.Add(foto);
+            }
+
+            AuxiliarDeInterface.Assentar();
+            await Task.Delay(200);
+            foreach (var foto in fotos.Skip(4))
+            {
+                painel.Children.Remove(foto);
+            }
+
+            AuxiliarDeInterface.Assentar();
+            foreach (var id in Enumerable.Range(1, 8))
+            {
+                Portao(id).TrySetResult();
+            }
+
+            await Task.WhenAll(modelos.Take(4).Select(modelo => modelo.CarregarAsync()));
+            AuxiliarDeInterface.Assentar();
+            await Task.Delay(100);
+            Assert.Equal(4, ambiente.CdnDasFotos.Requisicoes.Count);
+            Assert.All(modelos.Take(4), modelo => Assert.NotNull(modelo.Imagem));
+            Assert.All(modelos.Skip(4), modelo => Assert.Null(modelo.Imagem));
+
+            // A 5ª volta para a tela: o pedido recomeça e a foto aparece.
+            painel.Children.Add(fotos[4]);
+            AuxiliarDeInterface.Assentar();
+            await modelos[4].CarregarAsync();
+            Assert.NotNull(modelos[4].Imagem);
+            Assert.Equal(5, ambiente.CdnDasFotos.Requisicoes.Count);
+            janela.Close();
+            principal.Close();
+        });
+    }
+
+    [Fact]
+    public async Task A_linha_que_passa_a_mostrar_outro_produto_cancela_a_carga_do_produto_anterior()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            var principal = ambiente.Abrir();
+            var png = Png(CorDaFoto);
+            var portao = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ambiente.RespostaDasImagens = async (_, cancelamento) =>
+            {
+                await portao.Task.WaitAsync(cancelamento);
+
+                return RespostaDeImagem(png);
+            };
+            var servicos = new ServicosDoProduto(ambiente.Cadastros.Catalogo, ambiente.Cadastros.Imagens, ambiente.Cadastros.Estoque);
+            var ocupadas = Enumerable.Range(1, 4).Select(id => new FotoDoProdutoViewModel(id, $"Produto {id}", servicos, FotoDoProdutoViewModel.LarguraDaLista, $"https://cdn.demonstracao.test/fotos/{id}.png")).ToList();
+            var painel = new StackPanel();
+            foreach (var modelo in ocupadas)
+            {
+                painel.Children.Add(new FotoDoProdutoView { DataContext = modelo, Width = 20, Height = 20 });
+            }
+
+            var reaproveitada = new FotoDoProdutoView { Width = 20, Height = 20 };
+            var antiga = new FotoDoProdutoViewModel(5, "Produto 5", servicos, FotoDoProdutoViewModel.LarguraDaLista, "https://cdn.demonstracao.test/fotos/5.png");
+            var nova = new FotoDoProdutoViewModel(6, "Produto 6", servicos, FotoDoProdutoViewModel.LarguraDaLista, "https://cdn.demonstracao.test/fotos/6.png");
+            painel.Children.Add(reaproveitada);
+            var janela = new Window { Width = 300, Height = 400, Content = painel };
+            janela.Show();
+            AuxiliarDeInterface.Assentar();
+            await AuxiliarDeInterface.AguardarAteAsync(() => ambiente.CdnDasFotos.Requisicoes.Count == Opusdom.Desktop.Core.Cadastros.CacheDeImagensDoProduto.MaximoEmParalelo);
+            reaproveitada.DataContext = antiga;
+            AuxiliarDeInterface.Assentar();
+            await Task.Delay(200);
+
+            // A lista reaproveitou a linha para outro produto (o 5 saiu da tela, o 6 entrou): só o 6 continua na fila.
+            reaproveitada.DataContext = nova;
+            AuxiliarDeInterface.Assentar();
+            portao.TrySetResult();
+            await Task.WhenAll(ocupadas.Select(modelo => modelo.CarregarAsync()));
+            await nova.CarregarAsync();
+            AuxiliarDeInterface.Assentar();
+
+            Assert.NotNull(nova.Imagem);
+            Assert.Null(antiga.Imagem);
+            Assert.DoesNotContain(ambiente.CdnDasFotos.Requisicoes, requisicao => requisicao.Endereco.AbsolutePath.EndsWith("/5.png", StringComparison.Ordinal));
+            janela.Close();
             principal.Close();
         });
     }

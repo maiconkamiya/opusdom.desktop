@@ -61,4 +61,20 @@ internal static class AuxiliarDeInterface
         raiz.GetVisualDescendants().OfType<T>().Any(controle => controle.Name == nome);
 
     public static void Assentar() => Dispatcher.UIThread.RunJobs();
+
+    /// <summary>Espera (até 10 s, deixando a interface trabalhar) uma condição que depende de trabalho em segundo plano.</summary>
+    public static async Task AguardarAteAsync(Func<bool> condicao)
+    {
+        var limite = DateTime.UtcNow.AddSeconds(10);
+        while (!condicao())
+        {
+            if (DateTime.UtcNow > limite)
+            {
+                throw new TimeoutException("A condição esperada não aconteceu em 10 s.");
+            }
+
+            await Task.Delay(10);
+            Assentar();
+        }
+    }
 }

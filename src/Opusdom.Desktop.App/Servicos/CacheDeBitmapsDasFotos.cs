@@ -8,7 +8,8 @@ namespace Opusdom.Desktop.App.Servicos;
 
 /// <summary>
 /// Os bitmaps das fotos já decodificados, no máximo <see cref="Capacidade"/> na memória (o que ficou mais tempo sem uso sai primeiro). A foto é decodificada já na
-/// largura em que aparece (96 px nas listas, 480 px na janela de informações), então uma lista com centenas de produtos não guarda centenas de fotos grandes.
+/// medida em que aparece (o <b>maior lado</b> com 96 px nas listas e 480 px na janela de informações: a foto larga ou alta mantém a proporção e fica nítida
+/// inteira no quadro), então uma lista com centenas de produtos não guarda centenas de fotos grandes.
 /// Os bitmaps que saem do cache não são descartados à força: uma tela que ainda os mostra continua desenhando, e o coletor de lixo cuida do resto.
 /// </summary>
 internal static class CacheDeBitmapsDasFotos
@@ -32,9 +33,9 @@ internal static class CacheDeBitmapsDasFotos
         }
     }
 
-    /// <summary>Devolve o bitmap do arquivo na largura pedida, decodificando-o se ainda não está na memória.</summary>
+    /// <summary>Devolve o bitmap do arquivo com o maior lado na medida pedida, decodificando-o se ainda não está na memória.</summary>
     /// <param name="caminho">O arquivo da foto.</param>
-    /// <param name="largura">A largura de decodificação, em pixels.</param>
+    /// <param name="largura">A medida do maior lado (largura da foto larga ou quadrada, altura da foto alta), em pixels.</param>
     /// <returns>O bitmap, ou <c>null</c> se o arquivo não existe ou não é uma imagem que o Avalonia decodifica.</returns>
     public static Bitmap? Obter(string caminho, int largura)
     {
@@ -52,8 +53,7 @@ internal static class CacheDeBitmapsDasFotos
         Bitmap bitmap;
         try
         {
-            using var fluxo = File.OpenRead(caminho);
-            bitmap = Bitmap.DecodeToWidth(fluxo, largura, BitmapInterpolationMode.MediumQuality);
+            bitmap = Decodificar(caminho, largura);
         }
         catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException or InvalidDataException)
         {
@@ -77,6 +77,32 @@ internal static class CacheDeBitmapsDasFotos
 
             return bitmap;
         }
+    }
+
+    /// <summary>
+    /// Decodifica pelo maior lado: primeiro pela largura (a foto larga ou quadrada já sai com o lado maior na medida pedida) e, se a foto é mais alta que larga,
+    /// de novo pela altura. Decodificar a foto alta só pela largura a deixaria com poucos pixels de altura e borrada no quadro.
+    /// </summary>
+    private static Bitmap Decodificar(string caminho, int lado)
+    {
+        var porLargura = Abrir(caminho, lado, pelaAltura: false);
+        if (porLargura.PixelSize.Height <= porLargura.PixelSize.Width)
+        {
+            return porLargura;
+        }
+
+        porLargura.Dispose();
+
+        return Abrir(caminho, lado, pelaAltura: true);
+    }
+
+    private static Bitmap Abrir(string caminho, int lado, bool pelaAltura)
+    {
+        using var fluxo = File.OpenRead(caminho);
+
+        return pelaAltura
+            ? Bitmap.DecodeToHeight(fluxo, lado, BitmapInterpolationMode.MediumQuality)
+            : Bitmap.DecodeToWidth(fluxo, lado, BitmapInterpolationMode.MediumQuality);
     }
 
     /// <summary>Esquece todos os bitmaps (os testes usam).</summary>
