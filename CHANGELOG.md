@@ -3,6 +3,22 @@
 Todas as mudanças do OpusDom Desktop ficam neste arquivo, escritas para quem usa o aplicativo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e as versões seguem o [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.17.0] – 2026-12-05
+
+O pedido de venda agora mostra a **foto do produto** e uma janela com **mais informações**, para tirar dúvidas do cliente e do vendedor.
+
+### Adicionado
+
+- Foto do produto na aba "Itens", na lista da aba "Produto", na pesquisa de produto e no diálogo do item. Produto sem foto, ou sem internet para baixá-la, mostra um quadrado com a inicial do nome.
+- Botão "Informações" (e tecla F3) na linha do item, na lista de produtos e no diálogo do item. A janela mostra a foto grande, nome, ID, SKU, EAN, unidade, seção, descrição completa e o preço de tabela. O estoque disponível aparece quando há internet; sem ela, a janela avisa "Disponível apenas online".
+
+### Alterado
+
+- Na tabela de itens, o cabeçalho "Produto e descrição" passou a "Produto" e as colunas foram reajustadas para a foto.
+- O diálogo do item ficou mais largo (640 px) para caber a foto e o botão sem cortar o nome.
+- Na primeira sincronização depois da atualização, os produtos são baixados de novo por inteiro, uma única vez, para trazer foto e descrição. As fotos e descrições só aparecem quando o servidor estiver atualizado (versão 1.91.0 ou mais nova).
+- Ao sair da conta, as fotos guardadas no computador também são apagadas.
+
 ## [0.16.1] – 2026-12-05
 
 A descrição do item agora vem sempre do **cadastro do produto** e não pode ser alterada no pedido.
