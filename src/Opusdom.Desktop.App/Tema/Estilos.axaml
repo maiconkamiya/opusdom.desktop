@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:pd="using:Opusdom.Desktop.App.Pedidos">
+        xmlns:pd="using:Opusdom.Desktop.App.Pedidos"
+        xmlns:vw="using:Opusdom.Desktop.App.Views">
 
   <!--
     Estilos do OpusDom Desktop sobre o tema Fluent: tokens da marca (Marca.axaml), tema claro apenas, sem gradiente e sem sombra.
@@ -239,6 +240,65 @@
   <Style Selector="ListBox.somente-leitura Button.remover-item">
     <Setter Property="IsVisible" Value="False" />
   </Style>
+  <!--
+    A foto do produto (A17): quadrado de borda fina e cantos pequenos, com a inicial em cima do fundo da superficie enquanto nao ha foto. O tamanho vem da classe:
+    foto-item (tabela de itens, 40 px; 28 px na densidade compacta), foto-lista (lista da aba Produto e pesquisa, 48 px), foto-dialogo (dialogo do item, 64 px) e
+    foto-janela (janela de informacoes, 200 px). Sem gradiente e sem sombra.
+  -->
+  <Style Selector="vw|FotoDoProdutoView">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView Border.quadro-da-foto">
+    <Setter Property="Background" Value="{StaticResource Marca.Superficie}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Marca.Borda}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView TextBlock.inicial-da-foto">
+    <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="16" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-item">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="40" />
+  </Style>
+  <!-- O espaco do cabecalho da tabela de itens onde ficam as fotos (a mesma largura da foto da linha). -->
+  <Style Selector="Border.espaco-da-foto-item">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="1" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-lista">
+    <Setter Property="Width" Value="48" />
+    <Setter Property="Height" Value="48" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-lista TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="20" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-dialogo">
+    <Setter Property="Width" Value="64" />
+    <Setter Property="Height" Value="64" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-dialogo TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="26" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-janela">
+    <Setter Property="Width" Value="200" />
+    <Setter Property="Height" Value="200" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-janela TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="72" />
+  </Style>
+  <!-- Janela de informacoes baixa: a foto encolhe para o cabecalho deixar espaco a descricao (a unica que rola). -->
+  <Style Selector="vw|FotoDoProdutoView.foto-janela.foto-reduzida">
+    <Setter Property="Width" Value="120" />
+    <Setter Property="Height" Value="120" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-janela.foto-reduzida TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="44" />
+  </Style>
+
   <!-- Numero com erro na linha da tabela: so a cor muda para o vermelho da marca (o texto do erro vem abaixo da linha). -->
   <Style Selector="TextBlock.com-erro">
     <Setter Property="Foreground" Value="{StaticResource Marca.Erro}" />
@@ -594,6 +654,37 @@
   <Style Selector="pd|EditorDoPedidoView.compacta Grid.aba-de-itens">
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
+  <!-- A foto da tabela de itens e menor na compacta (28 px), para a linha do item nao crescer. -->
+  <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-item">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta Border.espaco-da-foto-item">
+    <Setter Property="Width" Value="28" />
+  </Style>
+  <!-- A lista da aba Produto no editor: foto de 40 px e linha de 48 px (em 1366 x 768 cabem 5 linhas inteiras com folga). Na compacta, foto de 32 px e linha de uns 38 px: em 800 x 480 cabem 3 inteiras; a de 64 px mostrava so 1. -->
+  <Style Selector="pd|EditorDoPedidoView vw|FotoDoProdutoView.foto-lista">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="40" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView ListBox.lista-de-produtos ListBoxItem">
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-lista">
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-lista TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ListBox.lista-de-produtos ListBoxItem">
+    <Setter Property="Padding" Value="12,3" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta vw|FotoDoProdutoView.foto-item TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.bloco-de-aba">
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
@@ -602,6 +693,13 @@
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.tabela-de-itens">
     <Setter Property="Padding" Value="10,4,10,0" />
+  </Style>
+  <!-- A area das linhas da tabela de itens nunca fica menor que uma linha: 56 px (a linha mais alta) e, na compacta, 46 (a linha daquela densidade). Sao 10 px a menos que a aba exige de altura em 800 x 480: a fonte do Windows (100 e 150 %) soma ate 7 px a mais, e sem folga o corpo do editor passava 2 a 7 px, abria a barra de rolagem de 17 px e tirava largura da coluna do nome. -->
+  <Style Selector="ScrollViewer.rolagem-da-tabela-de-itens">
+    <Setter Property="MinHeight" Value="56" />
+  </Style>
+  <Style Selector="pd|EditorDoPedidoView.compacta ScrollViewer.rolagem-da-tabela-de-itens">
+    <Setter Property="MinHeight" Value="46" />
   </Style>
   <Style Selector="pd|EditorDoPedidoView.compacta Border.totais-da-aba">
     <Setter Property="Padding" Value="12,2" />

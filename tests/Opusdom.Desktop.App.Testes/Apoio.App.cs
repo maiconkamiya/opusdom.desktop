@@ -157,6 +157,21 @@ internal sealed class DialogosFalsos : IServicoDeDialogos
         return modelo.Resultado;
     }
 
+    /// <summary>As janelas de informações do produto que a interface abriu, na ordem.</summary>
+    public List<InformacoesDoProdutoViewModel> InformacoesAbertas { get; } = [];
+
+    /// <summary>O que o "usuário" faz na janela de informações (lê os textos, espera o estoque). Sem ação, a janela é fechada na hora.</summary>
+    public Func<InformacoesDoProdutoViewModel, Task>? AoMostrarInformacoes { get; set; }
+
+    public async Task MostrarInformacoesDoProdutoAsync(InformacoesDoProdutoViewModel modelo)
+    {
+        InformacoesAbertas.Add(modelo);
+        if (AoMostrarInformacoes is { } acao)
+        {
+            await acao(modelo);
+        }
+    }
+
     /// <summary>O "usuário" digita nos campos do diálogo do item (só os que vierem) e confirma.</summary>
     /// <param name="quantidade">O texto da quantidade; <c>null</c> deixa o que veio.</param>
     /// <param name="preco">O texto do valor unitário; <c>null</c> deixa o que veio.</param>
@@ -220,6 +235,7 @@ internal sealed class AmbienteDeApp : IDisposable
 {
     private JanelaPrincipalViewModel? _viewModel;
     private HttpClient? _httpDoDownload;
+    private CacheDeImagensDoProduto? _imagens;
 
     public AmbienteDeApp()
     {
@@ -228,6 +244,8 @@ internal sealed class AmbienteDeApp : IDisposable
         Clientes = new ServidorDeClientesFalso(Servidor, Nucleo.Relogio);
         Clientes.Instalar(Nucleo.Manipulador);
         Consultas = new ServidorDeConsultasFalso(Nucleo.Manipulador);
+        CdnDasFotos = new ManipuladorDeDownload((requisicao, cancelamento) =>
+            RespostaDasImagens is { } resposta ? resposta(requisicao, cancelamento) : throw new HttpRequestException("Sem internet."));
     }
 
     /// <summary>O servidor de consultas falso (<c>GET /consultas/cnpj</c>, <c>/cep</c> e <c>/cadastro-sefaz</c>), com respostas de uma "Comercial Rio Negro Ltda" fictícia.</summary>
@@ -237,6 +255,15 @@ internal sealed class AmbienteDeApp : IDisposable
     public ServidorDeClientesFalso Clientes { get; }
 
     public Ambiente Nucleo { get; } = new();
+
+    /// <summary>O CDN das fotos simulado: registra cada requisição (endereço e se levava o token) e responde com <see cref="RespostaDasImagens"/>; sem ela, a rede cai (sem internet).</summary>
+    public ManipuladorDeDownload CdnDasFotos { get; private set; } = null!;
+
+    /// <summary>A resposta do CDN das fotos; <c>null</c> deixa o CDN fora do ar (a foto não chega e o quadrado com a inicial fica).</summary>
+    public Func<HttpRequestMessage, System.Threading.CancellationToken, Task<HttpResponseMessage>>? RespostaDasImagens { get; set; }
+
+    /// <summary>A consulta de estoque falsa: o teste escolhe o que ela devolve (<c>null</c> é offline, 403 ou 404).</summary>
+    public EstoqueFalso Estoque { get; } = new();
 
     public ServidorFalso Servidor { get; } = new();
 
@@ -301,7 +328,8 @@ internal sealed class AmbienteDeApp : IDisposable
     {
         Nucleo.Sessao.Restaurar();
         Monitor = new MonitorDeConexao(Nucleo.Api, Agendador, Rede, Nucleo.Relogio);
-        Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio);
+        _imagens = new CacheDeImagensDoProduto(CdnDasFotos, CacheDeImagensDoProduto.PastaDoBanco(Nucleo.Banco.PastaDeDados), Nucleo.Relogio);
+        Cadastros = new CadastrosLocais(Nucleo.Banco, Nucleo.Api, Nucleo.Sessao, Monitor, AgendadorDoCiclo, Nucleo.Relogio, _imagens, Estoque);
         Pedidos = new PedidosLocais(Nucleo.Banco, Cadastros.Catalogo, Cadastros.Precos, Nucleo.Relogio);
         Envio = new EnvioDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Alarme, Cadastros);
         Acompanhamento = new AcompanhamentoDePedidos(Pedidos, Nucleo.Api, Nucleo.Sessao, Monitor, Envio, AgendadorDoAcompanhamento);
@@ -370,7 +398,25 @@ internal sealed class AmbienteDeApp : IDisposable
         Acompanhamento?.Dispose();
         Envio?.Dispose();
         Cadastros?.Dispose();
+        _imagens?.Dispose();
         Monitor?.Dispose();
         Nucleo.Dispose();
+    }
+}
+
+/// <summary>A consulta de estoque do teste: devolve o que o teste combinar e registra os pedidos.</summary>
+internal sealed class EstoqueFalso : IConsultaDeEstoque
+{
+    /// <summary>O estoque devolvido; <c>null</c> simula offline, 403, 404 ou erro.</summary>
+    public decimal? Quantidade { get; set; }
+
+    /// <summary>Os produtos consultados (id, empresa).</summary>
+    public List<(long ProdutoId, long EmpresaId)> Consultas { get; } = [];
+
+    public Task<decimal?> ConsultarAsync(long produtoId, long empresaId, System.Threading.CancellationToken cancelamento)
+    {
+        Consultas.Add((produtoId, empresaId));
+
+        return Task.FromResult(Quantidade);
     }
 }

@@ -55,6 +55,9 @@ public sealed class BancoLocal
     /// <summary>O caminho do <c>dados.db</c>.</summary>
     public string CaminhoDoArquivo { get; }
 
+    /// <summary>A pasta de dados deste computador (a do <c>dados.db</c>): o cache de fotos dos produtos mora dentro dela e sai junto no <see cref="Apagar"/>.</summary>
+    public string PastaDeDados => _pasta;
+
     /// <summary>A maior versão de esquema que este banco conhece.</summary>
     public int VersaoConhecida => _migracoes.Count;
 
@@ -163,12 +166,14 @@ public sealed class BancoLocal
     /// transação, com o arquivo no lugar: quem abre uma conexão no meio, de qualquer thread (uma tela relendo o estado, um ciclo que ainda não parou),
     /// vê o banco de antes ou o vazio já com o esquema, nunca um arquivo sem tabelas nem um arquivo novo reanimado pelo diário (<c>-wal</c>) velho.
     /// Apagar o arquivo e recriá-lo, em dois passos, não tem essa garantia (e no Windows nem apaga com uma conexão aberta). O que sobrou nas páginas
-    /// livres e no diário é zerado em seguida (<c>secure_delete</c>, <c>VACUUM</c>, <c>wal_checkpoint</c>).
+    /// livres e no diário é zerado em seguida (<c>secure_delete</c>, <c>VACUUM</c>, <c>wal_checkpoint</c>). A pasta das fotos dos produtos
+    /// (<see cref="Cadastros.CacheDeImagensDoProduto.NomeDaPasta"/>) também sai: nada da conta anterior fica neste computador.
     /// </summary>
     public void Apagar()
     {
         lock (_trava)
         {
+            ApagarAPastaDeImagens();
             try
             {
                 LimparEmUmaTransacao();
@@ -179,6 +184,22 @@ public sealed class BancoLocal
                 ApagarOsArquivos();
                 Abrir();
             }
+        }
+    }
+
+    private void ApagarAPastaDeImagens()
+    {
+        try
+        {
+            var pasta = Path.Combine(_pasta, Cadastros.CacheDeImagensDoProduto.NomeDaPasta);
+            if (Directory.Exists(pasta))
+            {
+                Directory.Delete(pasta, recursive: true);
+            }
+        }
+        catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException)
+        {
+            // Uma foto em uso (o Windows não apaga arquivo aberto) não impede sair da conta; o que sobrar é só foto de produto, sem dado da conta.
         }
     }
 

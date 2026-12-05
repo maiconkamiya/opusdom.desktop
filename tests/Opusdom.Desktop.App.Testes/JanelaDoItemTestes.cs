@@ -45,8 +45,17 @@ public sealed class JanelaDoItemTestes
 
         return new DialogoDoItemViewModel(
             modo,
-            new DadosDoItemNoDialogo(1, nome, "UN", sku, ean, precoDeTabela, true, quantidade, preco ?? (precoDeTabela is null ? string.Empty : Formatacao.Moeda(precoDeTabela.Final)), desconto));
+            new DadosDoItemNoDialogo(1, nome, "UN", sku, ean, precoDeTabela, true, quantidade, preco ?? (precoDeTabela is null ? string.Empty : Formatacao.Moeda(precoDeTabela.Final)), desconto),
+            mostrarInformacoes: () =>
+            {
+                InformacoesPedidas++;
+
+                return Task.CompletedTask;
+            });
     }
+
+    /// <summary>Quantas vezes o botão "Informações" ou o F3 do diálogo pediram as informações do produto (A17).</summary>
+    private static int InformacoesPedidas;
 
     private static JanelaDoItem Abrir(DialogoDoItemViewModel modelo)
     {
@@ -64,6 +73,34 @@ public sealed class JanelaDoItemTestes
     {
         janela.KeyPressQwerty(tecla, modificadores);
         AuxiliarDeInterface.Assentar();
+    }
+
+    // ---- foto e informações do produto (A17) ----
+
+    [Fact]
+    public async Task O_dialogo_mostra_a_foto_com_a_inicial_e_o_botao_Informacoes_e_o_F3_pedem_as_informacoes_do_produto()
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            InformacoesPedidas = 0;
+            var modelo = Dialogo();
+            var janela = Abrir(modelo);
+
+            var foto = janela.Achar<FotoDoProdutoView>("FotoDoItemNoDialogo");
+            Assert.True(foto.IsEffectivelyVisible);
+            Assert.Equal(64, foto.Bounds.Width);
+            Assert.Equal("C", foto.GetVisualDescendants().OfType<TextBlock>().First(texto => texto.Name == "InicialDaFoto").Text);
+
+            var botao = janela.Achar<Button>("BotaoInformacoesDoItemNoDialogo");
+            Assert.True(botao.IsEffectivelyVisible);
+            botao.Command!.Execute(null);
+            Assert.Equal(1, InformacoesPedidas);
+
+            Tecla(janela, PhysicalKey.F3);
+            await Task.Yield();
+            Assert.Equal(2, InformacoesPedidas);
+            janela.Close();
+        });
     }
 
     // ---- foco e teclado ----

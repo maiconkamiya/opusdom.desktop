@@ -74,7 +74,7 @@ public sealed partial class InicialViewModel : ObservableObject, IDisposable
         Envio = new EnvioViewModel(envio, sessao, monitor, _naInterface);
         Acompanhamento = new AcompanhamentoViewModel(acompanhamento, sessao, monitor, _naInterface);
         var acessoAoCadastro = new AcessoAoCadastroDeCliente(cadastros.ClientesPendentes, PodeCadastrarCliente, new AcessoAsConsultas(cadastros.Consultas, monitor, _naInterface));
-        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos, acompanhamento: Acompanhamento, nomeDoVendedor: () => UsuarioNome, cadastroDeCliente: acessoAoCadastro);
+        Pedidos = new PedidosViewModel(pedidos, Envio, Sincronizacao, dialogos, acompanhamento: Acompanhamento, nomeDoVendedor: () => UsuarioNome, cadastroDeCliente: acessoAoCadastro, servicosDoProduto: new ServicosDoProduto(cadastros.Catalogo, cadastros.Imagens, cadastros.Estoque));
         Clientes = new ClientesViewModel(cadastros.Catalogo, Sincronizacao, cadastro: acessoAoCadastro, dialogos: dialogos);
         Produtos = new ProdutosViewModel(cadastros.Catalogo, cadastros.Precos, Sincronizacao);
         Secao = Pedidos;

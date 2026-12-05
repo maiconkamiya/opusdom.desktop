@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
+using Opusdom.Desktop.App.ViewModels;
 using Opusdom.Desktop.Core.Cadastros;
 using Opusdom.Desktop.Core.Pedidos;
 
@@ -15,8 +16,9 @@ public static class BuscaDeProdutosComPreco
     /// <param name="empresaId">A empresa do pedido (sem ela, ninguém tem preço).</param>
     /// <param name="regiaoId">A região do pedido (sem ela, ninguém tem preço).</param>
     /// <param name="limite">Quantos produtos devolver.</param>
+    /// <param name="servicosDoProduto">O cache das fotos e o cadastro, para a foto de cada linha; <c>null</c> deixa só o quadrado com a inicial.</param>
     /// <returns>As linhas: o preço de tabela ("100,00") ou "Sem preço".</returns>
-    public static IReadOnlyList<LinhaDoProdutoDaAba> Buscar(PedidosLocais modulo, string? texto, long? empresaId, long? regiaoId, int limite)
+    public static IReadOnlyList<LinhaDoProdutoDaAba> Buscar(PedidosLocais modulo, string? texto, long? empresaId, long? regiaoId, int limite, ServicosDoProduto? servicosDoProduto = null)
     {
         var produtos = modulo.Catalogo.BuscarProdutos(texto, limite);
 
@@ -31,7 +33,11 @@ public static class BuscaDeProdutosComPreco
                     produto.Nome,
                     produto.Sku?.Trim() ?? string.Empty,
                     produto.UnidadeDeMedida?.Trim() ?? string.Empty,
-                    preco is null ? "Sem preço" : Formatacao.Moeda(preco.Final));
+                    preco is null ? "Sem preço" : Formatacao.Moeda(preco.Final),
+                    produto.ImagemUrl)
+                {
+                    Foto = new FotoDoProdutoViewModel(produto.Id, produto.Nome, servicosDoProduto, FotoDoProdutoViewModel.LarguraDaLista, produto.ImagemUrl, urlConhecida: true),
+                };
             }),
         ];
     }

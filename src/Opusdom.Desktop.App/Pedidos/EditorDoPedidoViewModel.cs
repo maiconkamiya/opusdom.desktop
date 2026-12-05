@@ -43,7 +43,12 @@ public enum ModoDeEndereco
 /// <param name="Sku">O SKU, ou vazio.</param>
 /// <param name="Unidade">A unidade de medida, ou vazio.</param>
 /// <param name="PrecoTexto">O preço de tabela ("100,00") ou "Sem preço" quando não há preço para a empresa e a região.</param>
-public sealed record LinhaDoProdutoDaAba(long Id, string Nome, string Sku, string Unidade, string PrecoTexto);
+/// <param name="ImagemUrl">O endereço da foto do cadastro, ou <c>null</c>.</param>
+public sealed record LinhaDoProdutoDaAba(long Id, string Nome, string Sku, string Unidade, string PrecoTexto, string? ImagemUrl = null)
+{
+    /// <summary>A foto do produto na lista (48 px); sem os serviços do produto, só o quadrado com a inicial.</summary>
+    public FotoDoProdutoViewModel Foto { get; init; } = new(Id, Nome, null, FotoDoProdutoViewModel.LarguraDaLista, ImagemUrl);
+}
 
 /// <summary>A entrada da busca da aba Produto: o texto e a empresa e a região de que o preço depende.</summary>
 /// <param name="Texto">O texto digitado.</param>
@@ -145,6 +150,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     private readonly BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>> _buscaDaAbaProduto;
     private readonly string _vendedor;
     private readonly AcessoAoCadastroDeCliente? _cadastroDeCliente;
+    private readonly ServicosDoProduto? _servicosDoProduto;
     private readonly SynchronizationContext? _contextoDaInterface = SynchronizationContext.Current;
     private readonly TimeSpan _atrasoDaBusca;
     private long? _produtoDaEntradaId;
@@ -185,6 +191,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
     /// <param name="acompanhamento">O acompanhamento dos pedidos enviados (botão "Atualizar status"); <c>null</c> não mostra o botão.</param>
     /// <param name="vendedor">O nome do usuário conectado, mostrado como vendedor (somente leitura); <c>null</c> mostra um texto genérico.</param>
     /// <param name="cadastroDeCliente">Liga o botão "Cadastrar cliente" da pesquisa de cliente; <c>null</c> não oferece o cadastro.</param>
+    /// <param name="servicosDoProduto">Liga a foto do produto (cache em disco e download sem o token) e o estoque online da janela de informações; <c>null</c> deixa o quadrado com a inicial e "Disponível apenas online".</param>
     public EditorDoPedidoViewModel(
         PedidosLocais modulo,
         PedidoLocal pedido,
@@ -194,7 +201,8 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         TimeSpan? atrasoDaBusca = null,
         AcompanhamentoViewModel? acompanhamento = null,
         string? vendedor = null,
-        AcessoAoCadastroDeCliente? cadastroDeCliente = null)
+        AcessoAoCadastroDeCliente? cadastroDeCliente = null,
+        ServicosDoProduto? servicosDoProduto = null)
     {
         ArgumentNullException.ThrowIfNull(modulo);
         ArgumentNullException.ThrowIfNull(pedido);
@@ -203,6 +211,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
 
         _modulo = modulo;
         _cadastroDeCliente = cadastroDeCliente;
+        _servicosDoProduto = servicosDoProduto;
         _acompanhamento = acompanhamento;
         _vendedor = string.IsNullOrWhiteSpace(vendedor) ? "Usuário conectado" : vendedor.Trim() + " (você)";
         _pedido = pedido;
@@ -228,7 +237,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             AoChegarAAnalise,
             TimeSpan.Zero);
         _buscaDaAbaProduto = new BuscaEmSegundoPlano<BuscaDaAbaProduto, IReadOnlyList<LinhaDoProdutoDaAba>>(
-            entrada => BuscaDeProdutosComPreco.Buscar(modulo, entrada.Texto, entrada.EmpresaId, entrada.RegiaoId, LimiteDasBuscas),
+            entrada => BuscaDeProdutosComPreco.Buscar(modulo, entrada.Texto, entrada.EmpresaId, entrada.RegiaoId, LimiteDasBuscas, servicosDoProduto),
             (resultado, _) =>
             {
                 ProdutosDaAba = resultado;
@@ -1419,6 +1428,44 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         return _ultimaOperacao;
     }
 
+    /// <summary>
+    /// Abre a janela "Informações do produto" de uma linha da tabela de itens (botão "Informações" ou F3 com a linha marcada). Vale em qualquer situação do
+    /// pedido: ajuda o vendedor e o cliente mesmo com o pedido já enviado.
+    /// </summary>
+    /// <param name="linha">A linha da tabela de itens.</param>
+    /// <returns>Conclui quando a janela fechou.</returns>
+    [RelayCommand]
+    public Task MostrarInformacoesDoItemAsync(LinhaDoItemViewModel? linha)
+    {
+        if (linha is null || _encerrado || !Itens.Contains(linha))
+        {
+            return Task.CompletedTask;
+        }
+
+        _ultimaOperacao = AbrirInformacoesAsync(linha.ProdutoId);
+
+        return _ultimaOperacao;
+    }
+
+    /// <summary>
+    /// Abre a janela "Informações do produto" de uma linha da lista da aba Produto (botão "Informações" ou F3 com a linha marcada).
+    /// </summary>
+    /// <param name="produto">A linha da lista; <c>null</c> usa a marcada.</param>
+    /// <returns>Conclui quando a janela fechou.</returns>
+    [RelayCommand]
+    public Task MostrarInformacoesDoProdutoDaAbaAsync(LinhaDoProdutoDaAba? produto = null)
+    {
+        var alvo = produto ?? ProdutoDaAbaSelecionado;
+        if (alvo is null || _encerrado)
+        {
+            return Task.CompletedTask;
+        }
+
+        _ultimaOperacao = AbrirInformacoesAsync(alvo.Id);
+
+        return _ultimaOperacao;
+    }
+
     /// <summary>Espera a busca da aba Produto em curso (a que o último texto digitado disparou) terminar; os testes e o Enter na caixa de busca usam.</summary>
     /// <returns>Conclui quando o resultado chegou (ou a busca foi substituída).</returns>
     public Task AguardarBuscaDaAbaProdutoAsync() => _buscaDaAbaProduto.Ultima;
@@ -1803,7 +1850,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
     }
 
-    private LinhaDoItemViewModel NovaLinha(ItemDoPedidoLocal item) => new(item, AoAlterarUmaLinha, RemoverLinha);
+    private LinhaDoItemViewModel NovaLinha(ItemDoPedidoLocal item) => new(item, AoAlterarUmaLinha, RemoverLinha, linha => _ultimaOperacao = AbrirInformacoesAsync(linha.ProdutoId), _servicosDoProduto);
 
     private void AoAlterarUmaLinha() => AoAlterar();
 
@@ -2493,7 +2540,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             "1",
             preco is null ? string.Empty : Formatacao.Moeda(preco.Final),
             0m);
-        var resultado = await _dialogos.EditarItemAsync(new DialogoDoItemViewModel(ModoDoDialogoDoItem.Incluir, dados));
+        var resultado = await _dialogos.EditarItemAsync(new DialogoDoItemViewModel(ModoDoDialogoDoItem.Incluir, dados, FotoDoDialogo(produto), () => AbrirInformacoesAsync(produto.Id)));
         if (_encerrado)
         {
             return;
@@ -2506,6 +2553,39 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         }
 
         SolicitarFoco(CampoDaBuscaDaAbaProduto);
+    }
+
+    /// <summary>A foto de 64 px do diálogo do item, com o endereço que o cadastro local já deu (ou a linha, se o cadastro não tem mais o produto).</summary>
+    private FotoDoProdutoViewModel FotoDoDialogo(ProdutoLocal? produto, LinhaDoItemViewModel? linha = null) =>
+        new(produto?.Id ?? linha?.ProdutoId ?? 0, produto?.Nome ?? linha?.Descricao ?? string.Empty, _servicosDoProduto, FotoDoProdutoViewModel.LarguraDoDialogo, produto?.ImagemUrl, urlConhecida: produto is not null);
+
+    /// <summary>
+    /// Lê o produto e o preço de tabela no banco local e abre a janela "Informações do produto". O estoque só vem com internet (consulta da API, com a empresa do
+    /// pedido): sem empresa escolhida, sem rede ou com qualquer erro a janela diz "Disponível apenas online". Nunca mostra o preço mínimo.
+    /// </summary>
+    private async Task AbrirInformacoesAsync(long produtoId)
+    {
+        var empresaId = EmpresaSelecionada?.Id;
+        var regiaoId = RegiaoSelecionada?.Id;
+        var (produto, preco) = await CarregarProdutoEPrecoAsync(produtoId, empresaId, regiaoId);
+        if (produto is null || _encerrado)
+        {
+            return;
+        }
+
+        var foto = new FotoDoProdutoViewModel(produto.Id, produto.Nome, _servicosDoProduto, FotoDoProdutoViewModel.LarguraDaJanela, produto.ImagemUrl, urlConhecida: true);
+        Func<CancellationToken, Task<decimal?>>? consultarEstoque = _servicosDoProduto is { } servicos && empresaId is { } empresa
+            ? cancelamento => servicos.Estoque.ConsultarAsync(produto.Id, empresa, cancelamento)
+            : null;
+        var informacoes = new InformacoesDoProdutoViewModel(produto, preco, foto, consultarEstoque);
+        try
+        {
+            await _dialogos.MostrarInformacoesDoProdutoAsync(informacoes);
+        }
+        finally
+        {
+            informacoes.Dispose();
+        }
     }
 
     /// <summary>Abre o diálogo do item de uma linha da tabela e aplica o que foi confirmado.</summary>
@@ -2536,7 +2616,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
             linha.QuantidadeTexto,
             linha.PrecoTexto,
             linha.Desconto);
-        var resultado = await _dialogos.EditarItemAsync(new DialogoDoItemViewModel(Editavel ? ModoDoDialogoDoItem.Editar : ModoDoDialogoDoItem.Ver, dados));
+        var resultado = await _dialogos.EditarItemAsync(new DialogoDoItemViewModel(Editavel ? ModoDoDialogoDoItem.Editar : ModoDoDialogoDoItem.Ver, dados, FotoDoDialogo(produto, linha), () => AbrirInformacoesAsync(linha.ProdutoId)));
         if (_encerrado || !Itens.Contains(linha))
         {
             return;
@@ -2641,7 +2721,7 @@ public sealed partial class EditorDoPedidoViewModel : ObservableObject, IDisposa
         MensagemDaEntrada = string.Empty;
         var empresaId = EmpresaSelecionada?.Id;
         var regiaoId = RegiaoSelecionada?.Id;
-        var modelo = new PesquisaDeProdutoViewModel(texto => BuscaDeProdutosComPreco.Buscar(_modulo, texto, empresaId, regiaoId, LimiteDasBuscas), textoInicial, _atrasoDaBusca);
+        var modelo = new PesquisaDeProdutoViewModel(texto => BuscaDeProdutosComPreco.Buscar(_modulo, texto, empresaId, regiaoId, LimiteDasBuscas, _servicosDoProduto), textoInicial, _atrasoDaBusca);
         try
         {
             var escolhido = await _dialogos.PesquisarProdutoAsync(modelo);

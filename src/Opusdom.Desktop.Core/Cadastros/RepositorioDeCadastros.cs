@@ -404,10 +404,11 @@ internal sealed class RepositorioDeCadastros
             conexao,
             transacao,
             """
-            INSERT INTO produtos (id, sku, nome, ean, unidade_medida, busca, ativo)
-            VALUES ($id, $sku, $nome, $ean, $unidade, $busca, $ativo)
+            INSERT INTO produtos (id, sku, nome, ean, unidade_medida, busca, ativo, descricao, imagem_url, secao_nome)
+            VALUES ($id, $sku, $nome, $ean, $unidade, $busca, $ativo, $descricao, $imagem, $secao)
             ON CONFLICT(id) DO UPDATE SET sku = excluded.sku, nome = excluded.nome, ean = excluded.ean,
-                unidade_medida = excluded.unidade_medida, busca = excluded.busca, ativo = excluded.ativo;
+                unidade_medida = excluded.unidade_medida, busca = excluded.busca, ativo = excluded.ativo,
+                descricao = excluded.descricao, imagem_url = excluded.imagem_url, secao_nome = excluded.secao_nome;
             """);
         foreach (var item in itens)
         {
@@ -421,7 +422,10 @@ internal sealed class RepositorioDeCadastros
                 ("$ean", ean),
                 ("$unidade", ItemJson.Texto(item, "unidade_medida")),
                 ("$busca", NormalizadorDeBusca.Texto($"{nome} {sku} {ean}")),
-                ("$ativo", Ativo(item)));
+                ("$ativo", Ativo(item)),
+                ("$descricao", ItemJson.Texto(item, "descricao")),
+                ("$imagem", ItemJson.Texto(item, "imagem_url")),
+                ("$secao", ItemJson.Texto(item, "secao_nome")));
         }
     }
 

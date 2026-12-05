@@ -64,6 +64,11 @@ public partial class JanelaDoItem : Window
             argumentos.Handled = true;
             _modelo.CancelarCommand.Execute(null);
         }
+        else if (argumentos.Key == Key.F3 && _modelo.TemInformacoes)
+        {
+            argumentos.Handled = true;
+            _ = _modelo.MostrarInformacoesCommand.ExecuteAsync(null);
+        }
         else if (argumentos.Key == Key.Enter && argumentos.Source is not Button)
         {
             argumentos.Handled = true;

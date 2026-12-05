@@ -58,4 +58,9 @@ public interface IServicoDeDialogos
     /// <param name="modelo">O view model do diálogo, já com o item e o modo.</param>
     /// <returns>O que o usuário confirmou, ou <c>null</c> se cancelou (botão, Esc ou fechar a janela) ou se o diálogo só mostrava o item.</returns>
     Task<ResultadoDoDialogoDoItem?> EditarItemAsync(DialogoDoItemViewModel modelo);
+
+    /// <summary>Abre a janela "Informações do produto": foto grande, dados do cadastro, descrição, preço de tabela e estoque (só online).</summary>
+    /// <param name="modelo">O view model das informações.</param>
+    /// <returns>Conclui quando a janela fecha.</returns>
+    Task MostrarInformacoesDoProdutoAsync(InformacoesDoProdutoViewModel modelo);
 }
