@@ -494,7 +494,7 @@
 
               <!-- Cabecalho da tabela (so aparece com itens). -->
               <!-- Colunas: #, foto (largura da foto, 40 px; 28 px na compacta, mais 6 de folga), ID, produto (nome e descricao), quantidade, preco, desconto, total, "Informacoes" e remover. Em 800 x 480 a coluna do produto tem ao menos 125 px: os numeros ocupam so o que as maiores cifras pedem. -->
-              <Grid Grid.Row="2" ColumnDefinitions="24,Auto,48,*,76,96,76,100,24,24" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
+              <Grid Grid.Row="2" ColumnDefinitions="24,Auto,48,*,84,96,76,100,24,24" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
                 <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
                 <Border Grid.Column="1" Classes="espaco-da-foto-item" Margin="0,0,6,0" />
                 <TextBlock Grid.Column="2" Classes="rotulo" Text="ID" />
@@ -516,7 +516,7 @@
                     <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
                       <Border Classes="linha-de-tabela" Padding="0,4">
                         <StackPanel Spacing="4">
-                          <Grid ColumnDefinitions="24,Auto,48,*,76,96,76,100,24,24">
+                          <Grid ColumnDefinitions="24,Auto,48,*,84,96,76,100,24,24">
                             <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Text="{Binding Numero}" />
                             <vw:FotoDoProdutoView Name="FotoDoItem" Grid.Column="1" Classes="foto-item" DataContext="{Binding Foto}" Margin="0,0,6,0" />
                             <TextBlock Name="TextoDoIdDoProdutoDoItem" Grid.Column="2" Classes="secundario" VerticalAlignment="Top" Text="{Binding IdDoProdutoTexto}" />
