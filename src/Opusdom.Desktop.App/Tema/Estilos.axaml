@@ -79,6 +79,9 @@
     <Setter Property="Foreground" Value="{StaticResource Marca.Primaria}" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Padding" Value="10,8" />
+    <!-- Texto selecionado (a quantidade abre assim no dialogo do item): branco sobre o azul da marca, legivel. -->
+    <Setter Property="SelectionBrush" Value="{StaticResource Marca.Primaria}" />
+    <Setter Property="SelectionForegroundBrush" Value="{StaticResource Marca.Branco}" />
   </Style>
 
   <!-- Campo com erro: so a borda muda para o vermelho da marca. -->
@@ -223,6 +226,22 @@
   </Style>
   <Style Selector="TextBlock.enviado">
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <!-- A tabela de itens do pedido (A14.1): a linha e o item da lista, sem o recuo e os cantos dos itens de lista comuns; so o realce da selecao fica. -->
+  <Style Selector="ListBox.tabela-de-itens-lista ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <!-- Pedido que nao e mais editavel: a tabela so mostra (o botao de remover some). -->
+  <Style Selector="ListBox.somente-leitura Button.remover-item">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <!-- Numero com erro na linha da tabela: so a cor muda para o vermelho da marca (o texto do erro vem abaixo da linha). -->
+  <Style Selector="TextBlock.com-erro">
+    <Setter Property="Foreground" Value="{StaticResource Marca.Erro}" />
   </Style>
 
   <!-- Tabela de precos: cabecalho em texto secundario, linhas separadas por borda fina. -->

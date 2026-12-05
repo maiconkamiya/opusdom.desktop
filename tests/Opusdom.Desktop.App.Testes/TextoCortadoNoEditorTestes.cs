@@ -25,8 +25,8 @@ public sealed class TextoCortadoNoEditorTestes
     /// <summary>1 px de arredondamento do layout; o título de aba cortado em 2 px (o ")" de "Itens (3)") já conta.</summary>
     private const double Tolerancia = 1.0;
 
-    /// <summary>Os textos que a tela corta de propósito (nome de produto longo na linha de entrada, a mensagem da entrada), sempre com o texto inteiro na dica.</summary>
-    private static readonly string[] CortesDePropósito = ["TextoDoProdutoDaEntrada", "MensagemDaEntradaDeItem"];
+    /// <summary>Os textos que a tela corta de propósito (nome de produto longo na linha de entrada e na lista de itens, a mensagem da entrada), sempre com o texto inteiro na dica.</summary>
+    private static readonly string[] CortesDePropósito = ["TextoDoProdutoDaEntrada", "MensagemDaEntradaDeItem", "TextoDaDescricaoDoItem"];
 
     private static readonly (int Largura, int Altura)[] Tamanhos = [(1100, 720), (1093, 614), (1093, 535), (911, 512), (900, 680), (800, 480)];
 

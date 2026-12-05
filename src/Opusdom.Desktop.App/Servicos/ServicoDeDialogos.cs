@@ -106,6 +106,21 @@ public sealed class ServicoDeDialogos : IServicoDeDialogos
         return modelo.Escolhido;
     }
 
+    /// <inheritdoc />
+    public async Task<ResultadoDoDialogoDoItem?> EditarItemAsync(DialogoDoItemViewModel modelo)
+    {
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        if (DonaAtual() is not { } dona)
+        {
+            return null;
+        }
+
+        await new JanelaDoItem(modelo).ShowDialog(dona);
+
+        return modelo.Resultado;
+    }
+
     /// <summary>A janela que será a dona do próximo diálogo: a pesquisa aberta (o formulário "Cadastrar cliente" abre sobre ela) ou a principal.</summary>
     private Window? DonaAtual() => _janelasDePesquisa.Count > 0 ? _janelasDePesquisa.Peek() : _dona();
 

@@ -50,7 +50,7 @@ public sealed class SubAbasSemRolagemTestes
         (rolagem.Name is { } nome && RolagensPermitidas.Contains(nome)) || DentroDeCaixaOuListaPermitida(rolagem);
 
     private static bool DentroDeCaixaOuListaPermitida(Visual visual) =>
-        visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" });
+        visual.GetVisualAncestors().Any(ancestral => ancestral is TextBox || ancestral is ListBox { Name: "ListaDeProdutosDaAba" or "TabelaDeItensDoPedido" });
 
     /// <summary>A rolagem de último recurso não esconde nada neste teste: o que mora dentro dela continua medido contra a borda da área das abas (A13).</summary>
     private static bool EhRolagemDeUltimoRecurso(ScrollViewer rolagem) => rolagem.Name?.StartsWith("RolagemDaAba", StringComparison.Ordinal) == true || rolagem.Name == "RolagemDoEditor";

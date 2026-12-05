@@ -492,46 +492,52 @@
                          Text="Nenhum item ainda. Digite o ID do produto acima (ou tecle F2 para pesquisar) e clique em Adicionar." IsVisible="{Binding SemItens}" />
 
               <!-- Cabecalho da tabela (so aparece com itens). -->
-              <Grid Grid.Row="2" ColumnDefinitions="28,*,76,112,84,92,32" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
+              <Grid Grid.Row="2" ColumnDefinitions="28,60,*,88,104,80,108,32" IsVisible="{Binding !SemItens}" Margin="0,0,12,2">
                 <TextBlock Grid.Column="0" Classes="rotulo" Text="#" />
-                <TextBlock Grid.Column="1" Classes="rotulo" Text="Produto e descrição" />
-                <TextBlock Grid.Column="2" Classes="rotulo" Text="Quantidade" />
-                <TextBlock Grid.Column="3" Classes="rotulo" Text="Preço unitário (R$)" />
-                <TextBlock Grid.Column="4" Classes="rotulo" Text="Desconto (R$)" />
-                <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Total do item" />
+                <TextBlock Grid.Column="1" Classes="rotulo" Text="ID" />
+                <TextBlock Grid.Column="2" Classes="rotulo" Text="Produto e descrição" />
+                <TextBlock Grid.Column="3" Classes="rotulo" HorizontalAlignment="Right" Text="Quantidade" />
+                <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Preço unit. (R$)" />
+                <TextBlock Grid.Column="5" Classes="rotulo" HorizontalAlignment="Right" Text="Desc. (R$)" />
+                <TextBlock Grid.Column="6" Classes="rotulo" HorizontalAlignment="Right" Text="Total do item" />
               </Grid>
 
+              <!--
+                A tabela e somente leitura (A14.1): ninguem digita nas linhas. A linha e selecionavel; Enter ou duplo clique abrem o dialogo do item (editar, ou so ver
+                quando o pedido nao e mais editavel). Os erros da linha e o "Minimo" continuam como texto. Fica dentro da rolagem da tabela, que e quem rola.
+              -->
               <ScrollViewer Name="RolagemDaTabelaDeItens" Grid.Row="3" MinHeight="56" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <ItemsControl Name="TabelaDeItensDoPedido" ItemsSource="{Binding Itens}" IsEnabled="{Binding Editavel}" Margin="0,0,12,0">
-                  <ItemsControl.ItemTemplate>
+                <ListBox Name="TabelaDeItensDoPedido" Classes="tabela-de-itens-lista" Classes.somente-leitura="{Binding !Editavel}" ItemsSource="{Binding Itens}" SelectionMode="Single" Margin="0,0,12,0"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="AoDarDuploCliqueNoItem">
+                  <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="pd:LinhaDoItemViewModel">
                       <Border Classes="linha-de-tabela" Padding="0,4">
                         <StackPanel Spacing="4">
-                          <Grid ColumnDefinitions="28,*,76,112,84,92,32">
-                            <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Margin="0,6,0,0" Text="{Binding Numero}" />
-                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Top" Margin="0,0,12,0">
-                              <TextBox Name="CampoDescricaoDoItem" Padding="8,4" Text="{Binding DescricaoTexto}" MaxLength="120" />
+                          <Grid ColumnDefinitions="28,60,*,88,104,80,108,32">
+                            <TextBlock Grid.Column="0" Classes="secundario" VerticalAlignment="Top" Text="{Binding Numero}" />
+                            <TextBlock Name="TextoDoIdDoProdutoDoItem" Grid.Column="1" Classes="secundario" VerticalAlignment="Top" Text="{Binding IdDoProdutoTexto}" />
+                            <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Top" Margin="0,0,12,0">
+                              <TextBlock Name="TextoDaDescricaoDoItem" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding DescricaoTexto}" ToolTip.Tip="{Binding DescricaoTexto}" />
                               <TextBlock Classes="secundario" FontSize="12" Text="{Binding UnidadeTexto}" />
                             </StackPanel>
-                            <TextBox Name="CampoQuantidade" Grid.Column="2" Padding="8,4" Margin="0,0,10,0" VerticalAlignment="Top" HorizontalContentAlignment="Right" Text="{Binding QuantidadeTexto}"
-                                     Classes.invalido="{Binding QuantidadeComErro}" />
-                            <StackPanel Grid.Column="3" Spacing="2" Margin="0,0,10,0">
-                              <TextBox Name="CampoPreco" Padding="8,4" HorizontalContentAlignment="Right" Text="{Binding PrecoTexto}" Classes.invalido="{Binding PrecoComErro}" />
-                              <TextBlock Name="TextoDoMinimo" Classes="secundario" FontSize="12" HorizontalAlignment="Right" Text="{Binding MinimoTexto}" />
+                            <TextBlock Name="TextoDaQuantidadeDoItem" Grid.Column="3" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding QuantidadeComErro}" Text="{Binding QuantidadeTexto}" />
+                            <StackPanel Grid.Column="4" Spacing="2">
+                              <TextBlock Name="TextoDoPrecoDoItem" HorizontalAlignment="Right" Classes.com-erro="{Binding PrecoComErro}" Text="{Binding PrecoTexto}" />
+                              <TextBlock Name="TextoDoMinimo" Classes="secundario" FontSize="12" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" Text="{Binding MinimoTexto}" />
                             </StackPanel>
-                            <TextBox Name="CampoDescontoDoItem" Grid.Column="4" Padding="8,4" Margin="0,0,10,0" VerticalAlignment="Top" HorizontalContentAlignment="Right" Text="{Binding DescontoTexto}"
-                                     Classes.invalido="{Binding DescontoComErro}" />
-                            <TextBlock Name="TextoDoTotalDoItem" Grid.Column="5" VerticalAlignment="Top" Margin="0,6,0,0" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
-                            <Button Name="BotaoRemoverItem" Grid.Column="6" Classes="link" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}">
+                            <TextBlock Name="TextoDoDescontoDoItem" Grid.Column="5" VerticalAlignment="Top" HorizontalAlignment="Right" Classes.com-erro="{Binding DescontoComErro}" Text="{Binding DescontoNaTabelaTexto}" />
+                            <TextBlock Name="TextoDoTotalDoItem" Grid.Column="6" VerticalAlignment="Top" HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding TotalTexto}" />
+                            <Button Name="BotaoRemoverItem" Grid.Column="7" Classes="link remover-item" Padding="4,2" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding RemoverCommand}"
+                                    ToolTip.Tip="Remover item" AutomationProperties.Name="Remover item">
                               <Path Classes="icone" Data="{StaticResource Icone.Excluir}" />
                             </Button>
                           </Grid>
-                          <TextBlock Name="TextoDoErroDoItem" Classes="erro" FontSize="12" Margin="32,0,0,0" Text="{Binding TextoDoErro}" IsVisible="{Binding TemErro}" />
+                          <TextBlock Name="TextoDoErroDoItem" Classes="erro" FontSize="12" Margin="28,0,0,0" Text="{Binding TextoDoErro}" IsVisible="{Binding TemErro}" />
                         </StackPanel>
                       </Border>
                     </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                  </ListBox.ItemTemplate>
+                </ListBox>
               </ScrollViewer>
             </Grid>
           </Border>
@@ -562,7 +568,7 @@
         <Border Classes="cartao cartao-largo">
           <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-              <TextBox Name="CampoDeBuscaDaAbaProduto" Text="{Binding TextoDaBuscaDaAbaProduto}" PlaceholderText="Buscar por nome, SKU ou código de barras" />
+              <TextBox Name="CampoDeBuscaDaAbaProduto" Text="{Binding TextoDaBuscaDaAbaProduto}" PlaceholderText="Buscar por nome, SKU ou código de barras" KeyDown="AoApertarTeclaNaBuscaDoProduto" />
               <TextBlock Name="TextoDeAdicionado" Grid.Column="1" Margin="12,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding TextoDeAdicionado}" IsVisible="{Binding MostrarAdicionado}" />
             </Grid>
             <StackPanel Grid.Row="1" Margin="0,4,0,0">
@@ -577,7 +583,7 @@
               <TextBlock Grid.Column="4" Classes="rotulo" HorizontalAlignment="Right" Text="Preço (R$)" />
             </Grid>
             <ListBox Name="ListaDeProdutosDaAba" Grid.Row="3" ItemsSource="{Binding ProdutosDaAba}" SelectedItem="{Binding ProdutoDaAbaSelecionado}"
-                     DoubleTapped="AoDarDuploCliqueNoProduto" KeyDown="AoApertarTeclaNaListaDeProdutos">
+                     DoubleTapped="AoDarDuploCliqueNoProduto">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="pd:LinhaDoProdutoDaAba">
                   <Grid ColumnDefinitions="56,3*,2*,44,100">
@@ -590,7 +596,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock Grid.Row="4" Margin="0,6,0,4" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="Dê um duplo clique, ou tecle Enter, para incluir 1 unidade no pedido." />
+            <TextBlock Grid.Row="4" Margin="0,6,0,4" Classes="secundario" FontSize="12" TextWrapping="Wrap" Text="Tecle Enter ou dê um duplo clique para abrir o item, ajustar quantidade e preço e incluí-lo no pedido." />
           </Grid>
         </Border>
         </pd:AreaDeAlturaMinima>

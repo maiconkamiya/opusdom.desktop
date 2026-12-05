@@ -1,0 +1,73 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Opusdom.Desktop.App.ViewModels"
+        x:Class="Opusdom.Desktop.App.Views.JanelaDoItem"
+        x:DataType="vm:DialogoDoItemViewModel"
+        Title="{Binding Titulo}" Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+
+  <!--
+    O dialogo do item (A14.1): o produto, a descricao, quantidade, valor unitario, desconto em % e o sub-total (somente leitura). Cabe em 800 x 480 sem rolagem:
+    largura fixa de 520 e altura pelo conteudo. Enter confirma (se valido) e Esc cancela; a quantidade abre com o foco e o texto selecionado.
+  -->
+  <StackPanel Margin="20,16" Spacing="10">
+
+    <!-- O produto: nome, ID e unidade, preco de tabela, minimo, SKU e codigo de barras. -->
+    <Border Classes="cartao" Padding="12,8">
+      <StackPanel Spacing="2">
+        <TextBlock Name="NomeDoProdutoNoDialogo" Classes="subtitulo" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding Nome}" ToolTip.Tip="{Binding Nome}" />
+        <WrapPanel Orientation="Horizontal">
+          <TextBlock Name="IdEUnidadeNoDialogo" Classes="secundario" FontSize="12" Margin="0,0,16,0" Text="{Binding IdEUnidadeTexto}" />
+          <TextBlock Name="TabelaNoDialogo" Classes="secundario" FontSize="12" Margin="0,0,16,0" Text="{Binding TabelaTexto}" />
+          <TextBlock Name="MinimoNoDialogo" Classes="secundario" FontSize="12" Text="{Binding MinimoTexto}" />
+        </WrapPanel>
+        <TextBlock Name="CodigosNoDialogo" Classes="secundario" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Text="{Binding CodigosTexto}"
+                   IsVisible="{Binding CodigosTexto, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel>
+      <TextBlock Classes="rotulo" Text="Descrição do item" />
+      <TextBox Name="CampoDescricaoNoDialogo" KeyboardNavigation.TabIndex="3" MaxLength="120" Text="{Binding DescricaoTexto}" IsReadOnly="{Binding SomenteLeitura}"
+               Classes.invalido="{Binding DescricaoComErro}" />
+    </StackPanel>
+
+    <Grid ColumnDefinitions="*,*,*">
+      <StackPanel Grid.Column="0" Margin="0,0,12,0">
+        <TextBlock Classes="rotulo" Text="Quantidade" />
+        <TextBox Name="CampoQuantidadeNoDialogo" KeyboardNavigation.TabIndex="0" HorizontalContentAlignment="Right" Text="{Binding QuantidadeTexto}" IsReadOnly="{Binding SomenteLeitura}"
+                 Classes.invalido="{Binding QuantidadeComErro}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,12,0">
+        <TextBlock Classes="rotulo" Text="Valor unitário (R$)" />
+        <TextBox Name="CampoPrecoNoDialogo" KeyboardNavigation.TabIndex="1" HorizontalContentAlignment="Right" Text="{Binding PrecoTexto}" IsReadOnly="{Binding SomenteLeitura}"
+                 Classes.invalido="{Binding PrecoComErro}" />
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <TextBlock Classes="rotulo" Text="Desconto (%)" />
+        <TextBox Name="CampoPercentualNoDialogo" KeyboardNavigation.TabIndex="2" HorizontalContentAlignment="Right" Text="{Binding PercentualTexto}" IsEnabled="{Binding PercentualHabilitado}"
+                 IsReadOnly="{Binding SomenteLeitura}" Classes.invalido="{Binding PercentualComErro}" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock Name="MensagemDeErroNoDialogo" Classes="erro" FontSize="12" MaxLines="3" TextTrimming="CharacterEllipsis" Text="{Binding MensagemDeErro}" ToolTip.Tip="{Binding MensagemDeErro}"
+               IsVisible="{Binding TemMensagemDeErro}" />
+
+    <!-- O sub-total nao se edita nem recebe o foco: e a conta do item (quantidade x valor unitario menos o desconto do item). -->
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Name="DescontoDoItemNoDialogo" Grid.Column="0" Classes="secundario" FontSize="12" VerticalAlignment="Center" Text="{Binding DescontoDoItemTexto}" IsVisible="{Binding TemDescontoDoItem}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <TextBlock Classes="rotulo" Margin="0" VerticalAlignment="Center" Text="Sub-total" />
+        <TextBlock Name="SubtotalDoItemNoDialogo" Classes="titulo" Text="{Binding SubtotalTexto}" />
+      </StackPanel>
+    </Grid>
+
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Name="BotaoCancelarItem" KeyboardNavigation.TabIndex="4" Content="Cancelar" Command="{Binding CancelarCommand}" IsVisible="{Binding Editavel}" />
+      <Button Name="BotaoConfirmarItem" KeyboardNavigation.TabIndex="5" Classes="principal" Content="Confirmar" Command="{Binding ConfirmarCommand}" IsVisible="{Binding Editavel}" />
+      <Button Name="BotaoFecharItem" KeyboardNavigation.TabIndex="6" Classes="principal" Content="Fechar" Command="{Binding CancelarCommand}" IsVisible="{Binding SomenteLeitura}" />
+    </StackPanel>
+
+  </StackPanel>
+
+</Window>
