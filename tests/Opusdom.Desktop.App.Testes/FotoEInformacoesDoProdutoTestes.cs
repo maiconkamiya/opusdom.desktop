@@ -591,29 +591,115 @@ public sealed class FotoEInformacoesDoProdutoTestes
         });
     }
 
+    private const string NomeLongo = "Café Torrado e Moído Especial Gourmet 500 g em Embalagem a Vácuo com Válvula (Safra 2026, Lote 0417)";
+    private const string SkuLongo = "CAFE-TORRADO-MOIDO-ESPECIAL-500G-VACUO";
+    private const string SecaoLonga = "Mercearia e Bebidas Quentes Selecionadas";
+
+    private static string DescricaoEnorme { get; } = string.Join("\n", Enumerable.Range(1, 80).Select(numero => $"Parágrafo {numero}: café torrado e moído especial da Loja Demonstração, embalado a vácuo com válvula."));
+
+    /// <summary>O pior caso da janela: nome de 3 linhas, SKU e seção que quebram de linha e uma descrição enorme.</summary>
+    private static void UsarOProdutoMaisLongo(AmbienteDeApp ambiente)
+    {
+        CadastrarFotoEDescricao(ambiente, 1, UrlDoCafe, DescricaoEnorme, SecaoLonga);
+        using var conexao = ambiente.Nucleo.Banco.CriarConexao();
+        using var comando = conexao.CreateCommand();
+        comando.CommandText = "UPDATE produtos SET nome = $nome, sku = $sku WHERE id = 1;";
+        comando.Parameters.AddWithValue("$nome", NomeLongo);
+        comando.Parameters.AddWithValue("$sku", SkuLongo);
+        Assert.Equal(1, comando.ExecuteNonQuery());
+    }
+
+    /// <summary>As rolagens que aparecem na janela agora: as barras (de qualquer caixa de rolagem, inclusive a que mora dentro da caixa de texto) que têm o que rolar.</summary>
+    private static string[] RolagensAtivas(Window janela) =>
+        [
+            .. janela.GetVisualDescendants().OfType<ScrollViewer>()
+                .Where(rolagem => rolagem.IsEffectivelyVisible && rolagem.VerticalScrollBarVisibility != Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled && rolagem.Extent.Height > rolagem.Viewport.Height + 0.75)
+                .Select(rolagem => rolagem.GetVisualAncestors().OfType<TextBox>().FirstOrDefault()?.Name ?? rolagem.Name ?? "sem nome"),
+        ];
+
+    public static TheoryData<int, int> TamanhosDaJanelaDeInformacoes => new()
+    {
+        { 480, 360 },
+        { 480, 499 },
+        { 480, 500 },
+        { 480, 520 },
+        { 520, 500 },
+        { 600, 520 },
+        { 600, 700 },
+        { 900, 560 },
+        { 1100, 900 },
+    };
+
+    [Theory]
+    [MemberData(nameof(TamanhosDaJanelaDeInformacoes))]
+    public async Task Com_a_descricao_enorme_so_a_descricao_rola_o_cabecalho_e_o_botao_Fechar_ficam_fixos_e_a_descricao_tem_ao_menos_80_px(int largura, int altura)
+    {
+        await SessaoDeInterface.Rodar(async () =>
+        {
+            using var ambiente = new AmbienteDeApp();
+            LigarOCdn(ambiente);
+            var (principal, editor, _) = await AbrirItensAsync(ambiente, comFoto: true);
+            UsarOProdutoMaisLongo(ambiente);
+
+            await ComAJanelaAbertaAsync(ambiente, editor, async (janela, modelo) =>
+            {
+                await modelo.Foto.CarregarAsync();
+                janela.Width = largura;
+                janela.Height = altura;
+                AuxiliarDeInterface.Assentar();
+                AuxiliarDeInterface.Assentar();
+                var rotulo = $"{janela.Width}x{janela.Height}";
+                Assert.Equal(altura, janela.Bounds.Height);
+
+                Assert.Equal(DescricaoEnorme, janela.Achar<TextBox>("DescricaoDoProdutoNaJanela").Text);
+                Assert.Equal(["DescricaoDoProdutoNaJanela"], RolagensAtivas(janela));
+                Assert.DoesNotContain(janela.GetVisualDescendants().OfType<ScrollViewer>(), rolagem => rolagem.Name == "CorpoDasInformacoesDoProduto");
+
+                // O cabeçalho inteiro (foto e campos) e o botão Fechar cabem na janela, sem rolar.
+                var cabecalho = janela.Achar<Grid>("CabecalhoDasInformacoesDoProduto");
+                var fechar = janela.Achar<Button>("BotaoFecharInformacoes");
+                var descricao = janela.Achar<TextBox>("DescricaoDoProdutoNaJanela");
+                var rolagemDaDescricao = descricao.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var baseDoCabecalho = cabecalho.TranslatePoint(new Point(0, cabecalho.Bounds.Height), janela)!.Value.Y;
+                var baseDoFechar = fechar.TranslatePoint(new Point(0, fechar.Bounds.Height), janela)!.Value.Y;
+                var topoDaDescricao = descricao.TranslatePoint(default, janela)!.Value.Y;
+                Assert.True(baseDoFechar <= janela.Bounds.Height + 0.75, $"{rotulo}: o botão Fechar passou da borda de baixo ({baseDoFechar:0.#})");
+                Assert.True(baseDoCabecalho <= topoDaDescricao + 0.75, $"{rotulo}: o cabeçalho ({baseDoCabecalho:0.#}) entra na descrição ({topoDaDescricao:0.#})");
+                Assert.True(descricao.Bounds.Height >= 80 - 0.75, $"{rotulo}: a descrição tem só {descricao.Bounds.Height:0.#} px");
+                Assert.True(rolagemDaDescricao.Viewport.Height >= 40, $"{rotulo}: a área de leitura da descrição tem só {rolagemDaDescricao.Viewport.Height:0.#} px");
+                Assert.True(descricao.TranslatePoint(new Point(0, descricao.Bounds.Height), janela)!.Value.Y <= baseDoFechar + 0.75);
+
+                // Nenhum texto do cabeçalho fica cortado (nome de 3 linhas, SKU e seção que quebram).
+                Assert.Empty(TextoCortadoNoEditorTestes.Cortados(cabecalho, rotulo));
+
+                // A foto encolhe (200 para 120 px) quando a janela é baixa.
+                var foto = janela.Achar<FotoDoProdutoView>("FotoDoProdutoNaJanela");
+                var esperada = janela.Bounds.Height < JanelaDeInformacoesDoProduto.AlturaDaFotoReduzida ? 120 : 200;
+                Assert.Equal(esperada, foto.Bounds.Width);
+                Assert.Equal(esperada, foto.Bounds.Height);
+            });
+
+            principal.Close();
+        });
+    }
+
     [Fact]
-    public async Task No_tamanho_minimo_o_corpo_rola_e_o_botao_Fechar_continua_a_vista_com_uma_descricao_enorme()
+    public async Task Com_a_descricao_curta_nao_aparece_rolagem_nenhuma()
     {
         await SessaoDeInterface.Rodar(async () =>
         {
             using var ambiente = new AmbienteDeApp();
             var (principal, editor, _) = await AbrirItensAsync(ambiente, comFoto: true);
-            var longa = string.Join("\n", Enumerable.Range(1, 80).Select(numero => $"Linha {numero} da descrição completa do café torrado e moído."));
-            CadastrarFotoEDescricao(ambiente, 1, UrlDoCafe, longa);
 
             await ComAJanelaAbertaAsync(ambiente, editor, (janela, _) =>
             {
-                janela.Width = 480;
-                janela.Height = 360;
+                janela.Width = 600;
+                janela.Height = 520;
                 AuxiliarDeInterface.Assentar();
                 AuxiliarDeInterface.Assentar();
 
-                var corpo = janela.Achar<ScrollViewer>("CorpoDasInformacoesDoProduto");
-                var fechar = janela.Achar<Button>("BotaoFecharInformacoes");
-                Assert.Equal(longa, janela.Achar<TextBox>("DescricaoDoProdutoNaJanela").Text);
-                Assert.True(fechar.IsEffectivelyVisible);
-                Assert.True(fechar.TranslatePoint(new Point(0, fechar.Bounds.Height), janela)!.Value.Y <= janela.Bounds.Height + 0.75, "o botão Fechar passou da borda de baixo");
-                Assert.True(corpo.Extent.Height >= corpo.Viewport.Height - 0.75);
+                Assert.Empty(RolagensAtivas(janela));
+                Assert.True(janela.Achar<TextBox>("DescricaoDoProdutoNaJanela").Bounds.Height >= 80 - 0.75);
 
                 return Task.CompletedTask;
             });

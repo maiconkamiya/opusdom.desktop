@@ -14,12 +14,16 @@ namespace Opusdom.Desktop.App.Views;
 /// </summary>
 public partial class JanelaDeInformacoesDoProduto : Window
 {
+    /// <summary>Abaixo desta altura da janela a foto encolhe (200 para 120 px), para o cabeçalho deixar espaço à descrição, que é a única que rola.</summary>
+    public const double AlturaDaFotoReduzida = 500;
+
     private readonly InformacoesDoProdutoViewModel? _modelo;
 
     /// <summary>Construtor do carregador de XAML (o designer).</summary>
     public JanelaDeInformacoesDoProduto()
     {
         InitializeComponent();
+        SizeChanged += (_, argumentos) => AjustarAFoto(argumentos.NewSize.Height);
     }
 
     /// <summary>Cria a janela.</summary>
@@ -29,6 +33,7 @@ public partial class JanelaDeInformacoesDoProduto : Window
         ArgumentNullException.ThrowIfNull(modelo);
 
         InitializeComponent();
+        SizeChanged += (_, argumentos) => AjustarAFoto(argumentos.NewSize.Height);
         _modelo = modelo;
         DataContext = modelo;
         modelo.FecharSolicitado += AoPedirParaFechar;
@@ -53,4 +58,6 @@ public partial class JanelaDeInformacoesDoProduto : Window
     }
 
     private void AoPedirParaFechar() => Close();
+
+    private void AjustarAFoto(double altura) => FotoDoProdutoNaJanela.Classes.Set("foto-reduzida", altura < AlturaDaFotoReduzida);
 }

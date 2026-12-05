@@ -290,6 +290,14 @@
   <Style Selector="vw|FotoDoProdutoView.foto-janela TextBlock.inicial-da-foto">
     <Setter Property="FontSize" Value="72" />
   </Style>
+  <!-- Janela de informacoes baixa: a foto encolhe para o cabecalho deixar espaco a descricao (a unica que rola). -->
+  <Style Selector="vw|FotoDoProdutoView.foto-janela.foto-reduzida">
+    <Setter Property="Width" Value="120" />
+    <Setter Property="Height" Value="120" />
+  </Style>
+  <Style Selector="vw|FotoDoProdutoView.foto-janela.foto-reduzida TextBlock.inicial-da-foto">
+    <Setter Property="FontSize" Value="44" />
+  </Style>
 
   <!-- Numero com erro na linha da tabela: so a cor muda para o vermelho da marca (o texto do erro vem abaixo da linha). -->
   <Style Selector="TextBlock.com-erro">
